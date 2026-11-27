@@ -12,6 +12,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
 import com.hivemq.client.mqtt.MqttClient
+import com.hivemq.client.mqtt.MqttGlobalPublishFilter
 import com.hivemq.client.mqtt.datatypes.MqttQos
 import com.hivemq.client.mqtt.mqtt3.Mqtt3AsyncClient
 import org.json.JSONObject
@@ -335,6 +336,14 @@ class KioskMqttClient(
                 .buildAsync()
 
             mqttClient = client
+            // Register the receive callback once per client, not once per reconnect.
+            client.publishes(MqttGlobalPublishFilter.ALL) { publish ->
+                if (mqttClient === client && !disconnectRequested) {
+                    val topic = publish.topic.toString()
+                    val payload = String(publish.payloadAsBytes, Charsets.UTF_8)
+                    handleIncomingMessage(topic, payload, publish.isRetain)
+                }
+            }
             sendConnect()
         } catch (e: Throwable) {
             Log.e(TAG, "Failed to create MQTT client: ${e.javaClass.simpleName}: ${e.message}", e)
@@ -519,11 +528,6 @@ class KioskMqttClient(
             mqttClient?.subscribeWith()
                 ?.topicFilter(commandTopicFilter)
                 ?.qos(MqttQos.AT_LEAST_ONCE)
-                ?.callback { publish ->
-                    val topic = publish.topic.toString()
-                    val payload = String(publish.payloadAsBytes)
-                    handleIncomingMessage(topic, payload)
-                }
                 ?.send()
                 ?.whenComplete { _, throwable ->
                     if (throwable != null) {
@@ -648,7 +652,7 @@ class KioskMqttClient(
     /**
      * Handle an incoming MQTT message.
      */
-    private fun handleIncomingMessage(topic: String, payload: String) {
+    private fun handleIncomingMessage(topic: String, payload: String, retained: Boolean) {
         Log.d(TAG, "Message received: $topic -> $payload")
 
         if (!config.allowControl) {
@@ -668,6 +672,12 @@ class KioskMqttClient(
             return
         }
 
+        if (retained && (entity == "media_control" || entity == "remote_playpause" ||
+                entity in setOf("media_play", "media_pause", "media_stop") ||
+                (entity == "keyboard_key" && com.freekiosk.HoerweltMediaControl.keyCode(payload) != null))) {
+            Log.w(TAG, "Ignoring retained media command")
+            return
+        }
         val (command, params) = mapEntityToCommand(entity, payload)
         if (command != null) {
             Log.i(TAG, "Dispatching command: $command (entity=$entity, payload=$payload)")
@@ -784,6 +794,16 @@ class KioskMqttClient(
             "remote_playpause" -> "remoteKey" to JSONObject().put("key", "playpause")
 
             // Keyboard emulation
+            "media_play" -> "remoteKey" to JSONObject().put("key", "play")
+            "media_pause" -> "remoteKey" to JSONObject().put("key", "pause")
+            "media_stop" -> "remoteKey" to JSONObject().put("key", "stop")
+            "media_control" -> try {
+                "hoerweltMedia" to JSONObject(payload)
+            } catch (_: Exception) {
+                publish("$deviceTopicPrefix/media_result", JSONObject().put("executed", false)
+                    .put("error", "invalid_json").toString(), qos = 0, retained = false)
+                null to null
+            }
             "keyboard_key" -> "keyboardKey" to JSONObject().put("key", payload)
             "keyboard_combo" -> "keyboardCombo" to JSONObject().put("map", payload)
             "keyboard_text" -> "keyboardText" to JSONObject().put("text", payload)

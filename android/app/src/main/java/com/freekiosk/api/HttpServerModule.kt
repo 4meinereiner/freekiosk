@@ -41,6 +41,7 @@ import android.accessibilityservice.AccessibilityService
 import android.os.Build
 import com.freekiosk.DeviceAdminReceiver
 import com.freekiosk.MainActivity
+import com.freekiosk.HoerweltMediaControl
 import com.freekiosk.CameraPhotoModule
 import com.freekiosk.camera.CameraStreamManager
 import com.freekiosk.FreeKioskAccessibilityService
@@ -1025,6 +1026,10 @@ class HttpServerModule(private val reactContext: ReactApplicationContext) :
                         put("error", "Unknown remote key: $key. Use up, down, left, right, select, back, home, menu, playpause, play, pause, stop, next, previous, volumeup, volumedown, mute")
                     }
                 }
+                if (HoerweltMediaControl.isMediaKey(keyCode)) {
+                    return HoerweltMediaControl.dispatch(reactContext, keyCode)
+                        .put("command", command).put("key", key)
+                }
                 dispatchKeyDown(keyCode)
                 return JSONObject().apply {
                     put("executed", true)
@@ -1049,6 +1054,10 @@ class HttpServerModule(private val reactContext: ReactApplicationContext) :
                         put("command", command)
                         put("error", "Unknown key: $key. Use a-z, 0-9, f1-f12, space, tab, enter, escape, backspace, delete, etc.")
                     }
+                }
+                if (HoerweltMediaControl.isMediaKey(keyCode)) {
+                    return HoerweltMediaControl.dispatch(reactContext, keyCode)
+                        .put("command", command).put("key", key)
                 }
                 dispatchKeyDown(keyCode)
                 return JSONObject().apply {

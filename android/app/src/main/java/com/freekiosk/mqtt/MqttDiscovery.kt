@@ -338,7 +338,10 @@ class MqttDiscovery(
             ButtonDef("remote_back", "Remote Back", "$baseTopic/$topicId/set/remote_back", "mdi:arrow-left-circle"),
             ButtonDef("remote_home", "Remote Home", "$baseTopic/$topicId/set/remote_home", "mdi:home"),
             ButtonDef("remote_menu", "Remote Menu", "$baseTopic/$topicId/set/remote_menu", "mdi:menu"),
-            ButtonDef("remote_playpause", "Remote Play/Pause", "$baseTopic/$topicId/set/remote_playpause", "mdi:play-pause")
+            ButtonDef("remote_playpause", "Remote Play/Pause", "$baseTopic/$topicId/set/remote_playpause", "mdi:play-pause"),
+            ButtonDef("media_play", "Media Play", "$baseTopic/$topicId/set/media_play", "mdi:play"),
+            ButtonDef("media_pause", "Media Pause", "$baseTopic/$topicId/set/media_pause", "mdi:pause"),
+            ButtonDef("media_stop", "Media Stop", "$baseTopic/$topicId/set/media_stop", "mdi:stop")
         )
 
         return buttons.map { button ->

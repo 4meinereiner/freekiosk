@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import com.freekiosk.MainActivity
+import com.freekiosk.HoerweltMediaControl
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -342,6 +343,15 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
             client.statusProvider = { getDeviceStatus() }
 
             client.commandHandler = { command, params ->
+                // Native media dispatch: never queue these commands on the backgrounded JS bridge.
+                val mediaKey = if (command == "remoteKey" || command == "keyboardKey")
+                    HoerweltMediaControl.keyCode(params?.optString("key", "") ?: "") else null
+                if (mediaKey != null || command == "hoerweltMedia") {
+                    val result = if (mediaKey != null)
+                        HoerweltMediaControl.dispatch(reactContext, mediaKey)
+                    else HoerweltMediaControl.targeted(reactContext, params)
+                    client.publish("${client.deviceTopicPrefix}/media_result", result.toString(), qos = 0, retained = false)
+                } else {
                 // Handle natively: JS thread is suspended when screen is off via lockNow(),
                 // so screen and audio commands must not rely on the JS event bridge.
                 when (command) {
@@ -404,6 +414,7 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
                     }
                 }
                 emitCommand(command, params)
+                }
             }
 
             client.onConnectionChanged = { connected ->

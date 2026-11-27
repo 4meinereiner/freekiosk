@@ -287,5 +287,14 @@
           android:resource="@xml/accessibility_service_config" />
       </service>
 
+      <!-- Opt-in media session access; no notification contents are forwarded. -->
+      <service android:name=".HoerweltMediaListener"
+          android:label="Hoerwelt media control"
+          android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+          android:exported="false">
+        <intent-filter>
+          <action android:name="android.service.notification.NotificationListenerService" />
+        </intent-filter>
+      </service>
     </application>
 </manifest>

@@ -86,7 +86,7 @@ if (project.hasProperty('playstore') && project.hasProperty('cloudprovi')) {
     )
 }
 
-def enableSelfUpdate = !project.hasProperty('playstore')
+def enableSelfUpdate = false // Fork builds must not install upstream-signed APKs
 def enableAccessibilityService = !project.hasProperty('playstore') && !project.hasProperty('cloudprovi')
 
 /**
@@ -114,7 +114,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 52
-        versionName "2.0.0"
+        versionName "2.0.0-hoerwelt.1"
 
         // Expose self-update flag to both Kotlin (BuildConfig) and JS (via UpdateModule constants)
         buildConfigField "boolean", "ENABLE_SELF_UPDATE", "${enableSelfUpdate}"

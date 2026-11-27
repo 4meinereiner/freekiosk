@@ -1,14 +1,14 @@
-name: Hoerwelt parallel Android test build
+name: Hoerwelt V0.2 per-app Android test build
 on:
   push:
-    branches: [hoerwelt-v0.1-parallel]
+    branches: [hoerwelt-v0.2-parallel]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: hoerwelt-parallel-android-test
+  group: hoerwelt-v02-android-test
   cancel-in-progress: true
 
 jobs:
@@ -49,6 +49,9 @@ jobs:
           KS="$RUNNER_TEMP/hoerwelt-parallel.jks"
           keytool -genkeypair -noprompt -storetype JKS -keystore "$KS" -storepass "$PW" -keypass "$PW" -alias hoerwelt-test -keyalg RSA -keysize 2048 -validity 365 -dname "CN=Hoerwelt Parallel Test"
           printf '\nFREEKIOSK_UPLOAD_STORE_FILE=%s\nFREEKIOSK_UPLOAD_STORE_PASSWORD=%s\nFREEKIOSK_UPLOAD_KEY_ALIAS=hoerwelt-test\nFREEKIOSK_UPLOAD_KEY_PASSWORD=%s\n' "$KS" "$PW" "$PW" >> android/gradle.properties
+      - name: Run native time and policy unit tests
+        working-directory: android
+        run: bash gradlew :app:testReleaseUnitTest --no-daemon --stacktrace
       - name: Build parallel test APK
         working-directory: android
         run: bash gradlew :app:assembleRelease --no-daemon --stacktrace
@@ -57,13 +60,13 @@ jobs:
           APK=android/app/build/outputs/apk/release/app-release.apk
           test -s "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$APK" | grep -F "package: name='com.freekiosk.hoerwelt.test'"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$APK" | grep -F "package: name='com.freekiosk.hoerwelt.v02'"
           apkanalyzer manifest print "$APK" > "$RUNNER_TEMP/parallel-manifest.xml"
           python3 - "$RUNNER_TEMP/parallel-manifest.xml" <<'PY'
           import sys, xml.etree.ElementTree as ET
           root = ET.parse(sys.argv[1]).getroot()
           a = "{http://schemas.android.com/apk/res/android}"
-          assert root.attrib["package"] == "com.freekiosk.hoerwelt.test"
+          assert root.attrib["package"] == "com.freekiosk.hoerwelt.v02"
           assert not any(x.get(a+"name") == "android.intent.category.HOME" for x in root.iter("category"))
           names = {x.get(a+"name", "") for x in root.iter() if x.tag in ("activity", "receiver", "service")}
           assert not any(n.endswith(("DeviceAdminReceiver", "BootReceiver", "ProvisioningModeActivity", "PolicyComplianceActivity")) for n in names)
@@ -74,7 +77,7 @@ jobs:
           sha256sum "$APK" > "$APK.sha256"
       - uses: actions/upload-artifact@v4
         with:
-          name: hoerwelt-parallel-arm64
+          name: hoerwelt-v02-parallel-arm64
           path: |
             android/app/build/outputs/apk/release/app-release.apk
             android/app/build/outputs/apk/release/app-release.apk.sha256

@@ -5,6 +5,8 @@ import android.content.Context
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaSessionManager
+import android.media.session.MediaController
+import android.os.Build
 import android.media.session.PlaybackState
 import android.os.SystemClock
 import android.service.notification.NotificationListenerService
@@ -27,6 +29,44 @@ object HoerweltMediaControl {
     )
     fun keyCode(name: String): Int? = keys[name.trim().lowercase(Locale.ROOT)]
     fun isMediaKey(code: Int): Boolean = code in keys.values
+    fun validPackage(pkg: String): Boolean = pkg.length <= 255 && pkg.matches(Regex("[A-Za-z0-9_]+([.][A-Za-z0-9_]+)+"))
+
+    fun sessions(context: Context): List<MediaController> {
+        val manager = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
+        return manager.getActiveSessions(ComponentName(context, HoerweltMediaListener::class.java))
+    }
+
+    fun select(sessions: List<MediaController>): MediaController? =
+        if (sessions.size == 1) sessions.single() else sessions.filter { it.playbackState?.state == PlaybackState.STATE_PLAYING }.singleOrNull()
+
+    fun stateName(state: Int?): String = when (state) {
+        PlaybackState.STATE_PLAYING -> "playing"
+        PlaybackState.STATE_PAUSED -> "paused"
+        PlaybackState.STATE_STOPPED -> "stopped"
+        PlaybackState.STATE_BUFFERING, PlaybackState.STATE_CONNECTING -> "buffering"
+        PlaybackState.STATE_FAST_FORWARDING, PlaybackState.STATE_REWINDING -> "seeking"
+        PlaybackState.STATE_ERROR -> "error"
+        PlaybackState.STATE_NONE -> "idle"
+        else -> "unknown"
+    }
+
+    fun snapshot(session: MediaController): JSONObject {
+        val state = session.playbackState
+        val meta = session.metadata
+        val duration = meta?.takeIf { it.containsKey(MediaMetadata.METADATA_KEY_DURATION) }?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.takeIf { it > 0 }
+        val pos = state?.position?.takeIf { it >= 0 }
+        val speed = state?.playbackSpeed?.takeIf { it.isFinite() }
+        val estimate = if (pos != null && state?.state == PlaybackState.STATE_PLAYING && speed != null && state.lastPositionUpdateTime > 0) {
+            (pos + ((SystemClock.elapsedRealtime() - state.lastPositionUpdateTime).coerceAtLeast(0) * speed).toLong()).coerceAtLeast(0).let { if (duration != null) it.coerceAtMost(duration) else it }
+        } else pos
+        return JSONObject().put("state", state?.state ?: JSONObject.NULL)
+            .put("playback", stateName(state?.state)).put("position_ms", pos ?: JSONObject.NULL)
+            .put("estimated_position_ms", estimate ?: JSONObject.NULL).put("duration_ms", duration ?: JSONObject.NULL)
+            .put("speed", speed ?: JSONObject.NULL).put("supported_actions", state?.actions ?: 0L)
+            .put("title", meta?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: meta?.description?.title?.toString() ?: JSONObject.NULL)
+            .put("artist", meta?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: JSONObject.NULL)
+            .put("album", meta?.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: JSONObject.NULL)
+    }
 
     fun dispatch(context: Context, code: Int): JSONObject {
         if (!isMediaKey(code)) return failure("unsupported_media_key")
@@ -49,16 +89,13 @@ object HoerweltMediaControl {
         val action = params?.optString("action", "")?.trim()?.lowercase(Locale.ROOT).orEmpty()
         val requestId = params?.optString("request_id", "")?.take(128).orEmpty()
         val result = try {
-            if (!pkg.matches(Regex("[A-Za-z0-9_]+([.][A-Za-z0-9_]+)+"))) {
+            if (!validPackage(pkg)) {
                 failure("invalid_package")
-            } else if (action !in setOf("play", "pause", "stop", "next", "previous", "seek", "status")) {
+            } else if (action !in setOf("play", "pause", "stop", "next", "previous", "seek", "status", "fast_forward", "rewind", "speed")) {
                 failure("unsupported_action")
             } else {
-                val manager = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
-                val listener = ComponentName(context, HoerweltMediaListener::class.java)
-                val matches = manager.getActiveSessions(listener).filter { it.packageName == pkg }
-                val playing = matches.filter { it.playbackState?.state == PlaybackState.STATE_PLAYING }
-                val session = if (matches.size == 1) matches.single() else playing.singleOrNull()
+                val matches = sessions(context).filter { it.packageName == pkg }
+                val session = select(matches)
                 if (session == null) {
                     failure(if (matches.isEmpty()) "no_active_session" else "ambiguous_session")
                 } else {
@@ -70,12 +107,17 @@ object HoerweltMediaControl {
                         "next" -> PlaybackState.ACTION_SKIP_TO_NEXT
                         "previous" -> PlaybackState.ACTION_SKIP_TO_PREVIOUS
                         "seek" -> PlaybackState.ACTION_SEEK_TO
+                        "fast_forward" -> PlaybackState.ACTION_FAST_FORWARD
+                        "rewind" -> PlaybackState.ACTION_REWIND
+                        "speed" -> PlaybackState.ACTION_SET_PLAYBACK_SPEED
                         else -> 0L
                     }
                     if (action != "status" && ((state?.actions ?: 0L) and required) == 0L) {
                         failure("action_not_advertised")
                     } else if (action == "seek" && (params?.optLong("position_ms", -1L) ?: -1L) < 0L) {
                         failure("invalid_position")
+                    } else if (action == "speed" && (Build.VERSION.SDK_INT < 29 || (params?.optDouble("speed", -1.0) ?: -1.0) !in 0.5..3.0)) {
+                        failure("invalid_or_unsupported_speed")
                     } else {
                         val controls = session.transportControls
                         when (action) {
@@ -85,15 +127,16 @@ object HoerweltMediaControl {
                             "next" -> controls.skipToNext()
                             "previous" -> controls.skipToPrevious()
                             "seek" -> controls.seekTo(params!!.optLong("position_ms"))
+                            "fast_forward" -> controls.fastForward()
+                            "rewind" -> controls.rewind()
+                            "speed" -> if (Build.VERSION.SDK_INT >= 29) controls.setPlaybackSpeed(params!!.optDouble("speed").toFloat())
                         }
                         JSONObject().put("executed", true).put("route", "media_session")
                             .put("confirmed", action == "status")
                             .apply {
                                 if (action == "status") {
-                                    put("state", state?.state ?: JSONObject.NULL)
-                                    put("position_ms", state?.position ?: JSONObject.NULL)
-                                    put("supported_actions", state?.actions ?: 0L)
-                                    put("title", session.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: JSONObject.NULL)
+                                    val data = snapshot(session)
+                                    for (key in data.keys()) put(key, data.get(key))
                                 }
                             }
                     }

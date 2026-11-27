@@ -111,6 +111,7 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
     // ==================== MQTT client ====================
 
     private var mqttClient: KioskMqttClient? = null
+    private var mediaMonitor: HoerweltMonitor? = null
 
     // ==================== JS status variables (same as HttpServerModule) ====================
 
@@ -324,7 +325,7 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
                 discoveryPrefix = if (configMap.hasKey("discoveryPrefix")) configMap.getString("discoveryPrefix") ?: "homeassistant" else "homeassistant",
                 statusInterval = if (configMap.hasKey("statusInterval")) configMap.getInt("statusInterval").toLong() else 30000L,
                 allowControl = if (configMap.hasKey("allowControl")) configMap.getBoolean("allowControl") else true,
-                deviceName = "hoerwelt-test",
+                deviceName = "hoerwelt-v02",
                 useTls = if (configMap.hasKey("useTls")) configMap.getBoolean("useTls") else false,
                 screenshotEnabled = false,
                 screenshotAuto = configMap.optBoolean("screenshotAuto", false),
@@ -338,6 +339,8 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
             )
 
             val client = KioskMqttClient(reactContext.applicationContext, config)
+            val monitor = HoerweltMonitor(reactContext.applicationContext, client, config.discoveryPrefix, config.allowControl)
+            mediaMonitor = monitor
 
             // Wire up callbacks
             client.statusProvider = { getDeviceStatus() }
@@ -346,17 +349,21 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
                 // Native media dispatch: never queue these commands on the backgrounded JS bridge.
                 val mediaKey = if (command == "remoteKey" || command == "keyboardKey")
                     HoerweltMediaControl.keyCode(params?.optString("key", "") ?: "") else null
-                if (mediaKey != null || command == "hoerweltMedia") {
-                    val result = if (mediaKey != null)
-                        HoerweltMediaControl.dispatch(reactContext, mediaKey)
-                    else HoerweltMediaControl.targeted(reactContext, params)
+                if (mediaKey != null || command == "hoerweltMedia" || command == "hoerweltPolicy") {
+                    val result = when {
+                        command == "hoerweltPolicy" -> monitor.policy(params)
+                        mediaKey != null -> HoerweltMediaControl.dispatch(reactContext, mediaKey)
+                        else -> monitor.targeted(params)
+                    }
                     client.publish("${client.deviceTopicPrefix}/media_result", result.toString(), qos = 0, retained = false)
+                    monitor.requestRefresh()
                 } else {
                     Log.w(TAG, "Parallel test: ignoring non-media command")
                 }
             }
 
             client.onConnectionChanged = { connected ->
+                if (connected) monitor.onConnected()
                 emitConnectionChanged(connected)
             }
 
@@ -393,6 +400,7 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
             discovery.imageStreams = buildImageStreams(config.baseTopic, topicId, imagePublisher)
 
             mqttClient = client
+            monitor.start()
             client.connect()
 
             Log.i(TAG, "MQTT client started for broker ${config.brokerUrl}:${config.port}")
@@ -428,6 +436,8 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
     @ReactMethod
     fun stopMqtt(promise: Promise) {
         try {
+            mediaMonitor?.stop()
+            mediaMonitor = null
             mqttClient?.disconnect()
             mqttClient = null
             Log.i(TAG, "MQTT client stopped")
@@ -1098,6 +1108,8 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
     override fun onCatalystInstanceDestroy() {
         super.onCatalystInstanceDestroy()
         try {
+            mediaMonitor?.stop()
+            mediaMonitor = null
             mqttClient?.disconnect()
             mqttClient = null
             instance = null

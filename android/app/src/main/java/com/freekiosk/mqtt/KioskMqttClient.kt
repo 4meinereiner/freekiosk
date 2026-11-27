@@ -71,7 +71,7 @@ class KioskMqttClient(
     }
 
     /** Device ID derived from Settings.Secure.ANDROID_ID (used for unique HA entity IDs). */
-    val deviceId: String = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) + "_hoerwelt_test"
+    val deviceId: String = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) + "_hoerwelt_v02"
 
     /** Topic identifier: user-provided device name or ANDROID_ID. */
     val topicId: String = config.deviceName?.takeIf { it.isNotBlank() } ?: deviceId
@@ -672,7 +672,7 @@ class KioskMqttClient(
             return
         }
 
-        if (retained && (entity == "media_control" || entity == "remote_playpause" ||
+        if (retained && (entity.startsWith("app/") || entity == "media_control" || entity == "remote_playpause" ||
                 entity in setOf("media_play", "media_pause", "media_stop") ||
                 (entity == "keyboard_key" && com.freekiosk.HoerweltMediaControl.keyCode(payload) != null))) {
             Log.w(TAG, "Ignoring retained media command")
@@ -721,6 +721,16 @@ class KioskMqttClient(
      * Map an MQTT entity name (topic suffix) to a command name and optional JSON parameters.
      */
     private fun mapEntityToCommand(entity: String, payload: String): Pair<String?, JSONObject?> {
+        if (entity.startsWith("app/")) {
+            val parts = entity.split("/")
+            if (parts.size != 3 || !HoerweltMediaControl.validPackage(parts[1])) return null to null
+            val params = JSONObject().put("package", parts[1]).put("action", parts[2])
+            return when (parts[2]) {
+                "blocked", "limit_minutes" -> "hoerweltPolicy" to params.put("value", payload)
+                "play", "pause", "stop", "next", "previous", "fast_forward", "rewind", "status" -> "hoerweltMedia" to params
+                else -> null to null
+            }
+        }
         return when (entity) {
             "brightness" -> "setBrightness" to JSONObject().put("value", payload.toIntOrNull() ?: 0)
             "volume" -> "setVolume" to JSONObject().put("value", payload.toIntOrNull() ?: 0)

@@ -87,7 +87,7 @@ if (project.hasProperty('playstore') && project.hasProperty('cloudprovi')) {
 }
 
 def enableSelfUpdate = false // Fork builds must not install upstream-signed APKs
-def enableAccessibilityService = !project.hasProperty('playstore') && !project.hasProperty('cloudprovi')
+def enableAccessibilityService = false // Parallel test needs no accessibility injection
 
 /**
  * The preferred build flavor of JavaScriptCore (JSC)
@@ -110,11 +110,11 @@ android {
 
     namespace "com.freekiosk"
     defaultConfig {
-        applicationId "com.freekiosk"
+        applicationId "com.freekiosk.hoerwelt.test"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 52
-        versionName "2.0.0-hoerwelt.1"
+        versionName "2.0.0-hoerwelt.1-parallel"
 
         // Expose self-update flag to both Kotlin (BuildConfig) and JS (via UpdateModule constants)
         buildConfigField "boolean", "ENABLE_SELF_UPDATE", "${enableSelfUpdate}"

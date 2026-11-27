@@ -1826,14 +1826,14 @@ class MainActivity : ReactActivity() {
     showAdbToast("✅ ADB Config applied: $configType")
     
     // Broadcast that config is saved (before restart)
-    sendBroadcast(Intent("com.freekiosk.ADB_CONFIG_SAVED").apply {
+    sendBroadcast(Intent("com.freekiosk.ADB_CONFIG_SAVED").setPackage(packageName).apply {
       putExtra("config_type", configType)
     })
     
     // Restart in a handler to allow database sync to complete
     Handler(Looper.getMainLooper()).postDelayed({
       // Broadcast that restart is starting
-      sendBroadcast(Intent("com.freekiosk.ADB_CONFIG_RESTARTING"))
+      sendBroadcast(Intent("com.freekiosk.ADB_CONFIG_RESTARTING").setPackage(packageName))
       
       // Create restart intent - FreeKiosk will restart, load settings (including
       // lock_package), activate kiosk mode, then launch the external app via 

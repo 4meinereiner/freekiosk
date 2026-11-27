@@ -1462,7 +1462,7 @@ class KioskModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaM
             // device from onCreate, long before JS is up, so without this signal a JS startup
             // that never completes leaves a frozen app pinned on screen.
             jsReachedSettingsLoaded = true
-            val intent = Intent("com.freekiosk.SETTINGS_LOADED")
+            val intent = Intent("com.freekiosk.SETTINGS_LOADED").setPackage(reactApplicationContext.packageName)
             reactApplicationContext.sendBroadcast(intent)
             android.util.Log.i("KioskModule", "Broadcasted SETTINGS_LOADED")
             promise.resolve(true)

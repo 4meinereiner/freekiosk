@@ -71,7 +71,7 @@ class KioskMqttClient(
     }
 
     /** Device ID derived from Settings.Secure.ANDROID_ID (used for unique HA entity IDs). */
-    val deviceId: String = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
+    val deviceId: String = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) + "_hoerwelt_test"
 
     /** Topic identifier: user-provided device name or ANDROID_ID. */
     val topicId: String = config.deviceName?.takeIf { it.isNotBlank() } ?: deviceId

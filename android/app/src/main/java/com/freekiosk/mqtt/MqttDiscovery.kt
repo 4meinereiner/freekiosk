@@ -57,7 +57,7 @@ class MqttDiscovery(
             put("manufacturer", Build.MANUFACTURER.replaceFirstChar { it.uppercase() })
             put("sw_version", appVersion)
             put("hw_version", "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
-            put("configuration_url", "http://$localIp:8080")
+            // No REST control URL advertised in the parallel MQTT test.
         }
     }
 
@@ -89,13 +89,14 @@ class MqttDiscovery(
     fun getDiscoveryConfigs(localIp: String): List<Pair<String, JSONObject>> {
         val configs = mutableListOf<Pair<String, JSONObject>>()
 
-        configs.addAll(buildSensorConfigs(localIp))
-        configs.addAll(buildBinarySensorConfigs(localIp))
-        configs.addAll(buildNumberConfigs(localIp))
-        configs.addAll(buildSwitchConfigs(localIp))
-        configs.addAll(buildButtonConfigs(localIp))
-        configs.addAll(buildTextConfigs(localIp))
-        configs.addAll(buildImageConfigs(localIp))
+        // Advertise only the controls under test, not kiosk/device controls.
+        configs.addAll(buildButtonConfigs(localIp).filter {
+            it.first.substringBeforeLast("/").substringAfterLast("/") in
+                setOf("remote_playpause", "media_play", "media_pause", "media_stop")
+        })
+        configs.addAll(buildTextConfigs(localIp).filter {
+            it.first.endsWith("/keyboard_key/config")
+        })
 
         return configs
     }

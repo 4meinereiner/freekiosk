@@ -1,0 +1,53 @@
+name: Hoerwelt Android test build
+on:
+  push:
+    branches: [hoerwelt-v0.1]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hoerwelt-android-test
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install JavaScript dependencies
+        run: npm ci
+      - name: Run existing JavaScript tests
+        run: npm test -- --runInBand
+      - name: Prepare Android SDK
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006"
+          cp android/gradle.properties.template android/gradle.properties
+          printf '\nnewArchEnabled=true\nhermesEnabled=true\nreactNativeArchitectures=arm64-v8a\n' >> android/gradle.properties
+      - name: Build experimental APK (public test key, not for production)
+        working-directory: android
+        run: bash gradlew :app:assembleRelease --no-daemon --stacktrace
+      - name: Verify APK
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK"
+          sha256sum "$APK" > "$APK.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hoerwelt-experimental-arm64
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            android/app/build/outputs/apk/release/app-release.apk.sha256
+          if-no-files-found: error

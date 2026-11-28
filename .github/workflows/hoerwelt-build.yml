@@ -1,14 +1,14 @@
-name: Hoerwelt V0.2 per-app Android test build
+name: Hoerwelt V0.3 multi-device build
 on:
   push:
-    branches: [hoerwelt-v0.2-parallel]
+    branches: [hoerwelt-v0.3-parallel]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: hoerwelt-v02-android-test
+  group: hoerwelt-v03-android-test
   cancel-in-progress: true
 
 jobs:
@@ -41,32 +41,63 @@ jobs:
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006"
           cp android/gradle.properties.template android/gradle.properties
           printf '\nnewArchEnabled=true\nhermesEnabled=true\nreactNativeArchitectures=arm64-v8a\n' >> android/gradle.properties
-      - name: Generate disposable private test signing key
+      - name: Prepare signing key (stable only with complete secret configuration)
         shell: bash
+        env:
+          KEY_B64: ${{ secrets.HOERWELT_KEYSTORE_B64 }}
+          STORE_PW: ${{ secrets.HOERWELT_STORE_PASSWORD }}
+          KEY_PW: ${{ secrets.HOERWELT_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.HOERWELT_KEY_ALIAS }}
+          CERT_SHA: ${{ vars.HOERWELT_CERT_SHA256 }}
         run: |
-          PW="$(openssl rand -hex 24)"
-          echo "::add-mask::$PW"
+          set -euo pipefail
+          umask 077
           KS="$RUNNER_TEMP/hoerwelt-parallel.jks"
-          keytool -genkeypair -noprompt -storetype JKS -keystore "$KS" -storepass "$PW" -keypass "$PW" -alias hoerwelt-test -keyalg RSA -keysize 2048 -validity 365 -dname "CN=Hoerwelt Parallel Test"
-          printf '\nFREEKIOSK_UPLOAD_STORE_FILE=%s\nFREEKIOSK_UPLOAD_STORE_PASSWORD=%s\nFREEKIOSK_UPLOAD_KEY_ALIAS=hoerwelt-test\nFREEKIOSK_UPLOAD_KEY_PASSWORD=%s\n' "$KS" "$PW" "$PW" >> android/gradle.properties
+          if [[ -z "$KEY_B64$STORE_PW$KEY_PW$KEY_ALIAS$CERT_SHA" ]]; then
+            STORE_PW="$(openssl rand -hex 24)"
+            KEY_PW="$STORE_PW"
+            KEY_ALIAS=hoerwelt-test
+            echo "::add-mask::$STORE_PW"
+            keytool -genkeypair -noprompt -storetype JKS -keystore "$KS" -storepass "$STORE_PW" -keypass "$KEY_PW" -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 365 -dname "CN=Hoerwelt Disposable Test"
+            echo "HW_GRADLE_FLAG=" >> "$GITHUB_ENV"
+            echo "HW_PACKAGE=com.freekiosk.hoerwelt.v03.test" >> "$GITHUB_ENV"
+            echo "HW_ARTIFACT=hoerwelt-v03-disposable-test-arm64" >> "$GITHUB_ENV"
+          else
+            for value in "$KEY_B64" "$STORE_PW" "$KEY_PW" "$KEY_ALIAS" "$CERT_SHA"; do
+              test -n "$value" || { echo "Incomplete stable signing configuration"; exit 1; }
+            done
+            printf '%s' "$KEY_B64" | base64 --decode > "$KS"
+            actual="$(keytool -exportcert -keystore "$KS" -storepass "$STORE_PW" -alias "$KEY_ALIAS" | sha256sum | cut -d' ' -f1)"
+            expected="$(printf '%s' "$CERT_SHA" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+            test "$actual" = "$expected" || { echo "Unexpected signing certificate"; exit 1; }
+            echo "HW_GRADLE_FLAG=-PhoerweltStable" >> "$GITHUB_ENV"
+            echo "HW_PACKAGE=com.freekiosk.hoerwelt.v03" >> "$GITHUB_ENV"
+            echo "HW_ARTIFACT=hoerwelt-v03-stable-arm64" >> "$GITHUB_ENV"
+            echo "HW_CERT_SHA=$expected" >> "$GITHUB_ENV"
+          fi
+          printf '\nFREEKIOSK_UPLOAD_STORE_FILE=%s\nFREEKIOSK_UPLOAD_STORE_PASSWORD=%s\nFREEKIOSK_UPLOAD_KEY_ALIAS=%s\nFREEKIOSK_UPLOAD_KEY_PASSWORD=%s\n' "$KS" "$STORE_PW" "$KEY_ALIAS" "$KEY_PW" >> android/gradle.properties
       - name: Run native time and policy unit tests
         working-directory: android
-        run: bash gradlew :app:testReleaseUnitTest --no-daemon --stacktrace
+        run: bash gradlew :app:testReleaseUnitTest $HW_GRADLE_FLAG --no-daemon --stacktrace
       - name: Build parallel test APK
         working-directory: android
-        run: bash gradlew :app:assembleRelease --no-daemon --stacktrace
+        run: bash gradlew :app:assembleRelease $HW_GRADLE_FLAG --no-daemon --stacktrace
       - name: Verify APK
         run: |
           APK=android/app/build/outputs/apk/release/app-release.apk
           test -s "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$APK" | grep -F "package: name='com.freekiosk.hoerwelt.v02'"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$APK" | grep -F "package: name='$HW_PACKAGE'"
+          if [[ -n "${HW_CERT_SHA:-}" ]]; then
+            actual="$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
+            test "$actual" = "$HW_CERT_SHA"
+          fi
           apkanalyzer manifest print "$APK" > "$RUNNER_TEMP/parallel-manifest.xml"
           python3 - "$RUNNER_TEMP/parallel-manifest.xml" <<'PY'
-          import sys, xml.etree.ElementTree as ET
+          import sys, os, xml.etree.ElementTree as ET
           root = ET.parse(sys.argv[1]).getroot()
           a = "{http://schemas.android.com/apk/res/android}"
-          assert root.attrib["package"] == "com.freekiosk.hoerwelt.v02"
+          assert root.attrib["package"] == os.environ["HW_PACKAGE"]
           assert not any(x.get(a+"name") == "android.intent.category.HOME" for x in root.iter("category"))
           names = {x.get(a+"name", "") for x in root.iter() if x.tag in ("activity", "receiver", "service")}
           assert not any(n.endswith(("DeviceAdminReceiver", "BootReceiver", "ProvisioningModeActivity", "PolicyComplianceActivity")) for n in names)
@@ -77,12 +108,12 @@ jobs:
           sha256sum "$APK" > "$APK.sha256"
       - uses: actions/upload-artifact@v4
         with:
-          name: hoerwelt-v02-parallel-arm64
+          name: ${{ env.HW_ARTIFACT }}
           path: |
             android/app/build/outputs/apk/release/app-release.apk
             android/app/build/outputs/apk/release/app-release.apk.sha256
           if-no-files-found: error
-      - name: Remove disposable signing material
+      - name: Remove temporary signing material
         if: always()
         run: |
           rm -f "$RUNNER_TEMP/hoerwelt-parallel.jks" android/gradle.properties

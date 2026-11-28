@@ -3,6 +3,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HoerweltTimeTest {
+    @Test fun simultaneousAppsCountOnlyOneDeviceInterval() {
+        assertTrue(HoerweltTime.unionPlaying(listOf(true, true)))
+        assertFalse(HoerweltTime.unionPlaying(listOf(false, false)))
+        assertFalse(HoerweltTime.unionPlaying(emptyList()))
+        assertEquals(5000L, HoerweltTime.credited(HoerweltTime.unionPlaying(listOf(true, true)), "d", "d", 5000))
+        assertEquals(0L, HoerweltTime.credited(true, "d", "d", 20000))
+        assertEquals(20000L, HoerweltTime.missingMs(true, 20000))
+        assertEquals(0L, HoerweltTime.missingMs(false, 20000))
+    }
+    @Test fun validatesDeviceAndAppLimit() {
+        assertEquals(0, HoerweltTime.parseLimit("0"))
+        assertEquals(90, HoerweltTime.parseLimit("90.0"))
+        assertEquals(1440, HoerweltTime.parseLimit("1440"))
+        listOf("-1", "1441", "1.5", "NaN", "Infinity", "").forEach { assertNull(HoerweltTime.parseLimit(it)) }
+    }
     @Test fun discoveryNodeIdUsesValidCharacters() {
         val node = HoerweltTime.discoveryNodeId("hoerwelt_a123_hoerwelt_v02_de.ph1b.audiobook")
         assertEquals("hoerwelt_a123_hoerwelt_v02_de-ph1b-audiobook", node)

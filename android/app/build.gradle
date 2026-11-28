@@ -110,11 +110,11 @@ android {
 
     namespace "com.freekiosk"
     defaultConfig {
-        applicationId "com.freekiosk.hoerwelt.v02"
+        applicationId (project.hasProperty("hoerweltStable") ? "com.freekiosk.hoerwelt.v03" : "com.freekiosk.hoerwelt.v03.test")
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 53
-        versionName "2.0.0-hoerwelt.2.1-parallel"
+        versionCode 54
+        versionName "2.0.0-hoerwelt.3-parallel"
 
         // Expose self-update flag to both Kotlin (BuildConfig) and JS (via UpdateModule constants)
         buildConfigField "boolean", "ENABLE_SELF_UPDATE", "${enableSelfUpdate}"
@@ -147,7 +147,10 @@ android {
                 keyAlias keystoreProperties['FREEKIOSK_UPLOAD_KEY_ALIAS']
                 keyPassword keystoreProperties['FREEKIOSK_UPLOAD_KEY_PASSWORD']
             } else {
-                // Use debug keystore as fallback
+                if (project.hasProperty('hoerweltStable')) {
+                    throw new GradleException('Stable Hoerwelt build requires a private release signing key')
+                }
+                // Local debug fallback is never used by the CI workflow.
                 storeFile file('debug.keystore')
                 storePassword 'android'
                 keyAlias 'androiddebugkey'

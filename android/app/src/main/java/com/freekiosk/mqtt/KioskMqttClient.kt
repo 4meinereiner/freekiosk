@@ -71,10 +71,19 @@ class KioskMqttClient(
     }
 
     /** Device ID derived from Settings.Secure.ANDROID_ID (used for unique HA entity IDs). */
-    val deviceId: String = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) + "_hoerwelt_v02"
+    // ANDROID_ID is scoped to signing key, device and Android user. Keep identity stable across updates.
+    val deviceId: String = run {
+        val prefs = context.getSharedPreferences("hoerwelt_identity", Context.MODE_PRIVATE)
+        val androidId = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
+        val fallback = prefs.getString("fallback", null) ?: java.util.UUID.randomUUID().toString().also {
+            prefs.edit().putString("fallback", it).commit()
+        }
+        (androidId?.takeIf { it.matches(Regex("[A-Fa-f0-9]{16}")) } ?: fallback) +
+            if (context.packageName.endsWith(".test")) "_hw03_test" else "_hw03"
+    }
 
     /** Topic identifier: user-provided device name or ANDROID_ID. */
-    val topicId: String = config.deviceName?.takeIf { it.isNotBlank() } ?: deviceId
+    val topicId: String = "hoerwelt-$deviceId"
 
     /** Effective client ID: user-provided or generated from device ID. */
     private val effectiveClientId: String = config.clientId?.takeIf { it.isNotBlank() } ?: "freekiosk_$deviceId"
@@ -672,7 +681,7 @@ class KioskMqttClient(
             return
         }
 
-        if (retained && (entity.startsWith("app/") || entity == "media_control" || entity == "remote_playpause" ||
+        if (retained && (entity.startsWith("device/") || entity.startsWith("app/") || entity == "media_control" || entity == "remote_playpause" ||
                 entity in setOf("media_play", "media_pause", "media_stop") ||
                 (entity == "keyboard_key" && com.freekiosk.HoerweltMediaControl.keyCode(payload) != null))) {
             Log.w(TAG, "Ignoring retained media command")
@@ -721,6 +730,9 @@ class KioskMqttClient(
      * Map an MQTT entity name (topic suffix) to a command name and optional JSON parameters.
      */
     private fun mapEntityToCommand(entity: String, payload: String): Pair<String?, JSONObject?> {
+        if (entity == "device/limit_minutes" || entity == "device/blocked") {
+            return "hoerweltPolicy" to JSONObject().put("action", entity.substringAfter("/")).put("value", payload).put("scope", "device")
+        }
         if (entity.startsWith("app/")) {
             val parts = entity.split("/")
             if (parts.size != 3 || !com.freekiosk.HoerweltMediaControl.validPackage(parts[1])) return null to null

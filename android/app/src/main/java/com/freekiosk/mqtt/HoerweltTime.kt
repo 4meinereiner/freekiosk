@@ -7,6 +7,15 @@ internal object HoerweltTime {
     fun credited(previousPlaying: Boolean, previousDay: String, day: String, elapsedMs: Long): Long =
         if (previousPlaying && previousDay == day && elapsedMs in 0L..15000L) elapsedMs else 0L
 
+    fun unionPlaying(states: Iterable<Boolean>): Boolean = states.any { it }
+
+    fun missingMs(previousPlaying: Boolean, elapsedMs: Long): Long =
+        if (previousPlaying && elapsedMs > 15000L) elapsedMs else 0L
+
+    fun parseLimit(value: String): Int? = value.toDoubleOrNull()?.takeIf {
+        it.isFinite() && it in 0.0..1440.0 && it == it.toInt().toDouble()
+    }?.toInt()
+
     fun blocked(manual: Boolean, limitMinutes: Int, usedMs: Long): Boolean =
         manual || (limitMinutes > 0 && usedMs >= limitMinutes * 60000L)
 }

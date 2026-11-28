@@ -38,6 +38,9 @@ internal class HoerweltMonitor(
     private val registrations = mutableMapOf<MediaSession.Token, Pair<MediaController, MediaController.Callback>>()
     private val lastPause = mutableMapOf<String, Long>()
     private var running = false
+    private var eventPending = false
+    private var devicePrevious: Sample? = null
+    private var deviceAdvertised = false
     private var listening = false
     private data class Sample(val day: String, val at: Long, val playing: Boolean)
     private val activeListener = MediaSessionManager.OnActiveSessionsChangedListener { requestRefresh() }
@@ -47,18 +50,30 @@ internal class HoerweltMonitor(
             try { refresh() } catch (e: Exception) {
                 android.util.Log.w("HoerweltMonitor", "Refresh failed", e)
                 previous.clear()
+                devicePrevious = null
             } finally {
                 if (running) handler.postDelayed(this, 5000L)
             }
         }
     }
 
+    // Bounded coalescing: continuous metadata callbacks cannot postpone refresh forever.
+    private val eventTick = Runnable {
+        eventPending = false
+        if (running) {
+            handler.removeCallbacks(tick)
+            tick.run()
+        }
+    }
     fun start() = handler.post {
         if (!running) { running = true; handler.post(tick) }
     }
     fun stop() = handler.post {
         running = false
         handler.removeCallbacks(tick)
+        handler.removeCallbacks(eventTick)
+        eventPending = false
+        devicePrevious = null
         if (listening) runCatching { manager.removeOnActiveSessionsChangedListener(activeListener) }
         listening = false
         registrations.values.forEach { (c, cb) -> runCatching { c.unregisterCallback(cb) } }
@@ -67,11 +82,14 @@ internal class HoerweltMonitor(
     }
     fun onConnected() = handler.post {
         advertised.clear()
+        deviceAdvertised = false
         requestRefresh()
     }
     fun requestRefresh() {
-        handler.removeCallbacks(tick)
-        if (running) handler.postDelayed(tick, 200L)
+        if (running && !eventPending) {
+            eventPending = true
+            handler.postDelayed(eventTick, 200L)
+        }
     }
 
     private fun day(): String = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
@@ -83,7 +101,15 @@ internal class HoerweltMonitor(
         if (prefs.getString("day:$pkg", "") == today) prefs.getLong("used:$pkg", 0L) else 0L
     private fun limit(pkg: String): Int = prefs.getInt("limit:$pkg", 0)
     private fun manual(pkg: String): Boolean = prefs.getBoolean("blocked:$pkg", false)
-    private fun blocked(pkg: String): Boolean = HoerweltTime.blocked(manual(pkg), limit(pkg), used(pkg, day()))
+    private fun deviceUsed(today: String): Long =
+        if (prefs.getString("device_day", "") == today) prefs.getLong("device_used", 0L) else 0L
+    private fun deviceMissing(today: String): Long =
+        if (prefs.getString("device_day", "") == today) prefs.getLong("device_missing", 0L) else 0L
+    private fun deviceLimit(): Int = prefs.getInt("device_limit", 0)
+    private fun deviceManual(): Boolean = prefs.getBoolean("device_blocked", false)
+    private fun deviceBlocked(): Boolean = HoerweltTime.blocked(deviceManual(), deviceLimit(), deviceUsed(day()))
+    private fun blocked(pkg: String): Boolean =
+        deviceBlocked() || HoerweltTime.blocked(manual(pkg), limit(pkg), used(pkg, day()))
 
     fun targeted(params: JSONObject?): JSONObject {
         val pkg = params?.optString("package").orEmpty()
@@ -99,6 +125,21 @@ internal class HoerweltMonitor(
         val action = params?.optString("action").orEmpty()
         val value = params?.optString("value").orEmpty()
         val result = JSONObject().put("package", pkg).put("action", action)
+        if (params?.optString("scope") == "device") {
+            when (action) {
+                "blocked" -> {
+                    if (value !in setOf("ON", "OFF")) return result.put("executed", false).put("error", "invalid_value")
+                    prefs.edit().putBoolean("device_blocked", value == "ON").apply()
+                }
+                "limit_minutes" -> {
+                    val n = HoerweltTime.parseLimit(value) ?: return result.put("executed", false).put("error", "invalid_limit")
+                    prefs.edit().putInt("device_limit", n).apply()
+                }
+                else -> return result.put("executed", false).put("error", "unknown_policy")
+            }
+            requestRefresh()
+            return result.put("scope", "device").put("executed", true).put("confirmed", true).put("blocked", deviceBlocked())
+        }
         if (!known.contains(pkg)) return result.put("executed", false).put("error", "unknown_app")
         when (action) {
             "blocked" -> {
@@ -106,11 +147,8 @@ internal class HoerweltMonitor(
                 prefs.edit().putBoolean("blocked:$pkg", value == "ON").apply()
             }
             "limit_minutes" -> {
-                val n = value.toDoubleOrNull()
-                if (n == null || !n.isFinite() || n !in 0.0..1440.0 || n != n.toInt().toDouble()) {
-                    return result.put("executed", false).put("error", "invalid_limit")
-                }
-                prefs.edit().putInt("limit:$pkg", n.toInt()).apply()
+                val n = HoerweltTime.parseLimit(value) ?: return result.put("executed", false).put("error", "invalid_limit")
+                prefs.edit().putInt("limit:$pkg", n).apply()
             }
             else -> return result.put("executed", false).put("error", "unknown_policy")
         }
@@ -156,8 +194,32 @@ internal class HoerweltMonitor(
         if (known.addAll(byApp.keys)) prefs.edit().putStringSet("packages", known.toSet()).apply()
         val now = SystemClock.elapsedRealtime()
         val today = day()
+        val devicePlaying = HoerweltTime.unionPlaying(byApp.values.map { group ->
+            group.any { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+        })
+        var deviceTotal = deviceUsed(today)
+        var missing = deviceMissing(today)
+        val dp = devicePrevious
+        if (sessions != null && dp != null && dp.day == today) {
+            deviceTotal += HoerweltTime.credited(dp.playing, dp.day, today, now - dp.at)
+            missing += HoerweltTime.missingMs(dp.playing, now - dp.at)
+        }
+        if (deviceTotal != deviceUsed(today) || missing != deviceMissing(today) || prefs.getString("device_day", "") != today) {
+            prefs.edit().putString("device_day", today).putLong("device_used", deviceTotal).putLong("device_missing", missing).apply()
+        }
+        devicePrevious = if (sessions == null) null else Sample(today, now, devicePlaying)
+        val globalBlock = HoerweltTime.blocked(deviceManual(), deviceLimit(), deviceTotal)
         val connected = client.isConnected()
         if (connected) {
+            if (!deviceAdvertised) {
+                publishDeviceDiscovery()
+                deviceAdvertised = true
+            }
+            client.publish("${client.deviceTopicPrefix}/media/device/state", JSONObject()
+                .put("day", today).put("listened_seconds", deviceTotal / 1000)
+                .put("observed_gap_seconds", missing / 1000).put("playing", devicePlaying)
+                .put("permission", sessions != null).put("limit_minutes", deviceLimit())
+                .put("blocked", deviceManual()).put("effective_block", globalBlock).toString(), qos = 0, retained = false)
             client.publish("${client.deviceTopicPrefix}/media_monitor", JSONObject()
                 .put("permission", sessions != null).put("packages", JSONArray(known.sorted())).toString(), qos = 0, retained = false)
         }
@@ -173,7 +235,8 @@ internal class HoerweltMonitor(
                 prefs.edit().putString("day:$pkg", today).putLong("used:$pkg", total).apply()
             if (sessions == null) previous.remove(pkg) else previous[pkg] = Sample(today, now, playing)
 
-            val isBlocked = HoerweltTime.blocked(manual(pkg), limit(pkg), total)
+            val appBlock = HoerweltTime.blocked(manual(pkg), limit(pkg), total)
+            val isBlocked = globalBlock || appBlock
             var enforcement = if (isBlocked) "waiting" else "allowed"
             if (isBlocked && sessions == null) enforcement = "permission_required"
             if (isBlocked && playing) {
@@ -200,9 +263,48 @@ internal class HoerweltMonitor(
             data.put("package", pkg).put("app", label(pkg)).put("active", matching.isNotEmpty())
                 .put("playing", playing).put("sessions", matching.size).put("day", today).put("listened_seconds", total / 1000)
                 .put("blocked", manual(pkg)).put("effective_block", isBlocked).put("limit_minutes", limit(pkg))
+                .put("device_block", globalBlock).put("app_block", appBlock)
                 .put("enforcement", enforcement).put("permission", sessions != null)
             if (advertised.add(pkg)) publishDiscovery(pkg)
             client.publish("${client.deviceTopicPrefix}/media/app/$pkg/state", data.toString(), qos = 0, retained = false)
+        }
+    }
+
+    private fun publishDeviceDiscovery() {
+        val id = "freekiosk_${client.deviceId}"
+        val prefix = client.deviceTopicPrefix
+        val stateTopic = "$prefix/media/device/state"
+        val device = JSONObject().put("identifiers", JSONArray().put(id))
+        fun publish(kind: String, suffix: String, name: String, extra: JSONObject.() -> Unit) {
+            val cfg = JSONObject().put("unique_id", "${id}_$suffix").put("name", name)
+                .put("device", device).put("availability_topic", client.availabilityTopic)
+                .put("state_topic", stateTopic)
+            cfg.extra()
+            client.publish("$discoveryPrefix/$kind/$id/$suffix/config", cfg.toString(), qos = 1, retained = true)
+        }
+        publish("sensor", "total_listened", "Gesamthörzeit heute") {
+            put("value_template", "{{ value_json.listened_seconds }}").put("unit_of_measurement", "s").put("expire_after", 30)
+        }
+        publish("sensor", "observed_gap", "Unbewertete Messlücken") {
+            put("value_template", "{{ value_json.observed_gap_seconds }}").put("unit_of_measurement", "s").put("expire_after", 30)
+        }
+        publish("binary_sensor", "media_permission", "Medienzugriff") {
+            put("value_template", "{{ 'ON' if value_json.permission else 'OFF' }}")
+            put("payload_on", "ON").put("payload_off", "OFF").put("expire_after", 30)
+        }
+        publish("binary_sensor", "device_effective_block", "Gesamtsperre wirksam (Regel)") {
+            put("value_template", "{{ 'ON' if value_json.effective_block else 'OFF' }}")
+            put("payload_on", "ON").put("payload_off", "OFF").put("expire_after", 30)
+        }
+        if (!allowControl) return
+        publish("switch", "device_blocked", "Alle Medien sperren") {
+            put("value_template", "{{ 'ON' if value_json.blocked else 'OFF' }}")
+            put("command_topic", "$prefix/set/device/blocked").put("payload_on", "ON").put("payload_off", "OFF").put("retain", false)
+        }
+        publish("number", "device_limit", "Gesamtes Tageslimit") {
+            put("value_template", "{{ value_json.limit_minutes }}")
+            put("command_topic", "$prefix/set/device/limit_minutes").put("min", 0).put("max", 1440).put("step", 1)
+                .put("unit_of_measurement", "min").put("mode", "box").put("retain", false)
         }
     }
 
@@ -213,7 +315,7 @@ internal class HoerweltMonitor(
         val prefix = client.deviceTopicPrefix
         val stateTopic = "$prefix/media/app/$pkg/state"
         val cmd = "$prefix/set/app/$pkg"
-        val device = JSONObject().put("identifiers", JSONArray().put(deviceId)).put("name", "${label(pkg)} (Hörwelt)")
+        val device = JSONObject().put("identifiers", JSONArray().put(deviceId)).put("name", "${label(pkg)} (Hörwelt ${client.deviceId.take(8)})")
             .put("manufacturer", "Hörwelt").put("model", pkg).put("via_device", "freekiosk_${client.deviceId}")
         fun publish(kind: String, id: String, name: String, extra: JSONObject.() -> Unit) {
             val cfg = JSONObject().put("unique_id", "${deviceId}_$id").put("name", name)

@@ -325,7 +325,7 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
                 discoveryPrefix = if (configMap.hasKey("discoveryPrefix")) configMap.getString("discoveryPrefix") ?: "homeassistant" else "homeassistant",
                 statusInterval = if (configMap.hasKey("statusInterval")) configMap.getInt("statusInterval").toLong() else 30000L,
                 allowControl = if (configMap.hasKey("allowControl")) configMap.getBoolean("allowControl") else true,
-                deviceName = "hoerwelt-v02",
+                deviceName = if (configMap.hasKey("deviceName")) configMap.getString("deviceName")?.trim()?.take(60) else null,
                 useTls = if (configMap.hasKey("useTls")) configMap.getBoolean("useTls") else false,
                 screenshotEnabled = false,
                 screenshotAuto = configMap.optBoolean("screenshotAuto", false),

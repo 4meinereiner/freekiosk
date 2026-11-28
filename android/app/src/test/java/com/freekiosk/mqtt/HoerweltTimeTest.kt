@@ -3,6 +3,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HoerweltTimeTest {
+    @Test fun discoveryNodeIdUsesValidCharacters() {
+        val node = HoerweltTime.discoveryNodeId("hoerwelt_a123_hoerwelt_v02_de.ph1b.audiobook")
+        assertEquals("hoerwelt_a123_hoerwelt_v02_de-ph1b-audiobook", node)
+        assertTrue(node.matches(Regex("[A-Za-z0-9_-]+")))
+        assertNotEquals(node, HoerweltTime.discoveryNodeId("hoerwelt_a123_hoerwelt_v02_de_ph1b.audiobook"))
+    }
     @Test fun countsOnlyObservedIntervals() {
         assertEquals(5000L, HoerweltTime.credited(true, "day", "day", 5000))
         assertEquals(0L, HoerweltTime.credited(false, "day", "day", 5000))

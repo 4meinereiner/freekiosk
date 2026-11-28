@@ -208,6 +208,8 @@ internal class HoerweltMonitor(
 
     private fun publishDiscovery(pkg: String) {
         val deviceId = "hoerwelt_${client.deviceId}_$pkg"
+        // HA discovery node IDs prohibit dots; package names cannot contain hyphens.
+        val nodeId = HoerweltTime.discoveryNodeId(deviceId)
         val prefix = client.deviceTopicPrefix
         val stateTopic = "$prefix/media/app/$pkg/state"
         val cmd = "$prefix/set/app/$pkg"
@@ -217,7 +219,7 @@ internal class HoerweltMonitor(
             val cfg = JSONObject().put("unique_id", "${deviceId}_$id").put("name", name)
                 .put("device", device).put("availability_topic", client.availabilityTopic)
             cfg.extra()
-            client.publish("$discoveryPrefix/$kind/$deviceId/$id/config", cfg.toString(), qos = 1, retained = true)
+            client.publish("$discoveryPrefix/$kind/$nodeId/$id/config", cfg.toString(), qos = 1, retained = true)
         }
         fun sensor(id: String, name: String, template: String, unit: String? = null) {
             publish("sensor", id, name) {

@@ -1,0 +1,49 @@
+blueprint:
+  name: Hörwelt - App-Sperrzeiten
+  description: >
+    Verknüpft den Wochenplan einer App mit ihrem Hörwelt-Wiedergabesperre-Schalter.
+    Aktive Zeitblöcke bedeuten Sperrzeit. Außerhalb der Zeitblöcke wird nur die
+    manuelle Sperre aufgehoben; ein erreichtes Tageslimit bleibt wirksam.
+    Der Wochenplan übernimmt die Kontrolle über den ausgewählten Schalter und
+    korrigiert manuelle Änderungen spätestens nach einer Minute. Keine
+    manipulationssichere Kindersicherung.
+  domain: automation
+  input:
+    sperrzeit:
+      name: Wochenplan für Sperrzeiten
+      selector:
+        entity:
+          filter:
+            - domain: schedule
+    sperrschalter:
+      name: Wiedergabesperre der App
+      description: Wähle den Schalter des einzelnen Hörwelt-App-Gerätes.
+      selector:
+        entity:
+          filter:
+            - domain: switch
+              integration: mqtt
+variables:
+  plan_entity: !input sperrzeit
+  switch_entity: !input sperrschalter
+triggers:
+  - trigger: state
+    entity_id: !input sperrzeit
+    to:
+      - "on"
+      - "off"
+  - trigger: homeassistant
+    event: start
+  - trigger: time_pattern
+    minutes: "/1"
+conditions:
+  - condition: template
+    value_template: >-
+      {{ states(plan_entity) in ['on', 'off'] and
+         states(switch_entity) in ['on', 'off'] and
+         states(plan_entity) != states(switch_entity) }}
+actions:
+  - action: "switch.turn_{{ states(plan_entity) }}"
+    target:
+      entity_id: !input sperrschalter
+mode: single

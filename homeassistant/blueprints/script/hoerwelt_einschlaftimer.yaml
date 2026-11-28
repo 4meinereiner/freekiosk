@@ -1,0 +1,41 @@
+blueprint:
+  name: Hörwelt - Einschlaftimer
+  description: >
+    Pausiert nach der gewählten Zeit ausschließlich die ausgewählte Medien-App.
+    Erneuter Start des Skripts startet den Timer neu. Skript stoppen bricht ihn ab.
+    Kein automatischer Wiederanlauf; kein Sperren der App.
+    Ein Home-Assistant-Neustart oder Skript-Reload kann den Timer abbrechen.
+  domain: script
+  input:
+    pause_button:
+      name: Pause-Taste der App
+      description: Wähle die Pause-Entität des einzelnen Hörwelt-App-Gerätes.
+      selector:
+        entity:
+          filter:
+            - domain: button
+              integration: mqtt
+mode: restart
+fields:
+  minutes:
+    name: Minuten bis zur Pause
+    description: Zeit ab Start des Timers, nicht tatsächliche Hörzeit.
+    required: true
+    default: 30
+    selector:
+      number:
+        min: 1
+        max: 120
+        step: 1
+        unit_of_measurement: min
+        mode: box
+sequence:
+  - variables:
+      runtime: "{{ minutes | int(0) }}"
+  - condition: template
+    value_template: "{{ 1 <= runtime | int(0) <= 120 }}"
+  - delay:
+      minutes: "{{ runtime }}"
+  - action: button.press
+    target:
+      entity_id: !input pause_button

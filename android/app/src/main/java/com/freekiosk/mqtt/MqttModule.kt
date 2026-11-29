@@ -111,7 +111,7 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
     // ==================== MQTT client ====================
 
     private var mqttClient: KioskMqttClient? = null
-    private var mediaMonitor: HoerweltMonitor? = null
+    private val mediaMonitor = HoerweltMonitor.get(reactContext.applicationContext)
 
     // ==================== JS status variables (same as HttpServerModule) ====================
 
@@ -339,8 +339,8 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
             )
 
             val client = KioskMqttClient(reactContext.applicationContext, config)
-            val monitor = HoerweltMonitor(reactContext.applicationContext, client, config.discoveryPrefix, config.allowControl)
-            mediaMonitor = monitor
+            val monitor = mediaMonitor
+            monitor.attach(client, config.discoveryPrefix, config.allowControl)
 
             // Wire up callbacks
             client.statusProvider = { getDeviceStatus() }
@@ -436,8 +436,7 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
     @ReactMethod
     fun stopMqtt(promise: Promise) {
         try {
-            mediaMonitor?.stop()
-            mediaMonitor = null
+            mediaMonitor.detach(mqttClient)
             mqttClient?.disconnect()
             mqttClient = null
             Log.i(TAG, "MQTT client stopped")
@@ -1108,8 +1107,7 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
     override fun onCatalystInstanceDestroy() {
         super.onCatalystInstanceDestroy()
         try {
-            mediaMonitor?.stop()
-            mediaMonitor = null
+            mediaMonitor.detach(mqttClient)
             mqttClient?.disconnect()
             mqttClient = null
             instance = null

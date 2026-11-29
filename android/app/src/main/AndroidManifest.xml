@@ -173,6 +173,12 @@
           android:value="kiosk_overlay"/>
       </service>
 
+      <service android:name=".HoerweltLocalService" android:exported="false" android:foregroundServiceType="specialUse">
+        <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="local_media_time_rules"/>
+      </service>
+      <receiver android:name=".HoerweltRestartReceiver" android:exported="false">
+        <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter>
+      </receiver>
       <!-- Service for monitoring keep-alive managed apps -->
       <service
         android:name=".BackgroundAppMonitorService"

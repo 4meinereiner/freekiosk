@@ -245,6 +245,7 @@ class MainActivity : ReactActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(null)
+    HoerweltLocalService.ensureStarted(this)
     hasStarted = true  // #222: tells BootLockActivity the hand-off really happened
 
     // Keep screen always on

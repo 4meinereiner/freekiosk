@@ -23,11 +23,21 @@ import java.util.Locale
  * No notification content is read. No media metadata is retained by MQTT.
  */
 internal class HoerweltMonitor(
-    private val context: Context,
-    private val client: KioskMqttClient,
-    private val discoveryPrefix: String,
-    private val allowControl: Boolean
+    private val context: Context
 ) {
+    companion object {
+        @Volatile private var instance: HoerweltMonitor? = null
+        @Synchronized fun get(context: Context): HoerweltMonitor =
+            instance ?: HoerweltMonitor(context.applicationContext).also { instance = it }
+    }
+    private var mqtt: KioskMqttClient? = null
+    private var discoveryPrefix = "homeassistant"
+    private var allowControl = false
+    fun attach(client: KioskMqttClient, prefix: String, control: Boolean) = handler.post {
+        mqtt = client; discoveryPrefix = prefix; allowControl = control
+        advertised.clear(); deviceAdvertised = false; requestRefresh()
+    }
+    fun detach(client: KioskMqttClient?) = handler.post { if (mqtt === client) mqtt = null }
     private val handler = Handler(Looper.getMainLooper())
     private val manager = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
     private val listener = ComponentName(context, HoerweltMediaListener::class.java)
@@ -209,10 +219,10 @@ internal class HoerweltMonitor(
         }
         devicePrevious = if (sessions == null) null else Sample(today, now, devicePlaying)
         val globalBlock = HoerweltTime.blocked(deviceManual(), deviceLimit(), deviceTotal)
-        val connected = client.isConnected()
-        if (connected) {
+        val client = mqtt
+        if (client != null && client.isConnected()) {
             if (!deviceAdvertised) {
-                publishDeviceDiscovery()
+                publishDeviceDiscovery(client)
                 deviceAdvertised = true
             }
             client.publish("${client.deviceTopicPrefix}/media/device/state", JSONObject()
@@ -254,7 +264,7 @@ internal class HoerweltMonitor(
                 }
             } else if (isBlocked && sessions != null) enforcement = "not_playing"
 
-            if (!connected) continue
+            if (client == null || !client.isConnected()) continue
             val selected = HoerweltMediaControl.select(matching)
             val data = if (selected != null) HoerweltMediaControl.snapshot(selected) else JSONObject()
                 .put("playback", if (sessions == null) "permission_required" else if (matching.isEmpty()) "inactive" else "ambiguous")
@@ -265,12 +275,12 @@ internal class HoerweltMonitor(
                 .put("blocked", manual(pkg)).put("effective_block", isBlocked).put("limit_minutes", limit(pkg))
                 .put("device_block", globalBlock).put("app_block", appBlock)
                 .put("enforcement", enforcement).put("permission", sessions != null)
-            if (advertised.add(pkg)) publishDiscovery(pkg)
+            if (advertised.add(pkg)) publishDiscovery(client,pkg)
             client.publish("${client.deviceTopicPrefix}/media/app/$pkg/state", data.toString(), qos = 0, retained = false)
         }
     }
 
-    private fun publishDeviceDiscovery() {
+    private fun publishDeviceDiscovery(client: KioskMqttClient) {
         val id = "freekiosk_${client.deviceId}"
         val prefix = client.deviceTopicPrefix
         val stateTopic = "$prefix/media/device/state"
@@ -308,7 +318,7 @@ internal class HoerweltMonitor(
         }
     }
 
-    private fun publishDiscovery(pkg: String) {
+    private fun publishDiscovery(client: KioskMqttClient,pkg: String) {
         val deviceId = "hoerwelt_${client.deviceId}_$pkg"
         // HA discovery node IDs prohibit dots; package names cannot contain hyphens.
         val nodeId = HoerweltTime.discoveryNodeId(deviceId)

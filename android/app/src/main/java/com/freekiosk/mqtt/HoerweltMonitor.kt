@@ -42,6 +42,7 @@ internal class HoerweltMonitor(
     private val manager = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
     private val listener = ComponentName(context, HoerweltMediaListener::class.java)
     private val prefs = context.getSharedPreferences("hoerwelt_media_v02", Context.MODE_PRIVATE)
+    private val feedback = HoerweltFeedback(context)
     private val known = prefs.getStringSet("packages", emptySet())!!.filter { HoerweltMediaControl.validPackage(it) }.toMutableSet()
     private val advertised = mutableSetOf<String>()
     private val previous = mutableMapOf<String, Sample>()
@@ -233,6 +234,9 @@ internal class HoerweltMonitor(
             client.publish("${client.deviceTopicPrefix}/media_monitor", JSONObject()
                 .put("permission", sessions != null).put("packages", JSONArray(known.sorted())).toString(), qos = 0, retained = false)
         }
+        var feedbackSeconds: Long? = if (deviceLimit()>0) ((deviceLimit()*60000L-deviceTotal).coerceAtLeast(0)+999)/1000 else null
+        var feedbackBlocked = globalBlock
+        val playingPackages = mutableListOf<String>()
         for (pkg in known.sorted()) {
             val matching = byApp[pkg].orEmpty()
             val playing = matching.any { it.playbackState?.state == PlaybackState.STATE_PLAYING }
@@ -247,6 +251,14 @@ internal class HoerweltMonitor(
 
             val appBlock = HoerweltTime.blocked(manual(pkg), limit(pkg), total)
             val isBlocked = globalBlock || appBlock
+            if (playing) {
+                playingPackages.add(pkg)
+                feedbackBlocked = feedbackBlocked || isBlocked
+                if(limit(pkg)>0) {
+                    val remain=((limit(pkg)*60000L-total).coerceAtLeast(0)+999)/1000
+                    feedbackSeconds=feedbackSeconds?.let { minOf(it,remain) } ?: remain
+                }
+            }
             var enforcement = if (isBlocked) "waiting" else "allowed"
             if (isBlocked && sessions == null) enforcement = "permission_required"
             if (isBlocked && playing) {
@@ -278,6 +290,7 @@ internal class HoerweltMonitor(
             if (advertised.add(pkg)) publishDiscovery(client,pkg)
             client.publish("${client.deviceTopicPrefix}/media/app/$pkg/state", data.toString(), qos = 0, retained = false)
         }
+        feedback.update(today+":"+playingPackages.joinToString(","), feedbackSeconds, devicePlaying, feedbackBlocked, sessions!=null)
     }
 
     private fun publishDeviceDiscovery(client: KioskMqttClient) {

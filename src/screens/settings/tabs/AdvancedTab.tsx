@@ -14,6 +14,7 @@ import {
 } from '../../../components/settings';
 import { ApiSettingsSection } from '../../../components/ApiSettingsSection';
 import { MqttSettingsSection } from '../../../components/MqttSettingsSection';
+import HoerweltParentsSection from '../../../components/HoerweltParentsSection';
 import { CertificateInfo } from '../../../utils/CertificateModule';
 import AccessibilityModule from '../../../utils/AccessibilityModule';
 import { CloudSyncService } from '../../../utils/CloudSyncService';
@@ -436,6 +437,7 @@ const AdvancedTab: React.FC<AdvancedTabProps> = ({
       <ApiSettingsSection />
 
       {/* MQTT - Home Assistant Integration */}
+      <HoerweltParentsSection />
       <MqttSettingsSection />
 
       {/* Accessibility Service - Hidden in Play Store builds (BIND_ACCESSIBILITY_SERVICE policy) */}

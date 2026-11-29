@@ -113,8 +113,8 @@ android {
         applicationId (project.hasProperty("hoerweltStable") ? "com.freekiosk.hoerwelt.v03" : "com.freekiosk.hoerwelt.v03.test")
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 55
-        versionName "2.0.0-hoerwelt.3.1-parallel"
+        versionCode 56
+        versionName "2.0.0-hoerwelt.4-parallel"
 
         // Expose self-update flag to both Kotlin (BuildConfig) and JS (via UpdateModule constants)
         buildConfigField "boolean", "ENABLE_SELF_UPDATE", "${enableSelfUpdate}"

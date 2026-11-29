@@ -36,6 +36,8 @@ internal class HoerweltFeedback(private val context: Context) {
     private var lastColor = 0
     private var lastPlayedAt = -100000L
     private var lastBlocked = false
+    private val spoken = mutableSetOf<Long>()
+    private var warningDay = ""
     fun update(key: String, seconds: Long?, playing: Boolean, blocked: Boolean, permission: Boolean) {
         val now=android.os.SystemClock.elapsedRealtime()
         if (!permission) { hide(); previous=null;previousKey="";return }
@@ -52,12 +54,16 @@ internal class HoerweltFeedback(private val context: Context) {
         }
         val color=Color.parseColor(when { blocked || seconds!=null && seconds<=60 -> "#A52E35";seconds!=null && seconds<=600 -> "#93640A";else -> "#237A48" })
         if(prefs.getBoolean("feedback_overlay",true) && power.isInteractive && Settings.canDrawOverlays(context)) show(text,color) else hide()
+        val day=key.substringBefore(":")
+        if(day!=warningDay){spoken.clear();warningDay=day;lastBlocked=false}
         val before=previous
+        val thresholds=prefs.getString("feedback_thresholds","10,5,1,0").orEmpty().split(',').mapNotNull{it.toLongOrNull()?.times(60)}.toSet()
+        if(seconds!=null && before!=null && seconds>before+60) spoken.removeAll{it<seconds}
         if(prefs.getBoolean("feedback_speech",true)) {
-            if(blocked && !lastBlocked && recentlyPlaying) speak("Deine Hörzeit ist für jetzt vorbei.")
+            if(blocked && !lastBlocked && recentlyPlaying && 0L in thresholds && spoken.add(0L)) speak("Deine Hörzeit ist für jetzt vorbei.")
             else if(playing && !blocked && seconds!=null && before!=null && key==previousKey && seconds<before) {
-                val threshold=listOf(60L,300L,600L).firstOrNull { before>it && seconds<=it }
-                if(threshold!=null) speak(when(threshold){60L->"Du hast noch eine Minute Hörzeit.";300L->"Du hast noch fünf Minuten Hörzeit.";else->"Du hast noch zehn Minuten Hörzeit."})
+                val crossed=thresholds.filter{it>0 && before>it && seconds<=it && it !in spoken}.sorted()
+                if(crossed.isNotEmpty()){spoken.addAll(crossed);val n=crossed.first()/60;speak(if(n==1L)"Du hast noch eine Minute Hörzeit." else "Du hast noch $n Minuten Hörzeit.")}
             }
         }
         if(playing){previous=seconds;previousKey=key}
@@ -90,6 +96,7 @@ internal class HoerweltFeedback(private val context: Context) {
             engine=TextToSpeech(context){status->handler.post{
                 val t=engine
                 ready=status==TextToSpeech.SUCCESS && t!=null && t.setLanguage(Locale.GERMANY)>=TextToSpeech.LANG_AVAILABLE
+                if(ready && t!=null){val voice=t.voices?.filter{it.locale.language=="de" && !it.isNetworkConnectionRequired && "notInstalled" !in it.features}?.maxByOrNull{it.quality};ready=voice!=null && t.setVoice(voice)==TextToSpeech.SUCCESS}
                 if(ready){t?.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());speak(text)}
             }}
             return

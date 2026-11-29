@@ -1,14 +1,14 @@
-name: Hoerwelt V0.3 permanent signing build
+name: Hoerwelt V0.4 offline rules build
 on:
   push:
-    branches: [hoerwelt-v0.3-parallel]
+    branches: [hoerwelt-v0.4-parallel]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: hoerwelt-v03-android-test
+  group: hoerwelt-v04-android-test
   cancel-in-progress: true
 
 jobs:
@@ -80,7 +80,7 @@ jobs:
           chmod 600 android/gradle.properties
           echo "HW_GRADLE_FLAG=-PhoerweltStable" >> "$GITHUB_ENV"
           echo "HW_PACKAGE=com.freekiosk.hoerwelt.v03" >> "$GITHUB_ENV"
-          echo "HW_ARTIFACT=hoerwelt-v03-stable-arm64" >> "$GITHUB_ENV"
+          echo "HW_ARTIFACT=hoerwelt-v04-stable-arm64" >> "$GITHUB_ENV"
           echo "HW_CERT_SHA=$expected" >> "$GITHUB_ENV"
           echo "Permanent signing certificate and private key access verified."
       - name: Run native time and policy unit tests

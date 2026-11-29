@@ -451,6 +451,25 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
      * Check whether the MQTT client is currently connected.
      */
     @ReactMethod
+    fun hoerweltSnapshot(promise:Promise) {
+        Handler(Looper.getMainLooper()).post {try{promise.resolve(mediaMonitor.localSnapshot().toString())}catch(e:Exception){promise.reject("LOCAL_STATE",e)}}
+    }
+    @ReactMethod
+    fun hoerweltLocalPolicy(json:String,promise:Promise) {
+        Handler(Looper.getMainLooper()).post {try{promise.resolve(mediaMonitor.policy(JSONObject(json),"local").toString())}catch(e:Exception){promise.reject("LOCAL_POLICY",e)}}
+    }
+    @ReactMethod
+    fun hoerweltLocalFeedback(json:String,promise:Promise) {
+        Handler(Looper.getMainLooper()).post {try{promise.resolve(mediaMonitor.localFeedback(JSONObject(json)).toString())}catch(e:Exception){promise.reject("LOCAL_FEEDBACK",e)}}
+    }
+    @ReactMethod
+    fun hoerweltOverlayPermission(promise:Promise) {
+        try{
+            val intent=android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,android.net.Uri.parse("package:"+reactContext.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            reactContext.startActivity(intent);promise.resolve(true)
+        }catch(e:Exception){promise.reject("OVERLAY_PERMISSION",e)}
+    }
+    @ReactMethod
     fun isMqttConnected(promise: Promise) {
         promise.resolve(mqttClient?.isConnected() == true)
     }

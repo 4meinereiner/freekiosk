@@ -730,7 +730,7 @@ class KioskMqttClient(
      * Map an MQTT entity name (topic suffix) to a command name and optional JSON parameters.
      */
     private fun mapEntityToCommand(entity: String, payload: String): Pair<String?, JSONObject?> {
-        if (entity == "device/limit_minutes" || entity == "device/blocked") {
+        if (entity.startsWith("device/") && entity.substringAfter("/") in setOf("limit_minutes","blocked","bonus_minutes","schedule","travel_until")) {
             return "hoerweltPolicy" to JSONObject().put("action", entity.substringAfter("/")).put("value", payload).put("scope", "device")
         }
         if (entity.startsWith("app/")) {
@@ -738,7 +738,7 @@ class KioskMqttClient(
             if (parts.size != 3 || !com.freekiosk.HoerweltMediaControl.validPackage(parts[1])) return null to null
             val params = JSONObject().put("package", parts[1]).put("action", parts[2])
             return when (parts[2]) {
-                "blocked", "limit_minutes" -> "hoerweltPolicy" to params.put("value", payload)
+                "blocked", "limit_minutes", "bonus_minutes", "schedule", "travel_until" -> "hoerweltPolicy" to params.put("value", payload)
                 "play", "pause", "stop", "next", "previous", "fast_forward", "rewind", "status" -> "hoerweltMedia" to params
                 else -> null to null
             }

@@ -42,6 +42,7 @@ internal class HoerweltMonitor(
     private val manager = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
     private val listener = ComponentName(context, HoerweltMediaListener::class.java)
     private val prefs = context.getSharedPreferences("hoerwelt_media_v02", Context.MODE_PRIVATE)
+    private val rules = HoerweltRules(prefs)
     private val feedback = HoerweltFeedback(context)
     private val known = prefs.getStringSet("packages", emptySet())!!.filter { HoerweltMediaControl.validPackage(it) }.toMutableSet()
     private val advertised = mutableSetOf<String>()
@@ -118,9 +119,28 @@ internal class HoerweltMonitor(
         if (prefs.getString("device_day", "") == today) prefs.getLong("device_missing", 0L) else 0L
     private fun deviceLimit(): Int = prefs.getInt("device_limit", 0)
     private fun deviceManual(): Boolean = prefs.getBoolean("device_blocked", false)
-    private fun deviceBlocked(): Boolean = HoerweltTime.blocked(deviceManual(), deviceLimit(), deviceUsed(day()))
-    private fun blocked(pkg: String): Boolean =
-        deviceBlocked() || HoerweltTime.blocked(manual(pkg), limit(pkg), used(pkg, day()))
+    private fun deviceBlocked(): Boolean = rules.reasons(null,day(),deviceUsed(day())).isNotEmpty()
+    private fun blocked(pkg:String):Boolean = deviceBlocked() || rules.reasons(pkg,day(),used(pkg,day())).isNotEmpty()
+    fun localSnapshot():JSONObject {
+        val today=day()
+        fun scope(pkg:String?):JSONObject=rules.fields(JSONObject().put("package",pkg?:"").put("app",if(pkg==null)"Alle Medien" else label(pkg)).put("blocked",rules.manual(pkg)).put("limit_minutes",rules.base(pkg)).put("listened_seconds",rules.used(pkg,today)/1000),pkg,today,rules.used(pkg,today))
+        return JSONObject().put("device",scope(null)).put("apps",JSONArray(known.sorted().map{scope(it)})).put("day",today)
+            .put("permission",runCatching{HoerweltMediaControl.sessions(context);true}.getOrDefault(false)).put("monitor_running",running)
+            .put("mqtt_connected",mqtt?.isConnected()==true).put("overlay",prefs.getBoolean("feedback_overlay",true)).put("speech",prefs.getBoolean("feedback_speech",true))
+            .put("thresholds",prefs.getString("feedback_thresholds","10,5,1,0")).put("overlay_permission",android.provider.Settings.canDrawOverlays(context))
+    }
+    fun localFeedback(params:JSONObject):JSONObject {
+        val edit=prefs.edit()
+        if(params.has("overlay"))edit.putBoolean("feedback_overlay",params.getBoolean("overlay"))
+        if(params.has("speech"))edit.putBoolean("feedback_speech",params.getBoolean("speech"))
+        if(params.has("thresholds")){
+            val s=params.getString("thresholds")
+            if(s.isNotEmpty() && s.split(',').any{it !in setOf("15","10","5","2","1","0")})return JSONObject().put("executed",false)
+            edit.putString("feedback_thresholds",s)
+        }
+        val ok=edit.commit();requestRefresh()
+        return JSONObject().put("executed",ok)
+    }
 
     fun targeted(params: JSONObject?): JSONObject {
         val pkg = params?.optString("package").orEmpty()
@@ -131,40 +151,14 @@ internal class HoerweltMonitor(
         }
         return HoerweltMediaControl.targeted(context, params)
     }
-    fun policy(params: JSONObject?): JSONObject {
-        val pkg = params?.optString("package").orEmpty()
-        val action = params?.optString("action").orEmpty()
-        val value = params?.optString("value").orEmpty()
-        val result = JSONObject().put("package", pkg).put("action", action)
-        if (params?.optString("scope") == "device") {
-            when (action) {
-                "blocked" -> {
-                    if (value !in setOf("ON", "OFF")) return result.put("executed", false).put("error", "invalid_value")
-                    prefs.edit().putBoolean("device_blocked", value == "ON").apply()
-                }
-                "limit_minutes" -> {
-                    val n = HoerweltTime.parseLimit(value) ?: return result.put("executed", false).put("error", "invalid_limit")
-                    prefs.edit().putInt("device_limit", n).apply()
-                }
-                else -> return result.put("executed", false).put("error", "unknown_policy")
-            }
-            requestRefresh()
-            return result.put("scope", "device").put("executed", true).put("confirmed", true).put("blocked", deviceBlocked())
-        }
-        if (!known.contains(pkg)) return result.put("executed", false).put("error", "unknown_app")
-        when (action) {
-            "blocked" -> {
-                if (value !in setOf("ON", "OFF")) return result.put("executed", false).put("error", "invalid_value")
-                prefs.edit().putBoolean("blocked:$pkg", value == "ON").apply()
-            }
-            "limit_minutes" -> {
-                val n = HoerweltTime.parseLimit(value) ?: return result.put("executed", false).put("error", "invalid_limit")
-                prefs.edit().putInt("limit:$pkg", n).apply()
-            }
-            else -> return result.put("executed", false).put("error", "unknown_policy")
-        }
+    fun policy(params:JSONObject?,source:String="ha"):JSONObject {
+        val pkg=if(params?.optString("scope")=="device")null else params?.optString("package").orEmpty()
+        val action=params?.optString("action").orEmpty()
+        val result=JSONObject().put("package",pkg?:"").put("action",action).put("scope",if(pkg==null)"device" else "app")
+        val error=if(pkg!=null && !known.contains(pkg))"unknown_app" else rules.change(pkg,action,params?.optString("value").orEmpty(),day(),source,if(params?.has("revision")==true)params.optLong("revision",-1) else null)
+        if(error!=null)return result.put("executed",false).put("confirmed",false).put("error",error)
         requestRefresh()
-        return result.put("executed", true).put("confirmed", true).put("blocked", blocked(pkg))
+        return result.put("executed",true).put("confirmed",true).put("revision",rules.revision(pkg)).put("blocked",if(pkg==null)deviceBlocked() else blocked(pkg))
     }
 
     private fun syncCallbacks(sessions: List<MediaController>) {
@@ -219,22 +213,22 @@ internal class HoerweltMonitor(
             prefs.edit().putString("device_day", today).putLong("device_used", deviceTotal).putLong("device_missing", missing).apply()
         }
         devicePrevious = if (sessions == null) null else Sample(today, now, devicePlaying)
-        val globalBlock = HoerweltTime.blocked(deviceManual(), deviceLimit(), deviceTotal)
+        val globalBlock = rules.reasons(null,today,deviceTotal).isNotEmpty()
         val client = mqtt
         if (client != null && client.isConnected()) {
             if (!deviceAdvertised) {
                 publishDeviceDiscovery(client)
                 deviceAdvertised = true
             }
-            client.publish("${client.deviceTopicPrefix}/media/device/state", JSONObject()
+            client.publish("${client.deviceTopicPrefix}/media/device/state", rules.fields(JSONObject()
                 .put("day", today).put("listened_seconds", deviceTotal / 1000)
                 .put("observed_gap_seconds", missing / 1000).put("playing", devicePlaying)
                 .put("permission", sessions != null).put("limit_minutes", deviceLimit())
-                .put("blocked", deviceManual()).put("effective_block", globalBlock).toString(), qos = 0, retained = false)
+                .put("blocked", deviceManual()).put("effective_block", globalBlock),null,today,deviceTotal).toString(), qos = 0, retained = false)
             client.publish("${client.deviceTopicPrefix}/media_monitor", JSONObject()
                 .put("permission", sessions != null).put("packages", JSONArray(known.sorted())).toString(), qos = 0, retained = false)
         }
-        var feedbackSeconds: Long? = if (deviceLimit()>0) ((deviceLimit()*60000L-deviceTotal).coerceAtLeast(0)+999)/1000 else null
+        var feedbackSeconds: Long? = if(devicePlaying) rules.continuous(null,today,deviceTotal) else rules.remaining(null,today,deviceTotal)
         var feedbackBlocked = globalBlock
         val playingPackages = mutableListOf<String>()
         for (pkg in known.sorted()) {
@@ -249,15 +243,12 @@ internal class HoerweltMonitor(
                 prefs.edit().putString("day:$pkg", today).putLong("used:$pkg", total).apply()
             if (sessions == null) previous.remove(pkg) else previous[pkg] = Sample(today, now, playing)
 
-            val appBlock = HoerweltTime.blocked(manual(pkg), limit(pkg), total)
+            val appBlock = rules.reasons(pkg,today,total).isNotEmpty()
             val isBlocked = globalBlock || appBlock
             if (playing) {
                 playingPackages.add(pkg)
                 feedbackBlocked = feedbackBlocked || isBlocked
-                if(limit(pkg)>0) {
-                    val remain=((limit(pkg)*60000L-total).coerceAtLeast(0)+999)/1000
-                    feedbackSeconds=feedbackSeconds?.let { minOf(it,remain) } ?: remain
-                }
+                feedbackSeconds=HoerweltSchedule.minRemaining(feedbackSeconds,rules.continuous(pkg,today,total))
             }
             var enforcement = if (isBlocked) "waiting" else "allowed"
             if (isBlocked && sessions == null) enforcement = "permission_required"
@@ -287,12 +278,24 @@ internal class HoerweltMonitor(
                 .put("blocked", manual(pkg)).put("effective_block", isBlocked).put("limit_minutes", limit(pkg))
                 .put("device_block", globalBlock).put("app_block", appBlock)
                 .put("enforcement", enforcement).put("permission", sessions != null)
+            rules.fields(data,pkg,today,total)
+            data.put("device_block_reasons",JSONArray(rules.reasons(null,today,deviceTotal)))
             if (advertised.add(pkg)) publishDiscovery(client,pkg)
             client.publish("${client.deviceTopicPrefix}/media/app/$pkg/state", data.toString(), qos = 0, retained = false)
         }
         feedback.update(today+":"+playingPackages.joinToString(","), feedbackSeconds, devicePlaying, feedbackBlocked, sessions!=null)
     }
 
+    private fun publishRules(cmd:String,publish:(String,String,String,JSONObject.()->Unit)->Unit) {
+        publish("sensor","remaining","Resthörzeit dieser Regel"){put("value_template","{{ value_json.remaining_seconds if value_json.remaining_seconds is not none else 'None' }}").put("unit_of_measurement","s").put("expire_after",30)}
+        publish("sensor","effective_limit","Effektives Tageslimit"){put("value_template","{{ value_json.effective_limit_minutes }}").put("unit_of_measurement","min").put("expire_after",30)}
+        publish("sensor","rule_revision","Regelrevision"){put("value_template","{{ value_json.revision }}").put("expire_after",30)}
+        publish("sensor","block_reasons","Sperrgründe dieser Regel"){put("value_template","{{ value_json.block_reasons | join(', ') or 'allowed' }}").put("expire_after",30)}
+        if(!allowControl)return
+        publish("number","bonus","Zusatzhörzeit heute"){put("value_template","{{ value_json.bonus_minutes }}").put("command_topic","$cmd/bonus_minutes").put("min",0).put("max",1440).put("step",1).put("mode","box").put("unit_of_measurement","min").put("retain",false)}
+        publish("text","schedule","Wochenplan"){put("value_template","{{ value_json.schedule }}").put("command_topic","$cmd/schedule").put("min",1).put("max",255).put("retain",false)}
+        publish("text","travel","Reisemodus bis"){put("value_template","{{ value_json.travel_until }}").put("command_topic","$cmd/travel_until").put("min",1).put("max",10).put("retain",false)}
+    }
     private fun publishDeviceDiscovery(client: KioskMqttClient) {
         val id = "freekiosk_${client.deviceId}"
         val prefix = client.deviceTopicPrefix
@@ -319,6 +322,7 @@ internal class HoerweltMonitor(
             put("value_template", "{{ 'ON' if value_json.effective_block else 'OFF' }}")
             put("payload_on", "ON").put("payload_off", "OFF").put("expire_after", 30)
         }
+        publishRules("$prefix/set/device",::publish)
         if (!allowControl) return
         publish("switch", "device_blocked", "Alle Medien sperren") {
             put("value_template", "{{ 'ON' if value_json.blocked else 'OFF' }}")
@@ -360,6 +364,7 @@ internal class HoerweltMonitor(
         sensor("listened", "Hörzeit heute", "{{ value_json.listened_seconds }}", "s")
         sensor("enforcement", "Sperrstatus", "{{ value_json.enforcement }}")
         sensor("actions", "Medienfunktionen", "{{ value_json.supported_actions }}")
+        publishRules(cmd){kind,id,name,extra->publish(kind,id,name){put("state_topic",stateTopic);extra()}}
         if (!allowControl) return
         for ((action, name) in listOf("play" to "Play", "pause" to "Pause", "stop" to "Stop", "next" to "Weiter", "previous" to "Zurück", "fast_forward" to "Vorspulen", "rewind" to "Zurückspulen")) {
             publish("button", action, name) { put("command_topic", "$cmd/$action").put("payload_press", "PRESS").put("retain", false) }

@@ -1,4 +1,4 @@
-name: Hoerwelt V0.3 multi-device build
+name: Hoerwelt V0.3 permanent signing build
 on:
   push:
     branches: [hoerwelt-v0.3-parallel]
@@ -41,7 +41,7 @@ jobs:
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006"
           cp android/gradle.properties.template android/gradle.properties
           printf '\nnewArchEnabled=true\nhermesEnabled=true\nreactNativeArchitectures=arm64-v8a\n' >> android/gradle.properties
-      - name: Prepare signing key (stable only with complete secret configuration)
+      - name: Validate permanent signing key
         shell: bash
         env:
           KEY_B64: ${{ secrets.HOERWELT_KEYSTORE_B64 }}
@@ -53,29 +53,36 @@ jobs:
           set -euo pipefail
           umask 077
           KS="$RUNNER_TEMP/hoerwelt-parallel.jks"
-          if [[ -z "$KEY_B64$STORE_PW$KEY_PW$KEY_ALIAS$CERT_SHA" ]]; then
-            STORE_PW="$(openssl rand -hex 24)"
-            KEY_PW="$STORE_PW"
-            KEY_ALIAS=hoerwelt-test
-            echo "::add-mask::$STORE_PW"
-            keytool -genkeypair -noprompt -storetype JKS -keystore "$KS" -storepass "$STORE_PW" -keypass "$KEY_PW" -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 365 -dname "CN=Hoerwelt Disposable Test"
-            echo "HW_GRADLE_FLAG=" >> "$GITHUB_ENV"
-            echo "HW_PACKAGE=com.freekiosk.hoerwelt.v03.test" >> "$GITHUB_ENV"
-            echo "HW_ARTIFACT=hoerwelt-v03-disposable-test-arm64" >> "$GITHUB_ENV"
-          else
-            for value in "$KEY_B64" "$STORE_PW" "$KEY_PW" "$KEY_ALIAS" "$CERT_SHA"; do
-              test -n "$value" || { echo "Incomplete stable signing configuration"; exit 1; }
-            done
-            printf '%s' "$KEY_B64" | base64 --decode > "$KS"
-            actual="$(keytool -exportcert -keystore "$KS" -storepass "$STORE_PW" -alias "$KEY_ALIAS" | sha256sum | cut -d' ' -f1)"
-            expected="$(printf '%s' "$CERT_SHA" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
-            test "$actual" = "$expected" || { echo "Unexpected signing certificate"; exit 1; }
-            echo "HW_GRADLE_FLAG=-PhoerweltStable" >> "$GITHUB_ENV"
-            echo "HW_PACKAGE=com.freekiosk.hoerwelt.v03" >> "$GITHUB_ENV"
-            echo "HW_ARTIFACT=hoerwelt-v03-stable-arm64" >> "$GITHUB_ENV"
-            echo "HW_CERT_SHA=$expected" >> "$GITHUB_ENV"
-          fi
-          printf '\nFREEKIOSK_UPLOAD_STORE_FILE=%s\nFREEKIOSK_UPLOAD_STORE_PASSWORD=%s\nFREEKIOSK_UPLOAD_KEY_ALIAS=%s\nFREEKIOSK_UPLOAD_KEY_PASSWORD=%s\n' "$KS" "$STORE_PW" "$KEY_ALIAS" "$KEY_PW" >> android/gradle.properties
+          for name in KEY_B64 STORE_PW KEY_PW KEY_ALIAS CERT_SHA; do
+            test -n "${!name}" || { echo "Missing signing setting: $name"; exit 1; }
+          done
+          expected="$(printf '%s' "$CERT_SHA" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          test "$expected" = "ef4597f1c2e0be478f0b2348a824db722132927ef79cac4ed5f9ba7b464e8582" || { echo "Certificate variable differs from approved fingerprint"; exit 1; }
+          printf '%s' "$KEY_B64" | base64 --decode > "$KS"
+          actual="$(keytool -exportcert -keystore "$KS" -storepass:env STORE_PW -alias "$KEY_ALIAS" | sha256sum | cut -d' ' -f1)"
+          test "$actual" = "$expected" || { echo "Unexpected signing certificate"; exit 1; }
+          # Verify both passwords and access to the private key without exporting it.
+          keytool -certreq -keystore "$KS" -storepass:env STORE_PW -keypass:env KEY_PW -alias "$KEY_ALIAS" -file "$RUNNER_TEMP/hoerwelt-check.csr"
+          rm -f "$RUNNER_TEMP/hoerwelt-check.csr"
+          export KS
+          python3 - <<'PY'
+          import os
+          def escape(value):
+              return ''.join('\\u%04x' % int.from_bytes(b, 'big') for b in (value.encode('utf-16-be')[i:i+2] for i in range(0, len(value.encode('utf-16-be')), 2)))
+          keys = {'STORE_FILE':'KS','STORE_PASSWORD':'STORE_PW','KEY_ALIAS':'KEY_ALIAS','KEY_PASSWORD':'KEY_PW'}
+          with open('android/gradle.properties', 'a', encoding='ascii') as f:
+              for suffix, env in keys.items():
+                  encoded = escape(os.environ[env])
+                  if env in ('STORE_PW', 'KEY_PW'):
+                      print('::add-mask::' + encoded)
+                  f.write('\nFREEKIOSK_UPLOAD_' + suffix + '=' + encoded + '\n')
+          PY
+          chmod 600 android/gradle.properties
+          echo "HW_GRADLE_FLAG=-PhoerweltStable" >> "$GITHUB_ENV"
+          echo "HW_PACKAGE=com.freekiosk.hoerwelt.v03" >> "$GITHUB_ENV"
+          echo "HW_ARTIFACT=hoerwelt-v03-stable-arm64" >> "$GITHUB_ENV"
+          echo "HW_CERT_SHA=$expected" >> "$GITHUB_ENV"
+          echo "Permanent signing certificate and private key access verified."
       - name: Run native time and policy unit tests
         working-directory: android
         run: bash gradlew :app:testReleaseUnitTest $HW_GRADLE_FLAG --no-daemon --stacktrace
@@ -116,4 +123,4 @@ jobs:
       - name: Remove temporary signing material
         if: always()
         run: |
-          rm -f "$RUNNER_TEMP/hoerwelt-parallel.jks" android/gradle.properties
+          rm -f "$RUNNER_TEMP/hoerwelt-parallel.jks" "$RUNNER_TEMP/hoerwelt-check.csr" android/gradle.properties

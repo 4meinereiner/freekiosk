@@ -2,6 +2,11 @@ package com.freekiosk.mqtt
 
 /** Sampled elapsed wall time, never media position; gaps and midnight crossings are not extrapolated. */
 internal object HoerweltTime {
+    /** Playback intervals use elapsedRealtime. Only the part after local midnight belongs to today. */
+    fun todayCredit(wasPlaying: Boolean, elapsedMs: Long, sinceMidnightMs: Long, continuous: Boolean): Long {
+        if (!wasPlaying || elapsedMs < 0 || (elapsedMs > 15000 && !continuous)) return 0
+        return minOf(elapsedMs, sinceMidnightMs.coerceAtLeast(0))
+    }
     fun discoveryNodeId(deviceId: String): String = deviceId.replace('.', '-')
 
     fun credited(previousPlaying: Boolean, previousDay: String, day: String, elapsedMs: Long): Long =

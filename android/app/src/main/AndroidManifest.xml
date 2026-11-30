@@ -103,7 +103,11 @@
         android:launchMode="singleTask"
         android:exported="true"
         android:enabled="false">
-        
+        <intent-filter android:priority="1000">
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+            <category android:name="android.intent.category.DEFAULT" />
+        </intent-filter>
       </activity>
 
       <!-- BootLockActivity - Lightweight native lock screen shown immediately on boot (#98) -->
@@ -132,7 +136,11 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
-        
+        <intent-filter>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+            <category android:name="android.intent.category.DEFAULT" />
+        </intent-filter>
       </activity>
 
       <!-- USB printer. Declaring this filter is what lets Android offer "always open for
@@ -144,23 +152,72 @@
         android:noHistory="true"
         android:taskAffinity=""
         android:theme="@android:style/Theme.NoDisplay">
-        
+        <intent-filter>
+          <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
+        </intent-filter>
         <meta-data
           android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
           android:resource="@xml/usb_printer_filter" />
       </activity>
 
       <!-- Device Admin Receiver pour le mode kiosk -->
-
+      <receiver
+        android:name=".DeviceAdminReceiver"
+        android:permission="android.permission.BIND_DEVICE_ADMIN"
+        android:exported="true">
+        <meta-data
+          android:name="android.app.device_admin"
+          android:resource="@xml/device_admin" />
+        <intent-filter>
+          <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+          <!-- Fired after Device Owner provisioning (setup-wizard QR); lets us
+               read the enrollment token from the admin extras bundle. -->
+          <action android:name="android.app.action.PROFILE_PROVISIONING_COMPLETE" />
+        </intent-filter>
+      </receiver>
 
       <!-- Device Owner provisioning activities (REQUIRED for QR provisioning on
            Android 12+/API 31 when targeting SDK 31+). Without these the setup
            wizard aborts with "Can't set up device". -->
-
-
+      <activity
+        android:name=".ProvisioningModeActivity"
+        android:exported="true"
+        android:permission="android.permission.BIND_DEVICE_ADMIN"
+        android:theme="@android:style/Theme.NoDisplay">
+        <intent-filter>
+          <action android:name="android.app.action.GET_PROVISIONING_MODE" />
+          <category android:name="android.intent.category.DEFAULT" />
+        </intent-filter>
+      </activity>
+      <activity
+        android:name=".PolicyComplianceActivity"
+        android:exported="true"
+        android:permission="android.permission.BIND_DEVICE_ADMIN"
+        android:theme="@android:style/Theme.NoDisplay">
+        <intent-filter>
+          <action android:name="android.app.action.ADMIN_POLICY_COMPLIANCE" />
+          <category android:name="android.intent.category.DEFAULT" />
+        </intent-filter>
+      </activity>
 
       <!-- Boot Receiver pour démarrage automatique -->
-
+      <receiver
+        android:name=".BootReceiver"
+        android:enabled="true"
+        android:exported="true"
+        android:directBootAware="true">
+        <intent-filter>
+          <action android:name="android.intent.action.BOOT_COMPLETED" />
+          <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+          <action android:name="android.intent.action.REBOOT" />
+          <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+          <!-- After an update Android only restarts what it still binds (the accessibility
+               service) and never recreates MainActivity, so in External App mode the kiosk
+               is left unsupervised. This is the hook that brings it back. -->
+          <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+          <category android:name="android.intent.category.DEFAULT" />
+        </intent-filter>
+      </receiver>
 
       <!-- Service d'overlay pour bouton retour en mode External App -->
       <service

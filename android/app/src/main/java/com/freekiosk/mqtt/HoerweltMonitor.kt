@@ -54,7 +54,7 @@ internal class HoerweltMonitor(
     private var devicePrevious: Sample? = null
     private var deviceAdvertised = false
     private var listening = false
-    private data class Sample(val day: String, val at: Long, val playing: Boolean)
+    private data class Sample(val at: Long, val playing: Boolean)
     private val activeListener = MediaSessionManager.OnActiveSessionsChangedListener { requestRefresh() }
     private val tick = object : Runnable {
         override fun run() {
@@ -120,7 +120,7 @@ internal class HoerweltMonitor(
     private fun deviceLimit(): Int = prefs.getInt("device_limit", 0)
     private fun deviceManual(): Boolean = prefs.getBoolean("device_blocked", false)
     private fun deviceBlocked(): Boolean = rules.reasons(null,day(),deviceUsed(day())).isNotEmpty()
-    private fun blocked(pkg:String):Boolean = deviceBlocked() || rules.reasons(pkg,day(),used(pkg,day())).isNotEmpty()
+    private fun blocked(pkg:String):Boolean = rules.playbackSeconds(pkg,day()) == 0L
     fun localSnapshot():JSONObject {
         val today=day()
         fun scope(pkg:String?):JSONObject=rules.fields(JSONObject().put("package",pkg?:"").put("app",if(pkg==null)"Alle Medien" else label(pkg)).put("blocked",rules.manual(pkg)).put("limit_minutes",rules.base(pkg)).put("listened_seconds",rules.used(pkg,today)/1000),pkg,today,rules.used(pkg,today))
@@ -198,21 +198,34 @@ internal class HoerweltMonitor(
         val byApp = sessions.orEmpty().filter { HoerweltMediaControl.validPackage(it.packageName) }.groupBy { it.packageName }
         if (known.addAll(byApp.keys)) prefs.edit().putStringSet("packages", known.toSet()).apply()
         val now = SystemClock.elapsedRealtime()
-        val today = day()
+        val calendar = java.util.Calendar.getInstance()
+        val wallTime = calendar.timeInMillis
+        val today = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply { timeZone = calendar.timeZone }.format(calendar.time)
+        calendar.set(java.util.Calendar.HOUR_OF_DAY, 0)
+        calendar.set(java.util.Calendar.MINUTE, 0)
+        calendar.set(java.util.Calendar.SECOND, 0)
+        calendar.set(java.util.Calendar.MILLISECOND, 0)
+        val sinceMidnight = wallTime - calendar.timeInMillis
+        // MediaSession timestamps share elapsedRealtime's time base and survive screen sleep.
+        fun continuous(group: Collection<MediaController>, since: Long) = group.any {
+            val state = it.playbackState
+            state != null && state.state == PlaybackState.STATE_PLAYING && state.lastPositionUpdateTime in 1L..since
+        }
         val devicePlaying = HoerweltTime.unionPlaying(byApp.values.map { group ->
             group.any { it.playbackState?.state == PlaybackState.STATE_PLAYING }
         })
         var deviceTotal = deviceUsed(today)
         var missing = deviceMissing(today)
         val dp = devicePrevious
-        if (sessions != null && dp != null && dp.day == today) {
-            deviceTotal += HoerweltTime.credited(dp.playing, dp.day, today, now - dp.at)
-            missing += HoerweltTime.missingMs(dp.playing, now - dp.at)
+        if (sessions != null && dp != null) {
+            val confirmed = continuous(byApp.values.flatten(), dp.at)
+            deviceTotal += HoerweltTime.todayCredit(dp.playing, now - dp.at, sinceMidnight, confirmed)
+            if (!confirmed) missing += minOf(sinceMidnight, HoerweltTime.missingMs(dp.playing, now - dp.at))
         }
         if (deviceTotal != deviceUsed(today) || missing != deviceMissing(today) || prefs.getString("device_day", "") != today) {
             prefs.edit().putString("device_day", today).putLong("device_used", deviceTotal).putLong("device_missing", missing).apply()
         }
-        devicePrevious = if (sessions == null) null else Sample(today, now, devicePlaying)
+        devicePrevious = if (sessions == null) null else Sample(now, devicePlaying)
         val globalBlock = rules.reasons(null,today,deviceTotal).isNotEmpty()
         val client = mqtt
         if (client != null && client.isConnected()) {
@@ -228,8 +241,8 @@ internal class HoerweltMonitor(
             client.publish("${client.deviceTopicPrefix}/media_monitor", JSONObject()
                 .put("permission", sessions != null).put("packages", JSONArray(known.sorted())).toString(), qos = 0, retained = false)
         }
-        var feedbackSeconds: Long? = if(devicePlaying) rules.continuous(null,today,deviceTotal) else rules.remaining(null,today,deviceTotal)
-        var feedbackBlocked = globalBlock
+        var feedbackSeconds: Long? = null
+        var feedbackBlocked = false
         val playingPackages = mutableListOf<String>()
         for (pkg in known.sorted()) {
             val matching = byApp[pkg].orEmpty()
@@ -237,18 +250,19 @@ internal class HoerweltMonitor(
             val prev = previous[pkg]
             var total = used(pkg, today)
             if (sessions != null && prev != null) {
-                total += HoerweltTime.credited(prev.playing, prev.day, today, now - prev.at)
+                total += HoerweltTime.todayCredit(prev.playing, now - prev.at, sinceMidnight, continuous(matching, prev.at))
             }
             if (total != used(pkg, today) || prefs.getString("day:$pkg", "") != today)
                 prefs.edit().putString("day:$pkg", today).putLong("used:$pkg", total).apply()
-            if (sessions == null) previous.remove(pkg) else previous[pkg] = Sample(today, now, playing)
+            if (sessions == null) previous.remove(pkg) else previous[pkg] = Sample(now, playing)
 
             val appBlock = rules.reasons(pkg,today,total).isNotEmpty()
-            val isBlocked = globalBlock || appBlock
+            val available = rules.playbackSeconds(pkg,today)
+            val isBlocked = available == 0L
             if (playing) {
                 playingPackages.add(pkg)
                 feedbackBlocked = feedbackBlocked || isBlocked
-                feedbackSeconds=HoerweltSchedule.minRemaining(feedbackSeconds,rules.continuous(pkg,today,total))
+                feedbackSeconds=HoerweltSchedule.minRemaining(feedbackSeconds,available)
             }
             var enforcement = if (isBlocked) "waiting" else "allowed"
             if (isBlocked && sessions == null) enforcement = "permission_required"
@@ -324,6 +338,10 @@ internal class HoerweltMonitor(
         }
         publishRules("$prefix/set/device",::publish)
         if (!allowControl) return
+        publish("switch", "limits_enabled", "Tageslimits aktiv") {
+            put("value_template", "{{ 'ON' if value_json.limits_enabled else 'OFF' }}")
+            put("command_topic", "$prefix/set/device/limits_enabled").put("retain", false)
+        }
         publish("switch", "device_blocked", "Alle Medien sperren") {
             put("value_template", "{{ 'ON' if value_json.blocked else 'OFF' }}")
             put("command_topic", "$prefix/set/device/blocked").put("payload_on", "ON").put("payload_off", "OFF").put("retain", false)

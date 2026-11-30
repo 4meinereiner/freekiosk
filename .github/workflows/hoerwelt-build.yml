@@ -1,7 +1,7 @@
 name: Hoerwelt V0.4 offline rules build
 on:
   push:
-    branches: [hoerwelt-v0.4-parallel]
+    branches: [hoerwelt-instandsetzung]
   workflow_dispatch:
 
 permissions:
@@ -80,7 +80,7 @@ jobs:
           chmod 600 android/gradle.properties
           echo "HW_GRADLE_FLAG=-PhoerweltStable" >> "$GITHUB_ENV"
           echo "HW_PACKAGE=com.freekiosk.hoerwelt.v03" >> "$GITHUB_ENV"
-          echo "HW_ARTIFACT=hoerwelt-v04-stable-arm64" >> "$GITHUB_ENV"
+          echo "HW_ARTIFACT=hoerwelt-v05-arm64" >> "$GITHUB_ENV"
           echo "HW_CERT_SHA=$expected" >> "$GITHUB_ENV"
           echo "Permanent signing certificate and private key access verified."
       - name: Run native time and policy unit tests
@@ -105,12 +105,12 @@ jobs:
           root = ET.parse(sys.argv[1]).getroot()
           a = "{http://schemas.android.com/apk/res/android}"
           assert root.attrib["package"] == os.environ["HW_PACKAGE"]
-          assert not any(x.get(a+"name") == "android.intent.category.HOME" for x in root.iter("category"))
+          assert any(x.get(a+"name") == "android.intent.category.HOME" for x in root.iter("category"))
           names = {x.get(a+"name", "") for x in root.iter() if x.tag in ("activity", "receiver", "service")}
-          assert not any(n.endswith(("DeviceAdminReceiver", "BootReceiver", "ProvisioningModeActivity", "PolicyComplianceActivity")) for n in names)
+          assert all("com.freekiosk." + component in names for component in ("DeviceAdminReceiver", "BootReceiver", "ProvisioningModeActivity", "PolicyComplianceActivity", "FreeKioskAccessibilityService"))
           assert "com.freekiosk.MainActivity" in names
           assert "com.freekiosk.HoerweltMediaListener" in names
-          print("Parallel manifest isolation checks passed")
+          print("Kiosk component checks passed")
           PY
           sha256sum "$APK" > "$APK.sha256"
       - uses: actions/upload-artifact@v4

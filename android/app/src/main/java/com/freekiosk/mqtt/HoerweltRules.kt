@@ -57,8 +57,27 @@ internal class HoerweltRules(private val prefs:SharedPreferences) {
     fun plan(pkg:String?)=prefs.getString("plan:${key(pkg)}","off")?:"off"
     fun travel(pkg:String?)=prefs.getString("travel:${key(pkg)}","off")?:"off"
     fun travelling(pkg:String?,today:String)=travel(pkg)!="off" && travel(pkg)>=today
-    fun effective(pkg:String?,today:String)=HoerweltSchedule.effective(base(pkg),bonus(pkg,today),travelling(pkg,today))
+    fun limitsEnabled() = prefs.getBoolean("limits_enabled", true)
+    fun effective(pkg:String?,today:String)=if (!limitsEnabled()) 0 else HoerweltSchedule.effective(base(pkg),bonus(pkg,today),travelling(pkg,today))
     fun revision(pkg:String?)=prefs.getLong("revision:${key(pkg)}",0L)
+    private fun grantSeconds(pkg:String?, today:String):Long {
+        val k=key(pkg)
+        if (prefs.getString("grant_day:$k","") != today) return 0
+        return ((prefs.getLong("grant_end:$k",0L)-used(pkg,today)).coerceAtLeast(0L)+999)/1000
+    }
+
+    fun playbackSeconds(pkg:String, today:String):Long? {
+        val cal=Calendar.getInstance()
+        val scopes=listOf(null,pkg)
+        if(scopes.any { manual(it) }) return 0
+        val schedule=scopes.filterNot { travelling(it,today) }.mapNotNull { HoerweltSchedule.boundary(plan(it),cal) }.minOrNull()
+        val budget=scopes.mapNotNull {
+            val limit=effective(it,today)
+            if(limit==0) null else ((limit*60000L-used(it,today)).coerceAtLeast(0L)+999)/1000
+        }.minOrNull()
+        val available=budget?.let { maxOf(it,grantSeconds(null,today),grantSeconds(pkg,today)) }
+        return HoerweltSchedule.minRemaining(schedule,available)
+    }
     fun reasons(pkg:String?,today:String,used:Long):List<String>{
         val cal=Calendar.getInstance();val windows=HoerweltSchedule.parse(plan(pkg))
         return buildList {
@@ -74,15 +93,31 @@ internal class HoerweltRules(private val prefs:SharedPreferences) {
     }
     fun continuous(pkg:String?,today:String,used:Long)=HoerweltSchedule.minRemaining(remaining(pkg,today,used),if(travelling(pkg,today))null else HoerweltSchedule.boundary(plan(pkg),Calendar.getInstance()))
     fun fields(data:JSONObject,pkg:String?,today:String,used:Long)=data.put("schedule",plan(pkg)).put("travel_until",travel(pkg)).put("bonus_minutes",bonus(pkg,today))
-        .put("effective_limit_minutes",effective(pkg,today)).put("remaining_seconds",remaining(pkg,today,used)?:JSONObject.NULL)
+        .put("grant_seconds",grantSeconds(pkg,today))
+        .put("playback_seconds",if(pkg==null) JSONObject.NULL else playbackSeconds(pkg,today)?:JSONObject.NULL)
+        .put("limits_enabled",limitsEnabled()).put("effective_limit_minutes",effective(pkg,today)).put("remaining_seconds",remaining(pkg,today,used)?:JSONObject.NULL)
         .put("block_reasons",JSONArray(reasons(pkg,today,used))).put("revision",revision(pkg)).put("last_change_source",prefs.getString("source:${key(pkg)}","initial"))
     fun change(pkg:String?,action:String,value:String,today:String,source:String,expected:Long?):String? {
         if(expected!=null && expected!=revision(pkg))return "revision_conflict"
         val k=key(pkg);val edit=prefs.edit()
         when(action){
+            "limits_enabled" -> {
+                if (pkg != null || value !in setOf("ON","OFF")) return "invalid_value"
+                edit.putBoolean("limits_enabled", value == "ON")
+            }
             "blocked"->{if(value !in setOf("ON","OFF"))return "invalid_value";edit.putBoolean(if(pkg==null)"device_blocked" else "blocked:$pkg",value=="ON")}
             "limit_minutes"->edit.putInt(if(pkg==null)"device_limit" else "limit:$pkg",HoerweltTime.parseLimit(value)?:return "invalid_limit")
-            "bonus_minutes","bonus_add"->{val n=HoerweltTime.parseLimit(value)?:return "invalid_bonus";if(action=="bonus_add"&&source!="local")return "absolute_bonus_required";edit.putString("bonus_day:$k",today).putInt("bonus:$k",if(action=="bonus_add")(bonus(pkg,today)+n).coerceAtMost(1440) else n)}
+            "bonus_add" -> {
+                if(source!="local") return "absolute_bonus_required"
+                val minutes=HoerweltTime.parseLimit(value)?:return "invalid_bonus"
+                val regular=if(pkg==null) remaining(null,today,used(null,today)) else playbackSeconds(pkg,today)
+                val seconds=maxOf(regular?:0L,grantSeconds(pkg,today))+minutes*60L
+                edit.putString("grant_day:$k",today).putLong("grant_end:$k",used(pkg,today)+seconds*1000)
+            }
+            "bonus_minutes" -> {
+                val minutes=HoerweltTime.parseLimit(value)?:return "invalid_bonus"
+                edit.remove("grant_end:$k").putString("bonus_day:$k",today).putInt("bonus:$k",minutes)
+            }
             "schedule"->{if(HoerweltSchedule.parse(value.trim())==null)return "invalid_schedule";edit.putString("plan:$k",value.trim())}
             "travel_until"->{if(!HoerweltSchedule.validDate(value))return "invalid_date";edit.putString("travel:$k",value)}
             else->return "unknown_policy"

@@ -730,7 +730,7 @@ class KioskMqttClient(
      * Map an MQTT entity name (topic suffix) to a command name and optional JSON parameters.
      */
     private fun mapEntityToCommand(entity: String, payload: String): Pair<String?, JSONObject?> {
-        if (entity.startsWith("device/") && entity.substringAfter("/") in setOf("limit_minutes","blocked","bonus_minutes","schedule","travel_until")) {
+        if (entity.startsWith("device/") && entity.substringAfter("/") in setOf("limits_enabled","limit_minutes","blocked","bonus_minutes","schedule","travel_until")) {
             return "hoerweltPolicy" to JSONObject().put("action", entity.substringAfter("/")).put("value", payload).put("scope", "device")
         }
         if (entity.startsWith("app/")) {

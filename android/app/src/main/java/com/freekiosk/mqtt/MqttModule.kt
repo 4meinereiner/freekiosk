@@ -321,18 +321,18 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
                 username = if (configMap.hasKey("username")) configMap.getString("username") else null,
                 password = if (configMap.hasKey("password")) configMap.getString("password") else null,
                 clientId = null, // isolated client identifier generated below
-                baseTopic = "freekiosk-test",
+                baseTopic = if (configMap.hasKey("baseTopic")) configMap.getString("baseTopic") ?: "freekiosk" else "freekiosk",
                 discoveryPrefix = if (configMap.hasKey("discoveryPrefix")) configMap.getString("discoveryPrefix") ?: "homeassistant" else "homeassistant",
                 statusInterval = if (configMap.hasKey("statusInterval")) configMap.getInt("statusInterval").toLong() else 30000L,
                 allowControl = if (configMap.hasKey("allowControl")) configMap.getBoolean("allowControl") else true,
                 deviceName = if (configMap.hasKey("deviceName")) configMap.getString("deviceName")?.trim()?.take(60) else null,
                 useTls = if (configMap.hasKey("useTls")) configMap.getBoolean("useTls") else false,
-                screenshotEnabled = false,
+                screenshotEnabled = configMap.optBoolean("screenshotEnabled", false),
                 screenshotAuto = configMap.optBoolean("screenshotAuto", false),
                 screenshotIntervalMs = configMap.optInt("screenshotInterval", 60) * 1000L,
                 screenshotQuality = configMap.optInt("screenshotQuality", 70),
                 screenshotMaxWidth = configMap.optInt("screenshotMaxWidth", 1280),
-                cameraEnabled = false,
+                cameraEnabled = configMap.optBoolean("cameraEnabled", false),
                 cameraAuto = configMap.optBoolean("cameraAuto", false),
                 cameraIntervalMs = configMap.optInt("cameraInterval", 300) * 1000L,
                 cameraQuality = configMap.optInt("cameraQuality", 70)
@@ -358,7 +358,68 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
                     client.publish("${client.deviceTopicPrefix}/media_result", result.toString(), qos = 0, retained = false)
                     monitor.requestRefresh()
                 } else {
-                    Log.w(TAG, "Parallel test: ignoring non-media command")
+                    // Handle natively: JS thread is suspended when screen is off via lockNow(),
+                    // so screen and audio commands must not rely on the JS event bridge.
+                    when (command) {
+                        "screenOn" -> ScreenController.turnScreenOn(reactApplicationContext)
+                        "screenOff" -> ScreenController.turnScreenOff(reactApplicationContext)
+                        "tts" -> {
+                            val text = params?.optString("text", "") ?: ""
+                            if (text.isNotEmpty()) speakText(text)
+                        }
+                        "toast" -> {
+                            val text = params?.optString("text", "") ?: ""
+                            if (text.isNotEmpty()) showToastMessage(text)
+                        }
+                        "audioPlay" -> {
+                            val url = params?.optString("url", "")
+                            val loop = params?.optBoolean("loop", false) ?: false
+                            val volume = params?.optInt("volume", 50) ?: 50
+                            playAudio(url, loop, volume)
+                        }
+                        "audioStop" -> {
+                            stopAudio()
+                        }
+                        "audioBeep" -> {
+                            playBeep()
+                        }
+                        // Image publishing runs fully natively: captures must work even when the
+                        // JS thread is suspended (screen off via lockNow()).
+                        "publishScreenshot" -> client.imagePublisher?.publishScreenshot()
+                        "publishCameraPhoto" -> {
+                            val facing = params?.optString("facing", "back") ?: "back"
+                            client.imagePublisher?.publishCameraPhoto(facing)
+                        }
+                        "setImageAutoPublish" -> {
+                            val stream = params?.optString("stream", "") ?: ""
+                            val value = params?.optBoolean("value", false) ?: false
+                            client.imagePublisher?.setAutoPublish(stream, value)
+                            publishStatusNow()
+                        }
+                        "setImageInterval" -> {
+                            val stream = params?.optString("stream", "") ?: ""
+                            val seconds = params?.optInt("seconds", 0) ?: 0
+                            client.imagePublisher?.setInterval(stream, seconds)
+                            publishStatusNow()
+                        }
+                        "setMode" -> {
+                            // #209: When switching to a foreground mode (webview / media_player),
+                            // bring FreeKiosk to the front from native code so the JS onSetMode
+                            // handler (frozen while backgrounded behind an external app) resumes and
+                            // completes the switch. blockAutoRelaunch first so onResume does not take
+                            // the involuntary-return fast-path and relaunch the app being left. Same
+                            // as the REST /api/mode path; switching TO external_app is unchanged.
+                            val targetMode = params?.optString("mode", "") ?: ""
+                            // Only intervene when backgrounded behind an external app (JS frozen);
+                            // when foreground the JS handler runs normally, so avoid setting a
+                            // blockAutoRelaunch flag that would not be consumed.
+                            if ((targetMode == "webview" || targetMode == "media_player") && !isAppInForeground()) {
+                                MainActivity.blockAutoRelaunch = true
+                                bringAppToFront()
+                            }
+                        }
+                    }
+                    emitCommand(command, params)
                 }
             }
 

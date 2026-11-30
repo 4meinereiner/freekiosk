@@ -3,6 +3,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HoerweltTimeTest {
+    @Test fun creditOnlyTodaysPortionOfConfirmedPlayback() {
+        assertEquals(2000L, HoerweltTime.todayCredit(true, 5000, 2000, false))
+        assertEquals(300000L, HoerweltTime.todayCredit(true, 600000, 300000, true))
+        assertEquals(0L, HoerweltTime.todayCredit(true, 600000, 300000, false))
+        assertEquals(0L, HoerweltTime.todayCredit(false, 600000, 300000, true))
+    }
     @Test fun simultaneousAppsCountOnlyOneDeviceInterval() {
         assertTrue(HoerweltTime.unionPlaying(listOf(true, true)))
         assertFalse(HoerweltTime.unionPlaying(listOf(false, false)))

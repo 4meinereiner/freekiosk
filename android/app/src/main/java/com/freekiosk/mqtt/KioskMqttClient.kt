@@ -745,7 +745,8 @@ class KioskMqttClient(
         }
         return when (entity) {
             "brightness" -> "setBrightness" to JSONObject().put("value", payload.toIntOrNull() ?: 0)
-            "volume" -> "setVolume" to JSONObject().put("value", payload.toIntOrNull() ?: 0)
+            "volume" -> payload.toDoubleOrNull()?.takeIf { it.isFinite() && it in 0.0..100.0 }
+                ?.let { "setVolume" to JSONObject().put("value", Math.round(it).toInt()) } ?: (null to null)
 
             "screen" -> {
                 val cmd = if (payload.uppercase() == "ON") "screenOn" else "screenOff"

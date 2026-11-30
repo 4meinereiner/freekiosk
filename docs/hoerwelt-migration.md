@@ -35,3 +35,30 @@ Zur Signaturprüfung mit Android Build Tools die Basis-APKs über die von `adb s
 4. Bis diese Voraussetzungen nachgewiesen sind, endet das Vorgehen auf dem Samsung nach der Bestandsaufnahme. Ein Zurücksetzen wäre eine separate, datenlöschende Neueinrichtung und erfordert eine ausdrückliche Entscheidung und überprüfte Sicherungen.
 
 [Android-Dokumentation zur Übertragung der Geräteverwaltung](https://developer.android.com/work/versions/android-9.0)
+
+## Reparaturbuild auf einem frisch eingerichteten Testgerät
+
+Der Reparaturbranch stellt die Kiosk-Komponenten wieder her und deklariert die Unterstützung für die Übernahme. Das löst auf dem Samsung keine Übergabe durch den bisherigen Owner aus.
+
+Nur ein eigenes, kontofreies Testgerät ohne bestehenden Owner verwenden. Die Seriennummer nach `adb devices -l` ausdrücklich auswählen. Auf dem Testgerät:
+
+```powershell
+adb -s TESTSERIE shell dpm list-owners
+adb -s TESTSERIE install -r app-release.apk
+adb -s TESTSERIE shell dpm set-device-owner com.freekiosk.hoerwelt.v03/com.freekiosk.DeviceAdminReceiver
+adb -s TESTSERIE shell dpm list-owners
+```
+
+Anschließend auf dem Testgerät Hörwelt öffnen, Bedienungshilfe, Medienzugriff und Overlay über die Android-Einstellungen freigeben. Launcher und Kiosk aktivieren und nach einem Neustart kontrollieren. Bei einer Ablehnung durch Android den Wortlaut prüfen und den Vorgang beenden.
+
+## Home Assistant umstellen
+
+Im Elternmodus den MQTT-Pfad des reparierten Geräts ablesen. In der MQTT-Integration einen Lautstärkebefehl auslösen. Der Befehlsname muss im Elternmodus erscheinen und der Medienpegel am Gerät sowie der zurückgemeldete Wert müssen sich ändern. Play, Pause und Stopp mit einer aktiven Voice-Sitzung wiederholen.
+
+Vor der Bereinigung Automationen und Dashboards auf die geprüften neuen Entitäten umstellen. Den MQTT-Client der Alt-App erst nach erfolgreichem Funktionstest in deren Einstellungen trennen. Im MQTT-Explorer die gespeicherten Discovery-Konfigurationen vergleichen. Nur wenn Gerätekennung und Befehls- oder Zustandspfad eindeutig zur ausgemusterten Instanz gehören, das konkrete Discovery-Topic mit leerer Nachricht und gesetztem Retain-Flag bereinigen. Beispiel für ein bereits einzeln geprüftes Topic:
+
+```sh
+mosquitto_pub -h BROKER -t 'EXAKTES_ALTES_DISCOVERY_TOPIC/config' -r -n
+```
+
+Die Zugangseinstellungen des Brokers verwenden. Aktive Discovery-Topics mit beibehaltenen Gerätekennungen werden durch die neue App aktualisiert. Nach Wiederverbindung kontrollieren, dass die alten Einträge verschwunden bleiben.

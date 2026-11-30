@@ -31,6 +31,8 @@ internal class HoerweltMonitor(
             instance ?: HoerweltMonitor(context.applicationContext).also { instance = it }
     }
     private var mqtt: KioskMqttClient? = null
+    private var lastCommand = ""
+    fun recordCommand(command: String) { lastCommand = command }
     private var discoveryPrefix = "homeassistant"
     private var allowControl = false
     fun attach(client: KioskMqttClient, prefix: String, control: Boolean) = handler.post {
@@ -125,6 +127,8 @@ internal class HoerweltMonitor(
         val today=day()
         fun scope(pkg:String?):JSONObject=rules.fields(JSONObject().put("package",pkg?:"").put("app",if(pkg==null)"Alle Medien" else label(pkg)).put("blocked",rules.manual(pkg)).put("limit_minutes",rules.base(pkg)).put("listened_seconds",rules.used(pkg,today)/1000),pkg,today,rules.used(pkg,today))
         return JSONObject().put("device",scope(null)).put("apps",JSONArray(known.sorted().map{scope(it)})).put("day",today)
+            .put("mqtt_topic",mqtt?.deviceTopicPrefix.orEmpty()).put("last_command",lastCommand)
+            .put("gap_seconds",deviceMissing(today)/1000)
             .put("permission",runCatching{HoerweltMediaControl.sessions(context);true}.getOrDefault(false)).put("monitor_running",running)
             .put("mqtt_connected",mqtt?.isConnected()==true).put("overlay",prefs.getBoolean("feedback_overlay",true)).put("speech",prefs.getBoolean("feedback_speech",true))
             .put("thresholds",prefs.getString("feedback_thresholds","10,5,1,0")).put("overlay_permission",android.provider.Settings.canDrawOverlays(context))

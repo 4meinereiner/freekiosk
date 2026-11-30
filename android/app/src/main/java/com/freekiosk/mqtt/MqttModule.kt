@@ -345,7 +345,17 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
             // Wire up callbacks
             client.statusProvider = { getDeviceStatus() }
 
-            client.commandHandler = { command, params ->
+            client.commandHandler = handle@{ command, params ->
+                monitor.recordCommand(command)
+                if (command == "setVolume") {
+                    val percent = params?.optInt("value", -1) ?: -1
+                    if (percent in 0..100) {
+                        val audio = reactContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                        val maximum = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                        audio.setStreamVolume(AudioManager.STREAM_MUSIC, (percent * maximum + 50) / 100, 0)
+                    }
+                    return@handle
+                }
                 // Native media dispatch: never queue these commands on the backgrounded JS bridge.
                 val mediaKey = if (command == "remoteKey" || command == "keyboardKey")
                     HoerweltMediaControl.keyCode(params?.optString("key", "") ?: "") else null

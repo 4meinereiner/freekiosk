@@ -2,7 +2,7 @@ import React,{useEffect,useState,useRef} from 'react';
 import {Alert,AppState,Button,NativeModules,StyleSheet,Text,TextInput,View,Switch} from 'react-native';
 import {hasSecurePin,verifySecurePin} from '../utils/secureStorage';
 type Scope={grant_seconds:number;playback_seconds:number|null;package:string;app:string;limit_minutes:number;listened_seconds:number;remaining_seconds:number|null;blocked:boolean;schedule:string;travel_until:string;bonus_minutes:number;effective_limit_minutes:number;block_reasons:string[];revision:number};
-type Snapshot={device:Scope & {limits_enabled:boolean};apps:Scope[];day:string;permission:boolean;mqtt_connected:boolean;monitor_running:boolean;overlay:boolean;speech:boolean;thresholds:string;overlay_permission:boolean};
+type Snapshot={mqtt_topic:string;last_command:string;gap_seconds:number;device:Scope & {limits_enabled:boolean};apps:Scope[];day:string;permission:boolean;mqtt_connected:boolean;monitor_running:boolean;overlay:boolean;speech:boolean;thresholds:string;overlay_permission:boolean};
 const native=NativeModules.MqttModule;
 export default function HoerweltParentsSection(){
  const [pin,setPin]=useState(''),[open,setOpen]=useState(false),[busy,setBusy]=useState(false),[data,setData]=useState<Snapshot|null>(null),[selected,setSelected]=useState(''),[limit,setLimit]=useState(''),[schedule,setSchedule]=useState('off'),[travel,setTravel]=useState('off');
@@ -25,6 +25,7 @@ export default function HoerweltParentsSection(){
  return <View style={styles.box}><Text style={styles.title}>Hörwelt V0.4 – Elternmodus</Text>
  {!open?<><Text style={styles.text}>Zeitregeln und Zusatzzeit auch ohne WLAN.</Text><TextInput style={styles.input} secureTextEntry value={pin} onChangeText={setPin} placeholder="Eltern-PIN" placeholderTextColor="#999" autoCapitalize="none"/><Button title="Elternmodus öffnen" onPress={unlock} disabled={busy||!pin}/></>:<>
  <Text style={styles.text}>{data?.day} · MQTT {data?.mqtt_connected?'verbunden':'offline'} · Medienzugriff {data?.permission?'aktiv':'FEHLT'} · Monitor {data?.monitor_running?'aktiv':'aus'}</Text>
+ <Text style={styles.text}>MQTT-Pfad: {data?.mqtt_topic||'–'} · Letzter Befehl: {data?.last_command||'–'} · Unbestätigte Wiedergabe heute: {data?.gap_seconds??0} s</Text>
  <View style={styles.buttons}><Button title="Alle Medien" onPress={()=>setSelected('')} disabled={busy||!selected}/>{data?.apps.map(a=><Button key={a.package} title={a.app} disabled={busy||a.package===selected} onPress={()=>setSelected(a.package)}/>)}</View>
  {!selected&&data&&<View style={styles.row}><Text style={styles.text}>Tageslimits aktiv</Text><Switch disabled={busy} value={data.device.limits_enabled} onValueChange={v=>change('limits_enabled',v?'ON':'OFF')}/></View>}
  {scope&&<><Text style={styles.title}>{scope.app}</Text><Text style={styles.text}>Heute gehört: {Math.floor(scope.listened_seconds/60)} min {scope.listened_seconds%60} s</Text>

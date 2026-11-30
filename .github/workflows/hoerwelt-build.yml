@@ -1,4 +1,4 @@
-name: Hoerwelt V0.4 offline rules build
+name: Hörwelt Android release
 on:
   push:
     branches: [hoerwelt-instandsetzung]
@@ -86,7 +86,7 @@ jobs:
       - name: Run native time and policy unit tests
         working-directory: android
         run: bash gradlew :app:testReleaseUnitTest $HW_GRADLE_FLAG --no-daemon --stacktrace
-      - name: Build parallel test APK
+      - name: Build signed Hörwelt APK
         working-directory: android
         run: bash gradlew :app:assembleRelease $HW_GRADLE_FLAG --no-daemon --stacktrace
       - name: Verify APK
@@ -110,6 +110,8 @@ jobs:
           assert all("com.freekiosk." + component in names for component in ("DeviceAdminReceiver", "BootReceiver", "ProvisioningModeActivity", "PolicyComplianceActivity", "FreeKioskAccessibilityService"))
           assert "com.freekiosk.MainActivity" in names
           assert "com.freekiosk.HoerweltMediaListener" in names
+          service = next(s for s in root.iter("service") if s.get(a+"name") == "com.freekiosk.FreeKioskAccessibilityService")
+          assert service.get(a+"enabled", "true") == "true"
           print("Kiosk component checks passed")
           PY
           sha256sum "$APK" > "$APK.sha256"

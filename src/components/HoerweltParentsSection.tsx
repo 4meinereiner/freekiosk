@@ -22,7 +22,7 @@ export default function HoerweltParentsSection(){
   const result=JSON.parse(await native.hoerweltLocalPolicy(JSON.stringify({scope:selected?'app':'device',package:selected,action,value,revision:scope.revision})));await read();if(!result.executed)Alert.alert('Regel nicht geändert',String(result.error||'Unbekannter Fehler'));
  }catch{Alert.alert('Hörwelt','Änderung konnte nicht bestätigt werden.');}finally{setBusy(false);}};
  const feedback=async(params:object)=>{if(!open||busy)return;setBusy(true);try{const r=JSON.parse(await native.hoerweltLocalFeedback(JSON.stringify(params)));await read();if(!r.executed)Alert.alert('Änderung fehlgeschlagen');}catch{Alert.alert('Änderung fehlgeschlagen');}finally{setBusy(false);}};
- return <View style={styles.box}><Text style={styles.title}>Hörwelt V0.4 – Elternmodus</Text>
+ return <View style={styles.box}><Text style={styles.title}>Hörwelt – Elternmodus</Text>
  {!open?<><Text style={styles.text}>Zeitregeln und Zusatzzeit auch ohne WLAN.</Text><TextInput style={styles.input} secureTextEntry value={pin} onChangeText={setPin} placeholder="Eltern-PIN" placeholderTextColor="#999" autoCapitalize="none"/><Button title="Elternmodus öffnen" onPress={unlock} disabled={busy||!pin}/></>:<>
  <Text style={styles.text}>{data?.day} · MQTT {data?.mqtt_connected?'verbunden':'offline'} · Medienzugriff {data?.permission?'aktiv':'FEHLT'} · Monitor {data?.monitor_running?'aktiv':'aus'}</Text>
  <Text style={styles.text}>MQTT-Pfad: {data?.mqtt_topic||'–'} · Letzter Befehl: {data?.last_command||'–'} · Unbestätigte Wiedergabe heute: {data?.gap_seconds??0} s</Text>

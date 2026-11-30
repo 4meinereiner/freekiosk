@@ -87,7 +87,7 @@ if (project.hasProperty('playstore') && project.hasProperty('cloudprovi')) {
 }
 
 def enableSelfUpdate = false // Fork builds must not install upstream-signed APKs
-def enableAccessibilityService = false // Parallel test needs no accessibility injection
+def enableAccessibilityService = !project.hasProperty('playstore') && !project.hasProperty('cloudprovi')
 
 /**
  * The preferred build flavor of JavaScriptCore (JSC)

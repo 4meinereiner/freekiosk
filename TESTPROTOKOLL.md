@@ -102,6 +102,12 @@ T25a: erste Displayvermessung erfolgt, siehe unten; übrige Fälle offen. Die Ge
 | T25g · Persistenz und Geräte | Hörwelt 1 und 2 haben unterschiedliche Reihenfolgen, Startseiten, Paletten und Bilder. Neustart und Update erhalten diese je Gerät. Offline bleiben Uhr, Datum, Apps, native Zeitregeln und lokal verfügbare Wiedergabe nutzbar. |
 | T25h · Kiosk und Elternzugang | WLAN-Schnellweg, Hinweis auf Sperren und PIN-Einstieg mit echtem Kindermodus prüfen. Layout- und Theme-Änderung erst nach PIN. Startwege von App-Kachel und Weiterhören respektieren B1/B2/B3. B1-Abnahme separat nachweisen. |
 
+## T26 · D0-Voruntersuchung am ersten A15 (01.12.2026)
+
+Erstes Galaxy A15, Hörwelt Code 58, Voice `26.11.1` (Code 5411104, Paket `de.ph1b.audiobook`, targetSdk 36). ADB `dumpsys activity permissions` zeigt für Voice den Tree `content://com.android.externalstorage.documents/tree/primary%3AHoerbucher` mit Prefix-Grant; Persistenz und genaue Grant-Modi aus gefilterter Ausgabe nicht belegt. Bestehende Bibliothek `/sdcard/Hoerbucher` unverändert lassen. Zwei einzelne MP3-Testkopien in der Wurzel wurden nach Öffnen der Bibliothek erkannt (zweiter Versuch bestätigt erneuten Scan); kein erzwungener App-Kaltstart oder erneuter Picker nötig. Zwei MP3 in einem direkten Unterordner wurden als zwei Einzelbücher erkannt; nach Verschieben ausschließlich des Testordners unter eine zusätzliche Reihenebene wurde das Mehrkapitelbuch korrekt erkannt. Nutzer bestätigt erhaltene bisherige Wiedergabepositionen und Offline-Abspielbarkeit des neuen Testbuchs. Daraus für diese Bibliothekskonfiguration: `Hoerbucher/<Reihe>/<Buch>/<Kapiteldateien>`, Einzeldatei in Wurzel funktioniert ebenfalls. Keine Annahme über andere Voice-Modi; Basisordner je Gerät konfigurierbar. ADB-Kopien sind kein Nachweis für Schreibrechte der Hörwelt-App. M4B, Lesezeichen separat, Neustart nach neuem Transfer, Verhalten während Teilkopien, SAF-Grant für Hörwelt, Staging/Publish, Wiederaufnahme und HA-Übertragung sowie zweites Gerät noch offen. Testkopien noch zu entfernen; Originalbestand unangetastet.
+
+T26 bleibt offen; D0-MP3-Teilprüfungen bestanden, vollständige Transferabnahme nicht erfolgt. Keine neue APK und keine automatisierten Tests.
+
 ## T29 · Universelle App-Zeitverwaltung (HW-029)
 
 Alle Fälle **offen**. Abnahme mit signiertem Zielbuild auf zwei Galaxy A15 und der jeweiligen Android-/One-UI-Version. Automatisierte Zeit- und MQTT-Tests sowie reale Gerätenachweise separat erfassen. B1-Ergebnisse bleiben davon getrennt.

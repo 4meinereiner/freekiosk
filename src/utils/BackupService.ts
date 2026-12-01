@@ -6,7 +6,20 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform, PermissionsAndroid, Alert } from 'react-native';
 import RNFS from 'react-native-fs';
-import { hasSecurePin, getSecureApiKey, saveSecureApiKey, getSecureMqttPassword, saveSecureMqttPassword } from './secureStorage';
+import { hasSecurePin, getSecureApiKey, saveSecureApiKey, getSecureMqttPassword } from './secureStorage';
+
+// Keep the receiving Samsung's MQTT connection, credentials and routing.
+const LOCAL_MQTT_KEYS = new Set([
+  '@kiosk_mqtt_enabled',
+  '@kiosk_mqtt_broker_url',
+  '@kiosk_mqtt_port',
+  '@kiosk_mqtt_username',
+  '@kiosk_mqtt_password',
+  '@kiosk_mqtt_client_id',
+  '@kiosk_mqtt_base_topic',
+  '@kiosk_mqtt_discovery_prefix',
+  '@kiosk_mqtt_device_name',
+]);
 
 // All storage keys to backup
 const BACKUP_KEYS = [
@@ -446,6 +459,7 @@ export async function importBackup(filePath: string): Promise<{ success: boolean
     // Import settings
     const keys = Object.keys(backupData.settings);
     for (const key of keys) {
+      if (LOCAL_MQTT_KEYS.has(key)) continue;
       try {
         const value = backupData.settings[key];
         if (value !== null && value !== undefined) {
@@ -453,9 +467,6 @@ export async function importBackup(filePath: string): Promise<{ success: boolean
           if (key === '@kiosk_rest_api_key') {
             await saveSecureApiKey(value);
             console.log('[BackupService] API key imported to secure storage');
-          } else if (key === '@kiosk_mqtt_password') {
-            await saveSecureMqttPassword(value);
-            console.log('[BackupService] MQTT password imported to secure storage');
           } else {
             await AsyncStorage.setItem(key, value);
           }
@@ -501,15 +512,13 @@ export async function importBackupFromContent(jsonContent: string, fileName?: st
     // Import settings
     const keys = Object.keys(data.settings);
     for (const key of keys) {
+      if (LOCAL_MQTT_KEYS.has(key)) continue;
       try {
         const value = data.settings[key];
         if (value !== null && value !== undefined) {
           if (key === '@kiosk_rest_api_key') {
             await saveSecureApiKey(value);
             console.log('[BackupService] API key imported to secure storage');
-          } else if (key === '@kiosk_mqtt_password') {
-            await saveSecureMqttPassword(value);
-            console.log('[BackupService] MQTT password imported to secure storage');
           } else {
             await AsyncStorage.setItem(key, value);
           }

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import com.freekiosk.MainActivity
+import com.freekiosk.BrightnessPrefs
 import com.freekiosk.HoerweltMediaControl
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -118,7 +119,6 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
     private var jsCurrentUrl: String = ""
     private var jsCanGoBack: Boolean = false
     private var jsLoading: Boolean = false
-    private var jsBrightness: Int = 50
     private var jsScreensaverActive: Boolean = false
     private var jsKioskMode: Boolean = false
     private var jsRotationEnabled: Boolean = false
@@ -347,6 +347,20 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
 
             client.commandHandler = handle@{ command, params ->
                 monitor.recordCommand(command)
+                if (command == "setBrightness") {
+                    val configured = runCatching {
+                        readHoerweltSettings(reactContext, "@brightness_management_enabled")["@brightness_management_enabled"] != "false"
+                    }.getOrDefault(false)
+                    val percent = params?.optInt("value", -1) ?: -1
+                    if (configured && percent in 0..100 && BrightnessPrefs.writeSystem(reactContext, percent / 100f)) {
+                        BrightnessPrefs.storeMqtt(reactContext, percent / 100f)
+                        val activity = reactContext.currentActivity as? MainActivity
+                        if (activity?.hasWindowFocus() == true && reactContext.getSystemService(android.os.PowerManager::class.java)?.isInteractive == true && !jsScreensaverActive) {
+                            BrightnessPrefs.applyToWindow(reactContext, activity.window)
+                        }
+                    }
+                    return@handle
+                }
                 if (command == "setVolume") {
                     val percent = params?.optInt("value", -1) ?: -1
                     if (percent in 0..100) {
@@ -359,10 +373,12 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
                 // Native media dispatch: never queue these commands on the backgrounded JS bridge.
                 val mediaKey = if (command == "remoteKey" || command == "keyboardKey")
                     HoerweltMediaControl.keyCode(params?.optString("key", "") ?: "") else null
-                if (mediaKey != null || command == "hoerweltMedia" || command == "hoerweltPolicy") {
+                if (mediaKey != null || command in setOf("hoerweltMedia", "hoerweltGlobal", "hoerweltPolicy", "hoerweltOpen")) {
                     val result = when {
                         command == "hoerweltPolicy" -> monitor.policy(params)
-                        mediaKey != null -> HoerweltMediaControl.dispatch(reactContext, mediaKey)
+                        command == "hoerweltOpen" -> monitor.openApp(params, reactContext.currentActivity as? MainActivity)
+                        command == "hoerweltGlobal" -> monitor.global(params)
+                        mediaKey != null -> monitor.global(JSONObject().put("action", params?.optString("key")))
                         else -> monitor.targeted(params)
                     }
                     client.publish("${client.deviceTopicPrefix}/media_result", result.toString(), qos = 0, retained = false)
@@ -454,7 +470,7 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
                 baseTopic = config.baseTopic,
                 discoveryPrefix = config.discoveryPrefix,
                 appVersion = appVersion,
-                deviceName = config.deviceName
+                deviceName = client.displayName
             )
             client.discovery = discovery
 
@@ -556,7 +572,6 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
             if (status.has("currentUrl")) jsCurrentUrl = status.getString("currentUrl")
             if (status.has("canGoBack")) jsCanGoBack = status.getBoolean("canGoBack")
             if (status.has("loading")) jsLoading = status.getBoolean("loading")
-            if (status.has("brightness")) jsBrightness = status.getInt("brightness")
             if (status.has("screensaverActive")) jsScreensaverActive = status.getBoolean("screensaverActive")
             if (status.has("kioskMode")) jsKioskMode = status.getBoolean("kioskMode")
             if (status.has("rotationEnabled")) jsRotationEnabled = status.getBoolean("rotationEnabled")
@@ -735,7 +750,11 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
             // Use native PowerManager.isInteractive as source of truth (same as HttpServerModule)
             // This reflects the PHYSICAL screen state regardless of command source
             put("on", powerManager.isInteractive)
-            put("brightness", jsBrightness)
+            val window = (reactContext.currentActivity as? MainActivity)?.takeIf { it.hasWindowFocus() }?.window
+            val windowLevel = window?.attributes?.screenBrightness?.takeIf { it in 0f..1f }
+            val level = windowLevel ?: BrightnessPrefs.systemLevel(reactContext)
+            put("brightness", if (level in 0f..1f) Math.round(level * 100) else JSONObject.NULL)
+            put("brightnessSource", if (windowLevel != null) "launcher_window" else if (level >= 0f) "system_setting" else "unknown")
             put("screensaverActive", jsScreensaverActive)
         }
         status.put("screen", screenStatus)
@@ -778,7 +797,7 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
             put("androidVersion", Build.VERSION.RELEASE)
             put("apiLevel", Build.VERSION.SDK_INT)
             put("processor", Build.HARDWARE)
-            put("deviceName", Build.DEVICE)
+            put("deviceName", mqttClient?.displayName ?: Build.DEVICE)
             put("product", Build.PRODUCT)
             put("uptime", android.os.SystemClock.elapsedRealtime() / 1000) // seconds
         }

@@ -184,6 +184,13 @@ class AutoBrightnessModule(private val reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
+    fun restoreDefaultBrightness(fallback: Double, promise: Promise) {
+        val level = BrightnessPrefs.mqttLevel(reactContext).takeIf { it >= 0f } ?: fallback.toFloat()
+        applyBrightness(level)
+        promise.resolve(null)
+    }
+
+    @ReactMethod
     fun getBrightnessLevel(promise: Promise) {
         try {
             // #242: report what the panel is actually running at, not what we last
@@ -355,7 +362,7 @@ class AutoBrightnessModule(private val reactContext: ReactApplicationContext) :
 
     // SensorEventListener implementation
     override fun onSensorChanged(event: SensorEvent) {
-        if (!isActive || event.sensor.type != Sensor.TYPE_LIGHT) return
+        if (!isActive || event.sensor.type != Sensor.TYPE_LIGHT || BrightnessPrefs.mqttLevel(reactContext) >= 0f) return
 
         currentLightLevel = event.values[0]
         

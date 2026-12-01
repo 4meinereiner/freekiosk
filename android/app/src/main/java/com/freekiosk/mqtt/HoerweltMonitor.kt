@@ -12,6 +12,7 @@ import android.os.Looper
 import android.os.SystemClock
 import com.freekiosk.HoerweltMediaControl
 import com.freekiosk.HoerweltMediaListener
+import com.freekiosk.MainActivity
 import org.json.JSONObject
 import org.json.JSONArray
 import java.text.SimpleDateFormat
@@ -37,7 +38,7 @@ internal class HoerweltMonitor(
     private var allowControl = false
     fun attach(client: KioskMqttClient, prefix: String, control: Boolean) = handler.post {
         mqtt = client; discoveryPrefix = prefix; allowControl = control
-        advertised.clear(); deviceAdvertised = false; requestRefresh()
+        advertised.clear(); openAdvertised.clear(); deviceAdvertised = false; requestRefresh()
     }
     fun detach(client: KioskMqttClient?) = handler.post { if (mqtt === client) mqtt = null }
     private val handler = Handler(Looper.getMainLooper())
@@ -46,6 +47,9 @@ internal class HoerweltMonitor(
     private val prefs = context.getSharedPreferences("hoerwelt_media_v02", Context.MODE_PRIVATE)
     private val rules = HoerweltRules(prefs)
     private val feedback = HoerweltFeedback(context)
+    private val remoteApps = HoerweltRemoteApps(context)
+    private val openAdvertised = mutableSetOf<String>()
+    private var lastPlayingPackage: String? = null
     private val known = prefs.getStringSet("packages", emptySet())!!.filter { HoerweltMediaControl.validPackage(it) }.toMutableSet()
     private val advertised = mutableSetOf<String>()
     private val previous = mutableMapOf<String, Sample>()
@@ -96,6 +100,7 @@ internal class HoerweltMonitor(
     }
     fun onConnected() = handler.post {
         advertised.clear()
+        openAdvertised.clear()
         deviceAdvertised = false
         requestRefresh()
     }
@@ -146,15 +151,80 @@ internal class HoerweltMonitor(
         return JSONObject().put("executed",ok)
     }
 
+    private fun commandError(params: JSONObject?, reason: String, pkg: String? = null): JSONObject =
+        JSONObject().put("executed", false).put("confirmed", false).put("error", reason)
+            .put("package", pkg ?: params?.optString("package").orEmpty())
+            .put("action", params?.optString("action").orEmpty())
+            .put("request_id", params?.optString("request_id").orEmpty().take(128))
+
     fun targeted(params: JSONObject?): JSONObject {
-        val pkg = params?.optString("package").orEmpty()
-        val action = params?.optString("action").orEmpty().trim().lowercase(Locale.ROOT)
-        if (action == "play" && HoerweltMediaControl.validPackage(pkg) && blocked(pkg)) {
-            return JSONObject().put("executed", false).put("confirmed", false).put("error", "playback_blocked")
-                .put("package", pkg).put("action", action).put("request_id", params?.optString("request_id").orEmpty())
-        }
-        return HoerweltMediaControl.targeted(context, params)
+        val pkg = params?.optString("package").orEmpty().trim()
+        return guardedTransport(params, pkg, null, remoteApps.allowedPackages())
     }
+
+    private fun guardedTransport(params: JSONObject?, pkg: String, session: MediaController?, allowed: Set<String>): JSONObject {
+        val action = params?.optString("action").orEmpty().trim().lowercase(Locale.ROOT)
+        if (!HoerweltMediaControl.validPackage(pkg) || pkg !in allowed) return commandError(params, "app_not_allowed", pkg)
+        if (action !in setOf("pause", "stop", "status") && !rules.allowsRemoteStart(pkg, day())) {
+            return commandError(params, "playback_blocked", pkg)
+        }
+        // Scope validation and dispatch both use the same normalized package and session.
+        return HoerweltMediaControl.targeted(context, params, session)
+    }
+
+    private fun selectGlobal(sessions: List<MediaController>): MediaController? {
+        val playing = sessions.indices.filter { sessions[it].playbackState?.state == PlaybackState.STATE_PLAYING }
+        if (playing.size == 1) lastPlayingPackage = sessions[playing.single()].packageName
+        return B2MqttContract.selectSession(sessions.map { it.packageName }, playing, lastPlayingPackage)?.let { sessions[it] }
+    }
+
+    fun global(params: JSONObject?): JSONObject {
+        val action = when (params?.optString("action").orEmpty().trim().lowercase(Locale.ROOT)) {
+            "playpause", "toggle", "headset" -> "toggle"
+            "nexttrack" -> "next"
+            "prevtrack" -> "previous"
+            else -> params?.optString("action").orEmpty().trim().lowercase(Locale.ROOT)
+        }
+        val allowed = remoteApps.allowedPackages()
+        val sessions = try {
+            HoerweltMediaControl.sessions(context).filter { it.packageName in allowed }
+        } catch (_: SecurityException) {
+            return commandError(params, "notification_access_required")
+        }
+        val session = selectGlobal(sessions)
+            ?: return commandError(params, if (sessions.isEmpty()) "no_active_session" else "ambiguous_session")
+        val normalized = if (action == "toggle") {
+            if (session.playbackState?.state == PlaybackState.STATE_PLAYING) "pause" else "play"
+        } else action
+        return guardedTransport(JSONObject().put("package", session.packageName).put("action", normalized)
+            .put("request_id", params?.optString("request_id").orEmpty()), session.packageName, session, allowed)
+    }
+
+    fun openApp(params: JSONObject?, launcher: MainActivity?): JSONObject {
+        val pkg = params?.optString("package").orEmpty().trim()
+        if (!HoerweltMediaControl.validPackage(pkg) || pkg !in remoteApps.allowedPackages()) {
+            return commandError(params, "app_not_allowed", pkg)
+        }
+        if (!rules.allowsRemoteStart(pkg, day())) return commandError(params, "playback_blocked", pkg)
+        val error = remoteApps.open(pkg, launcher)
+        if (error != null) return commandError(params, error, pkg)
+        return JSONObject().put("executed", true).put("confirmed", false).put("package", pkg)
+            .put("action", "open").put("request_id", params?.optString("request_id").orEmpty().take(128))
+    }
+
+    private fun playerSnapshot(sessions: List<MediaController>?, allowed: Set<String>, today: String): JSONObject {
+        val eligible = sessions.orEmpty().filter { it.packageName in allowed }
+        val session = selectGlobal(eligible)
+        return (session?.let(HoerweltMediaControl::snapshot) ?: JSONObject().put("playback", when {
+            sessions == null -> "permission_required"
+            eligible.isNotEmpty() -> "ambiguous"
+            else -> "idle"
+        })).put("package", session?.packageName ?: JSONObject.NULL)
+            .put("app", session?.let { label(it.packageName) } ?: JSONObject.NULL)
+            .put("allow_control", allowControl)
+            .put("play_allowed", session?.let { rules.allowsRemoteStart(it.packageName, today) } ?: false)
+    }
+
     fun policy(params:JSONObject?,source:String="ha"):JSONObject {
         val pkg=if(params?.optString("scope")=="device")null else params?.optString("package").orEmpty()
         val action=params?.optString("action").orEmpty()
@@ -233,6 +303,18 @@ internal class HoerweltMonitor(
         val globalBlock = rules.reasons(null,today,deviceTotal).isNotEmpty()
         val client = mqtt
         if (client != null && client.isConnected()) {
+            val allowed = remoteApps.allowedPackages()
+            if (allowControl) {
+                openAdvertised.retainAll(allowed)
+                for (pkg in allowed) {
+                    if (pkg !in openAdvertised && remoteApps.canAdvertise(pkg, known)) {
+                        publishOpenDiscovery(client, pkg)
+                        openAdvertised.add(pkg)
+                    }
+                }
+            }
+            client.publish("${client.deviceTopicPrefix}/media/player/state",
+                playerSnapshot(sessions, allowed, today).toString(), qos = 0, retained = false)
             if (!deviceAdvertised) {
                 publishDeviceDiscovery(client)
                 deviceAdvertised = true
@@ -357,6 +439,20 @@ internal class HoerweltMonitor(
         }
     }
 
+    private fun appDevice(client: KioskMqttClient, pkg: String, id: String): JSONObject =
+        JSONObject().put("identifiers", JSONArray().put(id)).put("name", "${label(pkg)} (${client.displayName})")
+            .put("manufacturer", "Hörwelt").put("model", pkg).put("via_device", "freekiosk_${client.deviceId}")
+
+    private fun publishOpenDiscovery(client: KioskMqttClient, pkg: String) {
+        val id = "hoerwelt_${client.deviceId}_$pkg"
+        val cfg = JSONObject().put("unique_id", "${id}_open").put("name", "App öffnen")
+            .put("device", appDevice(client, pkg, id)).put("availability_topic", client.availabilityTopic)
+            .put("command_topic", "${client.deviceTopicPrefix}/set/app/$pkg/open")
+            .put("payload_press", "PRESS").put("retain", false)
+        client.publish("$discoveryPrefix/button/${HoerweltTime.discoveryNodeId(id)}/open/config",
+            cfg.toString(), qos = 1, retained = true)
+    }
+
     private fun publishDiscovery(client: KioskMqttClient,pkg: String) {
         val deviceId = "hoerwelt_${client.deviceId}_$pkg"
         // HA discovery node IDs prohibit dots; package names cannot contain hyphens.
@@ -364,8 +460,7 @@ internal class HoerweltMonitor(
         val prefix = client.deviceTopicPrefix
         val stateTopic = "$prefix/media/app/$pkg/state"
         val cmd = "$prefix/set/app/$pkg"
-        val device = JSONObject().put("identifiers", JSONArray().put(deviceId)).put("name", "${label(pkg)} (Hörwelt ${client.deviceId.take(8)})")
-            .put("manufacturer", "Hörwelt").put("model", pkg).put("via_device", "freekiosk_${client.deviceId}")
+        val device = appDevice(client, pkg, deviceId)
         fun publish(kind: String, id: String, name: String, extra: JSONObject.() -> Unit) {
             val cfg = JSONObject().put("unique_id", "${deviceId}_$id").put("name", name)
                 .put("device", device).put("availability_topic", client.availabilityTopic)

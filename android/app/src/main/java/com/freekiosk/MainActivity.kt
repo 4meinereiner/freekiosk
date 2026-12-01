@@ -1044,7 +1044,7 @@ class MainActivity : ReactActivity() {
    * This is needed because the JS layer (KioskScreen/PinScreen) cannot start the
    * service reliably from a background context, and the fast path bypasses JS entirely.
    */
-  private fun startOverlayServiceFromNative(lockedPackage: String) {
+  internal fun startOverlayServiceFromNative(lockedPackage: String) {
     try {
       if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
         if (!android.provider.Settings.canDrawOverlays(this)) {

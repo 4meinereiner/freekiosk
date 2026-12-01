@@ -34,6 +34,14 @@ const BrightnessModule = {
     return result?.systemWrite === true;
   },
 
+  async restoreDefaultBrightness(fallback: number): Promise<void> {
+    if (NativeAutoBrightnessModule?.restoreDefaultBrightness) {
+      await NativeAutoBrightnessModule.restoreDefaultBrightness(fallback);
+    } else {
+      await this.setBrightnessLevel(fallback);
+    }
+  },
+
   async getBrightnessLevel(): Promise<number> {
     if (!NativeAutoBrightnessModule?.getBrightnessLevel) {
       return 0.5;

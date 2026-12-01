@@ -4045,16 +4045,9 @@ export const StorageService = {
       }
       const mq = adv.mqtt as Record<string, unknown> | undefined;
       if (mq) {
-        set(KEYS.MQTT_ENABLED, mq.enabled);
-        set(KEYS.MQTT_BROKER_URL, mq.brokerUrl);
-        set(KEYS.MQTT_PORT, mq.port);
-        set(KEYS.MQTT_USERNAME, mq.username);
-        set(KEYS.MQTT_CLIENT_ID, mq.clientId);
-        set(KEYS.MQTT_BASE_TOPIC, mq.baseTopic);
-        set(KEYS.MQTT_DISCOVERY_PREFIX, mq.discoveryPrefix);
         set(KEYS.MQTT_STATUS_INTERVAL, mq.statusInterval);
+        // Transport identity, routing and label belong to the receiving device.
         set(KEYS.MQTT_ALLOW_CONTROL, mq.allowControl);
-        set(KEYS.MQTT_DEVICE_NAME, mq.deviceName);
         set(KEYS.MQTT_MOTION_ALWAYS_ON, mq.motionAlwaysOn);
         const ms = mq.screenshot as Record<string, unknown> | undefined;
         if (ms) {

@@ -522,7 +522,7 @@ const KioskScreen: React.FC<KioskScreenProps> = ({ navigation }) => {
         // screen dark after the overlay is gone. Restore a visible level first,
         // then resume auto-brightness so it takes over from there.
         try {
-          await RNBrightness.setBrightnessLevel(defaultBrightness);
+          await RNBrightness.restoreDefaultBrightness(defaultBrightness);
         } catch (error) {
           console.error('[KioskScreen] Error restoring brightness after screensaver:', error);
         }
@@ -613,7 +613,7 @@ const KioskScreen: React.FC<KioskScreenProps> = ({ navigation }) => {
                 autoBrightnessOffset
               );
             } else {
-              await RNBrightness.setBrightnessLevel(defaultBrightness);
+              await RNBrightness.restoreDefaultBrightness(defaultBrightness);
             }
           } catch (error) {
             console.error('[KioskScreen] Error restoring brightness:', error);
@@ -1254,7 +1254,7 @@ const KioskScreen: React.FC<KioskScreenProps> = ({ navigation }) => {
     if (!isScreensaverActive) {
       (async () => {
         try {
-          await RNBrightness.setBrightnessLevel(defaultBrightness);
+          await RNBrightness.restoreDefaultBrightness(defaultBrightness);
         } catch (error) {
           console.error('[KioskScreen] Error setting brightness:', error);
         }
@@ -1512,14 +1512,14 @@ const KioskScreen: React.FC<KioskScreenProps> = ({ navigation }) => {
         if (autoBrightnessEnabled) {
           await AutoBrightnessModule.startAutoBrightness(autoBrightnessMin, autoBrightnessMax, autoBrightnessInterval, autoBrightnessOffset);
         } else {
-          await RNBrightness.setBrightnessLevel(defaultBrightness);
+          await RNBrightness.restoreDefaultBrightness(defaultBrightness);
         }
       }
     } catch (error) {
       console.error('[ScreenScheduler] Error waking screen:', error);
       if (brightnessManagementRef.current) {
         try {
-          await RNBrightness.setBrightnessLevel(defaultBrightness);
+          await RNBrightness.restoreDefaultBrightness(defaultBrightness);
         } catch (e) {
           console.error('[ScreenScheduler] Brightness restore also failed:', e);
         }
@@ -2604,7 +2604,7 @@ const KioskScreen: React.FC<KioskScreenProps> = ({ navigation }) => {
       // Restore brightness immediately (auto-brightness is handled by its own useEffect)
       if (brightnessManagementRef.current && !autoBrightnessEnabled) {
         try {
-          await RNBrightness.setBrightnessLevel(defaultBrightness);
+          await RNBrightness.restoreDefaultBrightness(defaultBrightness);
         } catch (error) {
           console.error('[KioskScreen] Error restoring brightness on interaction:', error);
         }
@@ -2711,7 +2711,7 @@ const KioskScreen: React.FC<KioskScreenProps> = ({ navigation }) => {
     // Restore brightness immediately (auto-brightness is handled by its own useEffect)
     if (brightnessManagementRef.current && !autoBrightnessEnabled) {
       try {
-        await RNBrightness.setBrightnessLevel(defaultBrightness);
+        await RNBrightness.restoreDefaultBrightness(defaultBrightness);
       } catch (error) {
         console.error('[KioskScreen] Error restoring brightness on tap:', error);
       }
@@ -2766,7 +2766,7 @@ const KioskScreen: React.FC<KioskScreenProps> = ({ navigation }) => {
       // Restore brightness immediately (auto-brightness is handled by its own useEffect)
       if (brightnessManagementRef.current && !autoBrightnessEnabled) {
         try {
-          await RNBrightness.setBrightnessLevel(defaultBrightness);
+          await RNBrightness.restoreDefaultBrightness(defaultBrightness);
         } catch (error) {
           console.error('[KioskScreen] Error restoring brightness on motion:', error);
         }
@@ -2814,7 +2814,7 @@ const KioskScreen: React.FC<KioskScreenProps> = ({ navigation }) => {
       setIsScreensaverActive(false);
       if (brightnessManagementRef.current && !autoBrightnessEnabled) {
         try {
-          await RNBrightness.setBrightnessLevel(defaultBrightness);
+          await RNBrightness.restoreDefaultBrightness(defaultBrightness);
         } catch (error) {
           console.error('[KioskScreen] Error restoring brightness on proximity:', error);
         }

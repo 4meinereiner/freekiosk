@@ -84,7 +84,7 @@ object HoerweltMediaControl {
 
     // Notification access must be granted manually by the administrator.
     // Do not inspect or forward notification contents.
-    fun targeted(context: Context, params: JSONObject?): JSONObject {
+    fun targeted(context: Context, params: JSONObject?, selected: MediaController? = null): JSONObject {
         val pkg = params?.optString("package", "")?.trim().orEmpty()
         val action = params?.optString("action", "")?.trim()?.lowercase(Locale.ROOT).orEmpty()
         val requestId = params?.optString("request_id", "")?.take(128).orEmpty()
@@ -94,7 +94,7 @@ object HoerweltMediaControl {
             } else if (action !in setOf("play", "pause", "stop", "next", "previous", "seek", "status", "fast_forward", "rewind", "speed")) {
                 failure("unsupported_action")
             } else {
-                val matches = sessions(context).filter { it.packageName == pkg }
+                val matches = selected?.let { listOf(it) } ?: sessions(context).filter { it.packageName == pkg }
                 val session = select(matches)
                 if (session == null) {
                     failure(if (matches.isEmpty()) "no_active_session" else "ambiguous_session")

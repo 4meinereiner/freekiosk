@@ -70,6 +70,9 @@ class KioskMqttClient(
         private const val COMMAND_STATE_PUBLISH_DELAY_MS = 600L
     }
 
+    private val commandEpoch = java.util.concurrent.atomic.AtomicLong()
+    private val brightnessSequence = java.util.concurrent.atomic.AtomicLong()
+
     /** Device ID derived from Settings.Secure.ANDROID_ID (used for unique HA entity IDs). */
     // ANDROID_ID is scoped to signing key, device and Android user. Keep identity stable across updates.
     val deviceId: String = run {
@@ -78,15 +81,15 @@ class KioskMqttClient(
         val fallback = prefs.getString("fallback", null) ?: java.util.UUID.randomUUID().toString().also {
             prefs.edit().putString("fallback", it).commit()
         }
-        (androidId?.takeIf { it.matches(Regex("[A-Fa-f0-9]{16}")) } ?: fallback) +
-            if (context.packageName.endsWith(".test")) "_hw03_test" else "_hw03"
+        B2MqttContract.deviceId(androidId, fallback, context.packageName.endsWith(".test"))
     }
 
     /** Topic identifier: user-provided device name or ANDROID_ID. */
-    val topicId: String = "hoerwelt-$deviceId"
+    val topicId: String = B2MqttContract.topicId(deviceId)
+    internal val displayName: String get() = config.deviceName?.takeIf { it.isNotBlank() } ?: "Hörwelt ${deviceId.take(8)}"
 
     /** Effective client ID: user-provided or generated from device ID. */
-    private val effectiveClientId: String = config.clientId?.takeIf { it.isNotBlank() } ?: "freekiosk_$deviceId"
+    private val effectiveClientId: String = config.clientId?.takeIf { it.isNotBlank() } ?: B2MqttContract.registryId(deviceId)
 
     /** The underlying HiveMQ async MQTT 3.1.1 client. */
     private var mqttClient: Mqtt3AsyncClient? = null
@@ -322,6 +325,7 @@ class KioskMqttClient(
                     onConnectSuccess()
                 }
                 .addDisconnectedListener { ctx ->
+                    commandEpoch.incrementAndGet()
                     if (!disconnectRequested) {
                         val errorMsg = ctx.cause.message ?: ctx.cause.javaClass.simpleName
                         Log.w(TAG, "Connection lost: $errorMsg")
@@ -369,6 +373,7 @@ class KioskMqttClient(
      * Publishes "offline" to availability, stops status publishing, and cleans up resources.
      */
     fun disconnect() {
+        commandEpoch.incrementAndGet()
         disconnectRequested = true
         stopStatusPublishing()
         imagePublisher?.stop()
@@ -492,6 +497,7 @@ class KioskMqttClient(
      * Publishes online status, HA discovery configs, subscribes to commands, starts status loop.
      */
     private fun onConnectSuccess() {
+        commandEpoch.incrementAndGet()
         _isConnected = true
 
         // 1. Publish "online" to availability topic (retained)
@@ -669,28 +675,20 @@ class KioskMqttClient(
             return
         }
 
-        val setPrefix = "$deviceTopicPrefix/set/"
-        if (!topic.startsWith(setPrefix)) {
-            Log.w(TAG, "Unexpected topic format: $topic")
-            return
-        }
-
-        val entity = topic.removePrefix(setPrefix)
-        if (entity.isEmpty()) {
-            Log.w(TAG, "Empty entity in topic: $topic")
-            return
-        }
-
-        if (retained && (entity.startsWith("device/") || entity.startsWith("app/") || entity == "media_control" || entity == "remote_playpause" ||
-                entity in setOf("media_play", "media_pause", "media_stop") ||
-                (entity == "keyboard_key" && com.freekiosk.HoerweltMediaControl.keyCode(payload) != null))) {
-            Log.w(TAG, "Ignoring retained media command")
+        val entity = B2MqttContract.commandSuffix(deviceTopicPrefix, topic) ?: return
+        if (retained && B2MqttContract.ignoreRetained(entity,
+                entity == "keyboard_key" && com.freekiosk.HoerweltMediaControl.keyCode(payload) != null)) {
+            Log.w(TAG, "Ignoring retained command on $entity")
             return
         }
         val (command, params) = mapEntityToCommand(entity, payload)
         if (command != null) {
-            Log.i(TAG, "Dispatching command: $command (entity=$entity, payload=$payload)")
+            val epoch = commandEpoch.get()
+            val sequence = if (command == "setBrightness") brightnessSequence.incrementAndGet() else null
+            Log.i(TAG, "Dispatching command: $command (entity=$entity)")
             mainHandler.post {
+                if (!_isConnected || disconnectRequested || epoch != commandEpoch.get() ||
+                    (sequence != null && sequence != brightnessSequence.get())) return@post
                 try {
                     commandHandler?.invoke(command, params)
                 } catch (e: Exception) {
@@ -739,12 +737,15 @@ class KioskMqttClient(
             val params = JSONObject().put("package", parts[1]).put("action", parts[2])
             return when (parts[2]) {
                 "blocked", "limit_minutes", "bonus_minutes", "schedule", "travel_until" -> "hoerweltPolicy" to params.put("value", payload)
+                "open" -> "hoerweltOpen" to params
                 "play", "pause", "stop", "next", "previous", "fast_forward", "rewind", "status" -> "hoerweltMedia" to params
                 else -> null to null
             }
         }
         return when (entity) {
-            "brightness" -> "setBrightness" to JSONObject().put("value", payload.toIntOrNull() ?: 0)
+            "brightness" -> B2MqttContract.brightness(payload)
+                ?.let { "setBrightness" to JSONObject().put("value", it) } ?: (null to null)
+            "player" -> "hoerweltGlobal" to JSONObject().put("action", payload.trim())
             "volume" -> payload.toDoubleOrNull()?.takeIf { it.isFinite() && it in 0.0..100.0 }
                 ?.let { "setVolume" to JSONObject().put("value", Math.round(it).toInt()) } ?: (null to null)
 
@@ -767,7 +768,7 @@ class KioskMqttClient(
             "url" -> "setUrl" to JSONObject().put("url", payload)
             "tts" -> "tts" to JSONObject().put("text", payload)
             "toast" -> "toast" to JSONObject().put("text", payload)
-            "launch_app" -> "launchApp" to JSONObject().put("package", payload)
+            "launch_app" -> "hoerweltOpen" to JSONObject().put("package", payload)
             "execute_js" -> "executeJs" to JSONObject().put("code", payload)
 
             "mode" -> {

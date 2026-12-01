@@ -34,6 +34,7 @@ object BrightnessPrefs {
     private const val TAG = "BrightnessPrefs"
     private const val PREFS_NAME = "FreeKioskSettings"
     private const val KEY_DEFAULT_BRIGHTNESS = "default_brightness"
+    private const val KEY_MQTT_OVERRIDE = "mqtt_manual_brightness"
 
     /** Unset marker. Float, because the window attribute scale is 0f..1f. */
     const val UNSET = -1f
@@ -86,11 +87,21 @@ object BrightnessPrefs {
         try {
             prefs(context).edit()
                 .putFloat(KEY_DEFAULT_BRIGHTNESS, level.coerceIn(MIN_PERSISTED, 1f))
+                .remove(KEY_MQTT_OVERRIDE)
                 .apply()
         } catch (e: Exception) {
             Log.w(TAG, "Could not store brightness: ${e.message}")
         }
     }
+
+    /** Keep native MQTT changes authoritative over stale JS defaults after returning to Home. */
+    fun storeMqtt(context: Context, level: Float) {
+        prefs(context).edit().putFloat(KEY_DEFAULT_BRIGHTNESS, level.coerceIn(MIN_PERSISTED, 1f))
+            .putBoolean(KEY_MQTT_OVERRIDE, true).apply()
+    }
+
+    fun mqttLevel(context: Context): Float =
+        if (prefs(context).getBoolean(KEY_MQTT_OVERRIDE, false)) stored(context) else UNSET
 
     /**
      * Forget the requested level, so the wake paths go back to handing the panel to the
@@ -103,6 +114,7 @@ object BrightnessPrefs {
             restoreBrightnessMode(context)
             prefs(context).edit()
                 .remove(KEY_DEFAULT_BRIGHTNESS)
+                .remove(KEY_MQTT_OVERRIDE)
                 .remove(KEY_PREVIOUS_BRIGHTNESS_MODE)
                 .apply()
         } catch (e: Exception) {
@@ -237,18 +249,9 @@ object BrightnessPrefs {
                 Log.d(TAG, "No WRITE_SETTINGS, keeping the window override only")
                 false
             } else {
-                Settings.System.putInt(
-                    context.contentResolver,
-                    Settings.System.SCREEN_BRIGHTNESS_MODE,
-                    Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
-                )
-                Settings.System.putInt(
-                    context.contentResolver,
-                    Settings.System.SCREEN_BRIGHTNESS,
-                    value
-                )
-                Log.d(TAG, "System brightness set to $value/$SYSTEM_BRIGHTNESS_MAX via WRITE_SETTINGS")
-                true
+                Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE,
+                    Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL) &&
+                    Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, value)
             }
         } catch (e: Exception) {
             Log.w(TAG, "System brightness write failed: ${e.message}")

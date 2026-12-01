@@ -66,6 +66,14 @@ internal class HoerweltRules(private val prefs:SharedPreferences) {
         return ((prefs.getLong("grant_end:$k",0L)-used(pkg,today)).coerceAtLeast(0L)+999)/1000
     }
 
+    fun allowsRemoteStart(pkg: String, today: String): Boolean {
+        return listOf(null, pkg).all { scope ->
+            val reasons = reasons(scope, today, used(scope, today))
+            reasons.none { it == "manual" || it == "schedule" } &&
+                B2MqttContract.budgetAllowsStart(used(scope, today), effective(scope, today), grantSeconds(scope, today))
+        }
+    }
+
     fun playbackSeconds(pkg:String, today:String):Long? {
         val cal=Calendar.getInstance()
         val scopes=listOf(null,pkg)

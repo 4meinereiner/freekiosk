@@ -119,6 +119,7 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
     private var jsCurrentUrl: String = ""
     private var jsCanGoBack: Boolean = false
     private var jsLoading: Boolean = false
+    @Volatile private var lastBrightnessCommand: String? = null
     private var jsScreensaverActive: Boolean = false
     private var jsKioskMode: Boolean = false
     private var jsRotationEnabled: Boolean = false
@@ -352,11 +353,18 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
                         readHoerweltSettings(reactContext, "@brightness_management_enabled")["@brightness_management_enabled"] != "false"
                     }.getOrDefault(false)
                     val percent = params?.optInt("value", -1) ?: -1
-                    if (configured && percent in 0..100 && BrightnessPrefs.writeSystem(reactContext, percent / 100f)) {
-                        BrightnessPrefs.storeMqtt(reactContext, percent / 100f)
-                        val activity = reactContext.currentActivity as? MainActivity
-                        if (activity?.hasWindowFocus() == true && reactContext.getSystemService(android.os.PowerManager::class.java)?.isInteractive == true && !jsScreensaverActive) {
-                            BrightnessPrefs.applyToWindow(reactContext, activity.window)
+                    lastBrightnessCommand = when {
+                        !configured -> "management_disabled_or_unavailable"
+                        percent !in 0..100 -> "invalid_value"
+                        !BrightnessPrefs.writeSystem(reactContext, percent / 100f) -> "system_write_failed"
+                        else -> {
+                            BrightnessPrefs.storeMqtt(reactContext, percent / 100f)
+                            val activity = reactContext.currentActivity as? MainActivity
+                            val power = reactContext.getSystemService(PowerManager::class.java)
+                            if (activity?.hasWindowFocus() == true && power?.isInteractive == true && !jsScreensaverActive) {
+                                BrightnessPrefs.applyToWindow(reactContext, activity.window)
+                            }
+                            "system_write_accepted"
                         }
                     }
                     return@handle
@@ -754,6 +762,7 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
             val windowLevel = window?.attributes?.screenBrightness?.takeIf { it in 0f..1f }
             val level = windowLevel ?: BrightnessPrefs.systemLevel(reactContext)
             put("brightness", if (level in 0f..1f) Math.round(level * 100) else JSONObject.NULL)
+            lastBrightnessCommand?.let { put("brightnessCommand", it) }
             put("brightnessSource", if (windowLevel != null) "launcher_window" else if (level >= 0f) "system_setting" else "unknown")
             put("screensaverActive", jsScreensaverActive)
         }

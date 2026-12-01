@@ -745,7 +745,9 @@ class KioskMqttClient(
         return when (entity) {
             "brightness" -> B2MqttContract.brightness(payload)
                 ?.let { "setBrightness" to JSONObject().put("value", it) } ?: (null to null)
-            "player" -> "hoerweltGlobal" to JSONObject().put("action", payload.trim())
+            "player" -> "hoerweltGlobal" to if (payload.trimStart().startsWith("{")) {
+                runCatching { JSONObject(payload) }.getOrNull()
+            } else JSONObject().put("action", payload.trim())
             "volume" -> payload.toDoubleOrNull()?.takeIf { it.isFinite() && it in 0.0..100.0 }
                 ?.let { "setVolume" to JSONObject().put("value", Math.round(it).toInt()) } ?: (null to null)
 

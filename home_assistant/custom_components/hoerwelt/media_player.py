@@ -182,7 +182,7 @@ class HoerweltPlayer(MediaPlayerEntity):
         if not isinstance(pkg, str) or not pkg:
             raise HomeAssistantError("Hörwelt has no selected app")
         await mqtt.async_publish(
-            self.hass, f"{self._prefix}/set/media_control",
+            self.hass, f"{self._prefix}/set/player",
             json.dumps({"package": pkg, "action": "seek", "position_ms": round(position * 1000)}),
             qos=0, retain=False,
         )

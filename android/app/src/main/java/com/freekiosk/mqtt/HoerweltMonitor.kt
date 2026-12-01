@@ -196,8 +196,13 @@ internal class HoerweltMonitor(
         val normalized = if (action == "toggle") {
             if (session.playbackState?.state == PlaybackState.STATE_PLAYING) "pause" else "play"
         } else action
-        return guardedTransport(JSONObject().put("package", session.packageName).put("action", normalized)
-            .put("request_id", params?.optString("request_id").orEmpty()), session.packageName, session, allowed)
+        if (normalized == "seek" && params?.optString("package") != session.packageName) {
+            return commandError(params, "selected_app_changed", session.packageName)
+        }
+        val dispatch = JSONObject().put("package", session.packageName).put("action", normalized)
+            .put("request_id", params?.optString("request_id").orEmpty())
+        if (normalized == "seek") dispatch.put("position_ms", params?.optLong("position_ms", -1L) ?: -1L)
+        return guardedTransport(dispatch, session.packageName, session, allowed)
     }
 
     fun openApp(params: JSONObject?, launcher: MainActivity?): JSONObject {

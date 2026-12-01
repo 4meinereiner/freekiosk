@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { NativeModules } from 'react-native';
 import { BlockingRegion } from '../types/blockingOverlay';
 import { ScreenScheduleRule } from '../types/screenScheduler';
 import {
@@ -2150,7 +2151,11 @@ export const StorageService = {
   // AUTO-BRIGHTNESS
   saveAutoBrightnessEnabled: async (enabled: boolean): Promise<void> => {
     try {
+      const wasEnabled = enabled && await StorageService.getAutoBrightnessEnabled();
       await AsyncStorage.setItem(KEYS.AUTO_BRIGHTNESS_ENABLED, JSON.stringify(enabled));
+      if (enabled && !wasEnabled) {
+        await NativeModules.AutoBrightnessModule?.clearMqttBrightnessOverride?.();
+      }
     } catch (error) {
       console.error('Error saving auto brightness enabled:', error);
     }

@@ -103,6 +103,10 @@ object BrightnessPrefs {
     fun mqttLevel(context: Context): Float =
         if (prefs(context).getBoolean(KEY_MQTT_OVERRIDE, false)) stored(context) else UNSET
 
+    fun clearMqttOverride(context: Context) {
+        prefs(context).edit().remove(KEY_MQTT_OVERRIDE).apply()
+    }
+
     /**
      * Forget the requested level, so the wake paths go back to handing the panel to the
      * system. Called when the user opts out of brightness management entirely (#65),

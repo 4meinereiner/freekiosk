@@ -68,7 +68,7 @@ internal fun readHoerweltSettings(context: Context, vararg keys: String): Map<St
     val values = mutableMapOf<String, String>()
     SQLiteDatabase.openDatabase(context.getDatabasePath("RKStorage").path, null,
         SQLiteDatabase.OPEN_READONLY).use { db ->
-        db.rawQuery("SELECT key,value FROM catalystLocalStorage WHERE key IN ($slots)", keys).use { rows ->
+        db.rawQuery("SELECT key,value FROM catalystLocalStorage WHERE key IN ($slots)", arrayOf(*keys)).use { rows ->
             while (rows.moveToNext()) values[rows.getString(0)] = rows.getString(1)
         }
     }

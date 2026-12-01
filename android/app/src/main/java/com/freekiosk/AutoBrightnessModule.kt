@@ -184,6 +184,13 @@ class AutoBrightnessModule(private val reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
+    fun clearMqttBrightnessOverride(promise: Promise) {
+        BrightnessPrefs.clearMqttOverride(reactContext)
+        lastBrightnessValue = -1f
+        promise.resolve(null)
+    }
+
+    @ReactMethod
     fun restoreDefaultBrightness(fallback: Double, promise: Promise) {
         val level = BrightnessPrefs.mqttLevel(reactContext).takeIf { it >= 0f } ?: fallback.toFloat()
         applyBrightness(level)

@@ -759,7 +759,7 @@ class WifiControlModule(private val reactContext: ReactApplicationContext) :
             val settingsPackages = resolveWifiRequestDialogPackages()
             val updated = (currentPackages.toList() + settingsPackages).distinct()
             if (updated.size != currentPackages.size) {
-                dpm.setLockTaskPackages(admin, updated.toTypedArray())
+                dpm.setHoerweltLockTaskPackages(reactContext, admin, updated.toTypedArray())
                 android.util.Log.d("WifiControlModule", "Temporarily whitelisted WiFi request dialog packages: $settingsPackages")
             }
         } catch (e: Exception) {
@@ -773,7 +773,7 @@ class WifiControlModule(private val reactContext: ReactApplicationContext) :
             val dpm = reactContext.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
             val admin = ComponentName(reactContext, DeviceAdminReceiver::class.java)
             if (dpm.isDeviceOwnerApp(reactContext.packageName)) {
-                dpm.setLockTaskPackages(admin, original)
+                dpm.setHoerweltLockTaskPackages(reactContext, admin, original)
                 android.util.Log.d("WifiControlModule", "Restored lock task packages after WiFi request")
             }
         } catch (e: Exception) {

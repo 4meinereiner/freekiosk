@@ -175,7 +175,7 @@ class BootLockActivity : Activity() {
             }
             val unique = whitelist.distinct().toTypedArray()
 
-            dpm.setLockTaskPackages(admin, unique)
+            dpm.setHoerweltLockTaskPackages(this, admin, unique)
 
             // Configure lock-task features from user settings, matching MainActivity /
             // AppLauncherModule. Previously this applied GLOBAL_ACTIONS only and relied on
@@ -203,7 +203,7 @@ class BootLockActivity : Activity() {
                     // Android requires HOME when NOTIFICATIONS is enabled.
                     features = features or DevicePolicyManager.LOCK_TASK_FEATURE_HOME
                 }
-                dpm.setLockTaskFeatures(admin, features)
+                dpm.setHoerweltLockTaskFeatures(admin, features)
                 DebugLog.d(TAG, "Lock-task features at boot: blockPowerButton=${!allowPowerButton}, notifications=$allowNotifications, systemInfo=$allowSystemInfo (flags=$features)")
             }
 

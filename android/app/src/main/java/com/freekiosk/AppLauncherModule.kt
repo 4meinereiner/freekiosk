@@ -23,6 +23,11 @@ class AppLauncherModule(reactContext: ReactApplicationContext) : ReactContextBas
     @ReactMethod
     fun launchExternalApp(packageName: String, promise: Promise) {
         try {
+            val settingsPackages = HoerweltLockTaskPolicy.systemSettingsPackages(reactApplicationContext)
+            if (HoerweltLockTaskPolicy.isSettingsPackage(packageName, settingsPackages)) {
+                promise.reject("SETTINGS_REQUIRE_PIN", "Open Android settings from the PIN-protected settings screen")
+                return
+            }
             val pm = reactApplicationContext.packageManager
             val launchIntent = pm.getLaunchIntentForPackage(packageName)
 
@@ -92,10 +97,11 @@ class AppLauncherModule(reactContext: ReactApplicationContext) : ReactContextBas
                                         }
                                         DebugLog.d("AppLauncherModule", "Lock task features: blockPowerButton=${!allowPowerButton}, notifications=$allowNotifications, systemInfo=$allowSystemInfo, keyguard=$screenLockCompat (flags=$lockTaskFeatures)")
                                     } catch (e: Exception) {
-                                        DebugLog.d("AppLauncherModule", "Could not read settings, using GLOBAL_ACTIONS default: ${e.message}")
+                                        lockTaskFeatures = dpm.getLockTaskFeatures(adminComponent)
+                                        DebugLog.d("AppLauncherModule", "Could not read settings, keeping current lock task features: ${e.message}")
                                     }
 
-                                    dpm.setLockTaskFeatures(adminComponent, lockTaskFeatures)
+                                    dpm.setHoerweltLockTaskFeatures(adminComponent, lockTaskFeatures)
                                     DebugLog.d("AppLauncherModule", "Lock task features applied before launching external app")
                                 }
                                 
@@ -103,7 +109,7 @@ class AppLauncherModule(reactContext: ReactApplicationContext) : ReactContextBas
                                 val currentWhitelist = dpm.getLockTaskPackages(adminComponent).toMutableList()
                                 if (!currentWhitelist.contains(packageName)) {
                                     currentWhitelist.add(packageName)
-                                    dpm.setLockTaskPackages(adminComponent, currentWhitelist.toTypedArray())
+                                    dpm.setHoerweltLockTaskPackages(reactApplicationContext, adminComponent, currentWhitelist.toTypedArray())
                                     DebugLog.d("AppLauncherModule", "Added $packageName to Lock Task whitelist")
                                 }
                             }

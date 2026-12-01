@@ -642,7 +642,7 @@ class MainActivity : ReactActivity() {
         val uniqueWhitelist = whitelist.distinct()
 
         // Configurer la whitelist Lock Task
-        devicePolicyManager.setLockTaskPackages(adminComponent, uniqueWhitelist.toTypedArray())
+        devicePolicyManager.setHoerweltLockTaskPackages(this, adminComponent, uniqueWhitelist.toTypedArray())
 
         // Lancer Lock Task sur MainActivity
         // Avec la whitelist, l'utilisateur peut naviguer entre FreeKiosk et l'app externe
@@ -711,7 +711,7 @@ class MainActivity : ReactActivity() {
           lockTaskFeatures = lockTaskFeatures or DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD
         }
 
-        devicePolicyManager.setLockTaskFeatures(adminComponent, lockTaskFeatures)
+        devicePolicyManager.setHoerweltLockTaskFeatures(adminComponent, lockTaskFeatures)
         DebugLog.d("MainActivity", "Lock task features set: blockPowerButton=${!allowPowerButton}, notifications=$allowNotifications, systemInfo=$allowSystemInfo, keyguard=$screenLockCompat (flags=$lockTaskFeatures)")
       }
       
@@ -793,8 +793,27 @@ class MainActivity : ReactActivity() {
     flushCookies()
   }
 
+  private var relockAfterAndroidSettings = false
+
+  internal fun openParentAndroidSettings(intent: Intent) {
+    val wasLocked = isTaskLocked()
+    if (wasLocked) stopLockTask()
+    try {
+      startActivity(intent)
+      relockAfterAndroidSettings = wasLocked
+    } catch (error: Exception) {
+      if (wasLocked) checkAndStartLockTask()
+      throw error
+    }
+  }
+
   override fun onResume() {
     super.onResume()
+
+    if (relockAfterAndroidSettings) {
+      relockAfterAndroidSettings = false
+      checkAndStartLockTask()
+    }
 
     cookieFlushHandler.removeCallbacks(cookieFlushRunnable)
     cookieFlushHandler.postDelayed(cookieFlushRunnable, COOKIE_FLUSH_INTERVAL_MS)

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Image, ScrollView, FlatList, useWindowDimensions } from 'react-native';
 import StatusBar from './StatusBar';
+import WifiDialog from './WifiDialog';
 import Icon from './Icon';
 import AppLauncherModule, { AppInfo } from '../utils/AppLauncherModule';
 import { ManagedApp } from '../types/managedApps';
@@ -73,6 +74,7 @@ const ExternalAppOverlay: React.FC<ExternalAppOverlayProps> = ({
 
   const [appLabels, setAppLabels] = useState<Record<string, string>>({});
   const [appIcons, setAppIcons] = useState<Record<string, string>>({});
+  const [wifiDialogVisible, setWifiDialogVisible] = useState(false);
   
   // Return to settings — same mechanism as WebView (tap_anywhere / button)
   const gridTapCountRef = useRef<number>(0);
@@ -241,7 +243,18 @@ const ExternalAppOverlay: React.FC<ExternalAppOverlayProps> = ({
             resizeMode="contain"
           />
           <Text style={styles.multiAppTitle}>FreeKiosk</Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={styles.wifiShortcut}
+            onPress={() => setWifiDialogVisible(true)}
+          >
+            <Icon name="wifi" size={20} color="#fff" />
+            <Text style={styles.wifiShortcutLabel}>{t('components.wifiDialog.title')}</Text>
+          </TouchableOpacity>
         </View>
+        {wifiDialogVisible && (
+          <WifiDialog visible toggleOnly onClose={() => setWifiDialogVisible(false)} />
+        )}
         <FlatList
           data={homeScreenApps}
           renderItem={renderAppIcon}
@@ -547,6 +560,17 @@ const styles = StyleSheet.create({
   multiAppTitle: {
     fontSize: 20,
     fontWeight: 'bold',
+    color: '#fff',
+  },
+  wifiShortcut: {
+    marginLeft: 'auto',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: 8,
+  },
+  wifiShortcutLabel: {
     color: '#fff',
   },
   appGrid: {

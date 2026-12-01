@@ -1,14 +1,8 @@
 /**
  * WifiDialog — lock-screen WiFi manager.
  *
- * Renders as a full-screen modal so it works whether it's shown from the
- * PIN screen or from the kiosk swipe-down panel.  Never launches the system
- * Settings app, so it cannot be used as a back-door into other settings.
- *
- * Android 10+ note: WifiManager.setWifiEnabled() is blocked for non-system
- * apps on API 29+.  When the native module returns requiresSystemPanel=true
- * we open Settings.Panel.ACTION_WIFI (a bottom-sheet overlay, not the full
- * Settings app), which is the only safe option on those versions.
+ * The launcher uses toggleOnly to expose the device-owner Wi-Fi switch.
+ * If Android refuses the direct toggle, show an error and keep the kiosk active.
  */
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
@@ -56,11 +50,12 @@ interface WifiInfo {
 interface Props {
   visible: boolean;
   onClose: () => void;
+  toggleOnly?: boolean;
 }
 
 const SIGNAL_ICONS: IconName[] = ['wifi-strength-1', 'wifi-strength-2', 'wifi-strength-3', 'wifi-strength-4'];
 
-export default function WifiDialog({ visible, onClose }: Props) {
+export default function WifiDialog({ visible, onClose, toggleOnly = false }: Props) {
   const { t } = useTranslation();
   const [wifiInfo, setWifiInfo] = useState<WifiInfo | null>(null);
   const [networks, setNetworks] = useState<WifiNetwork[]>([]);
@@ -96,13 +91,14 @@ export default function WifiDialog({ visible, onClose }: Props) {
     if (!visible) return;
     refresh();
 
+    if (toggleOnly) return;
     const sub = DeviceEventEmitter.addListener('wifiScanResults', (results: WifiNetwork[]) => {
       setNetworks(results);
       setScanning(false);
       void autoConnectKnownNetwork(results);
     });
     return () => sub.remove();
-  }, [visible, refresh]);
+  }, [visible, refresh, toggleOnly]);
 
   const handleToggleWifi = async () => {
     if (!wifiInfo || togglingWifi) return;
@@ -139,7 +135,7 @@ export default function WifiDialog({ visible, onClose }: Props) {
       } else {
         setTimeout(async () => {
           await refresh();
-          if (nextEnabled) {
+          if (nextEnabled && !toggleOnly) {
             handleScan(true);
           }
         }, 800);
@@ -307,13 +303,14 @@ export default function WifiDialog({ visible, onClose }: Props) {
           <Switch
             value={wifiInfo?.isEnabled ?? false}
             onValueChange={handleToggleWifi}
-            disabled={togglingWifi}
+            accessibilityLabel={t('components.wifiDialog.title')}
+            disabled={togglingWifi || !wifiInfo}
             trackColor={{ false: '#ccc', true: '#4caf50' }}
             thumbColor="#fff"
           />
         </View>
 
-        {wifiInfo?.isEnabled && (
+        {!toggleOnly && wifiInfo?.isEnabled && (
           <>
             {/* Current connection */}
             {wifiInfo.isConnected && (

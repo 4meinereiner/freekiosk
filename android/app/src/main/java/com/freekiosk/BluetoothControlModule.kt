@@ -481,7 +481,7 @@ class BluetoothControlModule(private val reactContext: ReactApplicationContext) 
             val pairingPackages = resolveBluetoothPairingDialogPackages()
             val updated = (currentPackages.toList() + pairingPackages).distinct()
             if (updated.toSet() != currentPackages.toSet()) {
-                dpm.setLockTaskPackages(admin, updated.toTypedArray())
+                dpm.setHoerweltLockTaskPackages(reactContext, admin, updated.toTypedArray())
                 android.util.Log.d("BluetoothControlModule", "Temporarily whitelisted Bluetooth pairing packages: $pairingPackages")
             }
         } catch (e: Exception) {
@@ -495,7 +495,7 @@ class BluetoothControlModule(private val reactContext: ReactApplicationContext) 
             val dpm = reactContext.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
             val admin = ComponentName(reactContext, DeviceAdminReceiver::class.java)
             if (dpm.isDeviceOwnerApp(reactContext.packageName)) {
-                dpm.setLockTaskPackages(admin, original)
+                dpm.setHoerweltLockTaskPackages(reactContext, admin, original)
                 android.util.Log.d("BluetoothControlModule", "Restored lock task packages after Bluetooth pairing")
             }
         } catch (e: Exception) {

@@ -337,7 +337,7 @@ class KioskModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaM
 
             val updated = (currentPackages.toList() + resolveBatteryDialogPackages()).distinct()
             if (updated.size != currentPackages.size) {
-                dpm.setLockTaskPackages(admin, updated.toTypedArray())
+                dpm.setHoerweltLockTaskPackages(reactApplicationContext, admin, updated.toTypedArray())
                 android.util.Log.d("KioskModule", "Temporarily whitelisted battery optimization dialog packages")
             }
         } catch (e: Exception) {
@@ -360,7 +360,7 @@ class KioskModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaM
             val dpm = reactApplicationContext.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
             val admin = ComponentName(reactApplicationContext, DeviceAdminReceiver::class.java)
             if (dpm.isDeviceOwnerApp(reactApplicationContext.packageName)) {
-                dpm.setLockTaskPackages(admin, original)
+                dpm.setHoerweltLockTaskPackages(reactApplicationContext, admin, original)
                 android.util.Log.d("KioskModule", "Restored lock task packages after battery dialog")
             }
         } catch (e: Exception) {
@@ -722,11 +722,11 @@ class KioskModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaM
                                     lockTaskFeatures = lockTaskFeatures or DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD
                                 }
 
-                                dpm.setLockTaskFeatures(adminComponent, lockTaskFeatures)
+                                dpm.setHoerweltLockTaskFeatures(adminComponent, lockTaskFeatures)
                                 android.util.Log.d("KioskModule", "Lock task features set: blockPowerButton=${!allowPowerButton}, notifications=$allowNotifications, systemInfo=$allowSystemInfo, keyguard=$screenLockCompat (flags=$lockTaskFeatures)")
                             }
 
-                            dpm.setLockTaskPackages(adminComponent, uniqueWhitelist.toTypedArray())
+                            dpm.setHoerweltLockTaskPackages(reactApplicationContext, adminComponent, uniqueWhitelist.toTypedArray())
                             activity.startLockTask()
                             // #277: blocked unless the admin allowed hardware screenshots
                             dpm.setScreenCaptureDisabled(adminComponent, !isHardwareScreenshotAllowed(reactApplicationContext))
@@ -1665,45 +1665,19 @@ class KioskModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaM
                 else -> android.provider.Settings.ACTION_SETTINGS
             }
 
-            val activity = reactApplicationContext.currentActivity
-
-            // Check if we're in Lock Task Mode — must stop it before launching external activity
-            val activityManager = reactApplicationContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-            val wasInLockTask = activityManager.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
-
-            if (wasInLockTask && activity != null) {
-                android.util.Log.d("KioskModule", "Temporarily stopping Lock Task to open Android settings")
-                activity.runOnUiThread {
-                    try {
-                        activity.stopLockTask()
-                        // Small delay to let the system process the lock task stop
-                        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                            try {
-                                val intent = Intent(action).apply {
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                }
-                                reactApplicationContext.startActivity(intent)
-                                android.util.Log.d("KioskModule", "Opened Android settings (lock task paused): ${settingsPage ?: "main"}")
-                            } catch (e: Exception) {
-                                android.util.Log.e("KioskModule", "Failed to launch settings after unlock: ${e.message}")
-                                // Re-lock if we failed to open settings
-                                try { activity.startLockTask() } catch (_: Exception) {}
-                            }
-                        }, 300)
-                        promise.resolve(true)
-                    } catch (e: Exception) {
-                        android.util.Log.e("KioskModule", "Failed to stop lock task: ${e.message}")
-                        promise.reject("ERROR", "Failed to temporarily exit kiosk mode: ${e.message}")
-                    }
+            val activity = reactApplicationContext.currentActivity as? MainActivity
+            if (activity == null) {
+                promise.reject("NO_ACTIVITY", "Android settings require the foreground Hörwelt activity")
+                return
+            }
+            val intent = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            activity.runOnUiThread {
+                try {
+                    activity.openParentAndroidSettings(intent)
+                    promise.resolve(true)
+                } catch (e: Exception) {
+                    promise.reject("ERROR", "Failed to open Android settings", e)
                 }
-            } else {
-                // Not in Lock Task Mode — just launch directly
-                val intent = Intent(action).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                reactApplicationContext.startActivity(intent)
-                android.util.Log.d("KioskModule", "Opened Android settings: ${settingsPage ?: "main"}")
-                promise.resolve(true)
             }
         } catch (e: Exception) {
             android.util.Log.e("KioskModule", "Failed to open Android settings: ${e.message}")
@@ -1861,7 +1835,7 @@ class KioskModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaM
             updatedPackages.addAll(getEmergencyDialerPackages())
 
             if (updatedPackages != currentPackages) {
-                dpm.setLockTaskPackages(adminComponent, updatedPackages.toTypedArray())
+                dpm.setHoerweltLockTaskPackages(reactApplicationContext, adminComponent, updatedPackages.toTypedArray())
                 android.util.Log.d("KioskModule", "Updated lock task whitelist for emergency dialer: $updatedPackages")
             }
         } catch (e: Exception) {

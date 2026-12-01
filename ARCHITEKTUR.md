@@ -56,6 +56,12 @@ Die Grenze wird von Android Lock Task durchgesetzt. T23 am Galaxy A15 prüft One
 
 [Android-Referenz zur Sperre fremder Aktivitäten](https://developer.android.com/reference/android/app/admin/DevicePolicyManager#LOCK_TASK_FEATURE_BLOCK_ACTIVITY_START_IN_TASK) · [Android-Referenz zur Benachrichtigungsleiste](https://developer.android.com/reference/android/app/admin/DevicePolicyManager#LOCK_TASK_FEATURE_NOTIFICATIONS)
 
+## Phase B3 · Universelle App-Zeitverwaltung (HW-029)
+
+`HoerweltLocalService` und `HoerweltMonitor` bleiben der lokale Ausführungspfad. MediaSession und ein nativer Vordergrund-Beobachter liefern bestätigte Intervalle. Die gemeinsame Regel- und Speicherlogik ordnet sie der jeweiligen App und dem zugehörigen globalen Budget zu. Der PIN-Elternmodus und MQTT lesen denselben Status. Für Hörzeit bleiben die vorhandenen Persistenz- und MQTT-Schlüssel kompatibel. Bildschirmzeit erhält additive Felder. `known` aus beobachteten MediaSessions ist keine Eltern-Freigabe.
+
+Die Bildschirmbeobachtung nutzt vorhandene Accessibility-Ereignisse als Signal, abgesichert durch aktuellen Fensterfokus, Displayzustand und Gerätesperre. Usage Events dienen der Plausibilisierung, falls Usage Access erteilt wurde. Entzug oder widersprüchliche Beobachtung bleibt ein eigener Zustand. Die Durchsetzung nutzt für Hörzeit gezielte Session-Steuerung und für Bildschirmzeit den Kindermodus-Launcher mit zentraler Startfreigabe. B1 bleibt die Grundlage für Lock Task und B2 für sichere App-Starts sowie stabile Geräteidentität. Vorschlag und Hardware-Gates stehen im [B3-Plan](docs/hoerwelt-b3-analyse.md).
+
 ## Externe Dokumentation – nur gezielt bei aktueller Phase lesen
 - Android dedicated devices / LockTask: https://developer.android.com/work/dpc/dedicated-devices/lock-task-mode
 - DevicePolicyManager: https://developer.android.com/reference/android/app/admin/DevicePolicyManager

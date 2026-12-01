@@ -31,6 +31,7 @@ Stand 01.12.2026; Baseline V0.5 (Code 57). Ergebnisse aus bisherigen Nutzerberic
 | T26 | 022 | HA → Voice, Datei/Ordner, Offline-Playback, beide Ziele, Abbruch, Speicher, Hash/Pfad/Retry, Position bleibt | O |
 | T27 | 025 | HA-TTS/Audio/Beep, Spracheingabe → Text → TTS, Ziel 1/2/beide, Limits, Fokus/Resume, Display aus, Offlinefehler | O |
 | T28 | 026 | Anrufen/Annehmen/Ablehnen/Auflegen, Display aus, lokale Verbindung, Ruhezeiten, Datenschutz/Audio-Fokus, optionale Nachrichten | O |
+| T29 | 029 | Universelle App-Zeitverwaltung, getrennte Budgets, Kiosk-Durchsetzung und MQTT auf zwei Geräten | O |
 
 ## Praktische Testanweisungen (offene Kernfälle)
 - **T16**: Verbrauch und Bonus vor 00:00 notieren, nach 00:00 lokale Gerätezeit prüfen (kein Uhrstellen auf Produktivgerät). Verbrauch/Bonus des Vortags weg, Limits erhalten. Wiederholen offline, Display aus, bei Wiedergabe über Mitternacht und nach Reboot; DST per automatisierten Zeittests.
@@ -68,6 +69,23 @@ Ausgangsstand V0.5, Code 57. Testkandidat `2.0.0-hoerwelt.6-b1`, Code 58 ([Build
 Für jeden Fehler Android-/One-UI-Version, App/Ansicht, beobachtetes Verhalten und tatsächlichen Lock-Task-Status notieren. Falls One UI native Schnellkacheln ausblendet, zählt der Hörwelt-WLAN-Schalter als vorgesehener Bedienweg. Eine fehlende Benachrichtigungsleiste, ein nicht schaltbares WLAN oder ein erreichbares Settings-Fenster ist ein offen zu dokumentierender Befund.
 
 Automatisierter Stand dieses Kandidaten: 38/38 JavaScript-Tests (acht Suiten), einschließlich beider WLAN-Schalter-Tests. `:app:testReleaseUnitTest` erfolgreich, einschließlich Tests der Settings-Allowlist und der API-abhängigen Lock-Task-Flags. CI hat APK-Signatur, Produktivpaket und Kiosk-Komponenten bestätigt. Im Buildprotokoll ist VersionCode 58 belegt.
+
+## T29 · Universelle App-Zeitverwaltung (HW-029)
+
+Alle Fälle **offen**. Abnahme mit signiertem Zielbuild auf zwei Galaxy A15 und der jeweiligen Android-/One-UI-Version. Automatisierte Zeit- und MQTT-Tests sowie reale Gerätenachweise separat erfassen. B1-Ergebnisse bleiben davon getrennt.
+
+| Fall | Abnahmekriterium |
+|---|---|
+| T29a · Migration und Freigabe | Update von einem bestehenden Hörwelt-Stand mit Hörzeit, Limit, Bonus, Sperre und Wochenplan. Werte und Hörzeitkategorie bleiben vorhanden. Neu freigegebenes Spiel erscheint in Kinderoberfläche, PIN-Elternliste und HA ohne erste Wiedergabe. Als Bildschirmzeit voreingestellt. Eine nicht freigegebene App erscheint dort nicht. |
+| T29b · Erfassung | Voice bei Display aus und im Hintergrund zählen, Pause nicht. Spiel nur sichtbar, im Vordergrund und entsperrt zählen. Spiel und Voice gleichzeitig belasten getrennte Budgets. Zwei gleichzeitig laufende Hör-Apps zählen global einmal. Elternmodus/Hörwelt zählen nicht als Bildschirmzeit, fortlaufende Kinderwiedergabe zählt weiter. Autorisierte Durchsage selbst zählt nicht. Prüfe App-Wechsel, Benachrichtigungsleiste, Tastatur, Sperre und Bildschirm aus anhand von Zeitmarken. |
+| T29c · Regeln | Unbegrenztes App-Limit und endliches globales Budget, umgekehrter Fall, beide endlich und beide unbegrenzt. Bonus auf App bzw. global jeweils allein verlängert nur den eigenen Geltungsbereich. Ist das andere Budget verbraucht, bleibt es bindend. Ausgenommen belastet kein globales Budget, endliches Einzellimit wirkt nur lokal. Hauptschalter aus: Verbrauch steigt, Tageslimits greifen nicht, Sperre/Wochenplan bleiben wirksam. Reaktivierung verwendet den erfassten Verbrauch. |
+| T29d · Kalender und Persistenz | Verbrauch und Bonus nach Reboot/Prozessneustart unverändert wiederfinden. Über Mitternacht laufende Hör- und Bildschirmnutzung korrekt den beiden Tagen zuordnen. Tagesbonus zurücksetzen, Regeln erhalten. Automatisiert Sommer-/Winterzeit, Uhr-/Zonenwechsel und rückwärts springende Uhr prüfen. Live Limits oder Kategorie wechseln. App-Verbrauch bleibt und bereits verbrauchte Globalzeit bleibt ihrer ursprünglichen Kategorie zugeordnet. |
+| T29e · Sperren und Fehlersicherheit | Ablauf der Hörzeit stoppt die betroffene Session, Ablauf der Bildschirmzeit bringt nur die betreffende Vordergrund-App zurück zu Hörwelt. Voice läuft beim Ende eines parallelen Spiels weiter, soweit erlaubt. Launcher, Benachrichtigung, App-Link und MQTT dürfen den erneuten unzulässigen Start nicht ermöglichen. Fehlende bzw. entzogene Accessibility-, Usage-Access- oder Medienrechte, Prozessausfall und mehrdeutige Vordergrundfenster auslösen. Keine automatische unbegrenzte Freigabe. Split-Screen, Pop-up/PiP, Home, Recents, Systemdialoge und B1-Benachrichtigungsleiste am Gerät prüfen. |
+| T29f · HA und zwei Geräte | Zwei gleiche Geräte mit gleicher App und unterschiedlichen Budgets betreiben. Einseitig Limit, Bonus, Sperre und Start auslösen. Andere Instanz unverändert. Bildschirmzeit und einzelne App-Attribute plausibel, Alt-Hörzeit-ID und Automationen stabil. Offline-Durchsetzung bleibt aktiv. Bei Reconnect keine Duplikate oder veralteten Startbefehle. |
+| T29g · App-Lebenszyklus | App-Update, Deinstallation am selben Tag, Neuinstallation und Entzug der Elternfreigabe. Kein Zählerreset durch Neuinstallation am selben Tag und kein automatisches Wiedererteilen einer entfernten Freigabe. Nur eindeutig zugeordnete eigene Discovery-Einträge des betroffenen Pakets entfernen. Hörwelt-Gerät und andere Apps bleiben erhalten. |
+| T29h · Bedienung und Grenzen | Eltern finden Kategorie, individuelles Limit und Sperrstatus in einer PIN-geschützten Liste. Zusatzzeit und Zeitplan in den Details. Kind erhält verständliche Restzeit bzw. Sperrgrund. Warnungen unterbrechen keine anderen erlaubten Aktivitäten. Unbekannte bzw. fehlerhafte Medien-Sessions werden vor Freigabe als Hörzeit-Profil geprüft. |
+
+Zeitmessung je Fall mit Testuhr oder Gerätezeitstempeln belegen. Toleranz aus dem tatsächlichen Mess- und Persistenzintervall ableiten und vor der Hardwareabnahme festlegen. Ergänzende Regressionen: T16–T19, T21–T24 und T27 im jeweils betroffenen Umfang.
 
 ## Ergebnisvorlage je Build
 Datum, Commit, VersionCode, Gerät/Android-Version, Test-ID, Voraussetzungen, Aktion, Soll, Ist, Ergebnis, Nachweis (Log/Screenshot/Nutzerbericht), Regression/Blocker. Für automatisierte Tests zusätzlich Befehl, Exitcode und relevante Ausgabe. Kein pauschales „alles bestanden“.

@@ -70,6 +70,21 @@ Für jeden Fehler Android-/One-UI-Version, App/Ansicht, beobachtetes Verhalten u
 
 Automatisierter Stand dieses Kandidaten: 38/38 JavaScript-Tests (acht Suiten), einschließlich beider WLAN-Schalter-Tests. `:app:testReleaseUnitTest` erfolgreich, einschließlich Tests der Settings-Allowlist und der API-abhängigen Lock-Task-Flags. CI hat APK-Signatur, Produktivpaket und Kiosk-Komponenten bestätigt. Im Buildprotokoll ist VersionCode 58 belegt.
 
+## T25 · Kinderoberfläche und Themes (HW-024)
+
+Alle Fälle sind offen. Die Geräteabnahme setzt beide Samsung und den entsprechenden Zielbuild voraus. [Entwurf und Umsetzungsplan](docs/hoerwelt-c-kinderoberflaeche.md)
+
+| Fall | Abnahmekriterium |
+|---|---|
+| T25a · A15-Geometrie | Entwurfsrahmen in 9:19,5. Auf dem Gerät tatsächlich genutzte Fläche samt Insets, Auflösung und Schriftgröße dokumentieren. Mit Standard- und großer Schrift sowie Gesten-/Tastennavigation bleiben Uhr, Status, App-Namen, Zeit und Navigation lesbar und erreichbar. |
+| T25b · Seiten | Kind findet eine zusätzliche App und kehrt per sichtbarem Ziel zur Startseite zurück. Wischen funktioniert ebenfalls. Leere Zusatzseiten fehlen. Bei null oder einer App bleibt der neue Launcher bedienbar. |
+| T25c · App-Lebenszyklus | Original-Icons, Kamera, Kalender und Galerie prüfen. Neue freigegebene Audio- und Nicht-Medien-Apps erscheinen automatisch. Austausch zweier Pakete bei unveränderter Anzahl, Update und Deinstallation aktualisieren Anzeige und Icon. Keine entfernte Freigabe wird implizit wieder erteilt. |
+| T25d · Zeiten und Sperre | 12 Minuten App und 5 Minuten global erscheinen als „Noch 5 Min.“. Außerdem unbegrenzt, ausgenommen mit/ohne Einzellimit, unter einer Minute, abgelaufen, manuell, Wochenplan und fehlender Status prüfen. Sperrgrund ist ohne Rückgriff auf Farbe erkennbar. |
+| T25e · Weiterhören | Titel/App öffnet genau das gewählte erlaubte Paket. Geeignete Session unterstützt getrenntes Play/Pause. Fehlende Session, Titel, Cover oder Dauer, Mehrdeutigkeit und gesperrte App testen. Keine unerwartete Wiedergabe. |
+| T25f · Theme-Unabhängigkeit | Zwei Farben × zwei Bilder kreuzweise prüfen. Palettenwechsel erhält Bild/Zuschnitt, Bildwechsel erhält Palette. Auswahl ohne Bild sowie ungültiges oder fehlendes Bild fallen kontrolliert zurück. Layout, Icons, Lesbarkeit und Sperrstatus bleiben bei jeder Kombination korrekt. |
+| T25g · Persistenz und Geräte | Hörwelt 1 und 2 haben unterschiedliche Reihenfolgen, Startseiten, Paletten und Bilder. Neustart und Update erhalten diese je Gerät. Offline bleiben Uhr, Datum, Apps, native Zeitregeln und lokal verfügbare Wiedergabe nutzbar. |
+| T25h · Kiosk und Elternzugang | WLAN-Schnellweg, Hinweis auf Sperren und PIN-Einstieg mit echtem Kindermodus prüfen. Layout- und Theme-Änderung erst nach PIN. Startwege von App-Kachel und Weiterhören respektieren B1/B2/B3. B1-Abnahme separat nachweisen. |
+
 ## T29 · Universelle App-Zeitverwaltung (HW-029)
 
 Alle Fälle **offen**. Abnahme mit signiertem Zielbuild auf zwei Galaxy A15 und der jeweiligen Android-/One-UI-Version. Automatisierte Zeit- und MQTT-Tests sowie reale Gerätenachweise separat erfassen. B1-Ergebnisse bleiben davon getrennt.

@@ -62,6 +62,12 @@ Die Grenze wird von Android Lock Task durchgesetzt. T23 am Galaxy A15 prüft One
 
 Die Bildschirmbeobachtung nutzt vorhandene Accessibility-Ereignisse als Signal, abgesichert durch aktuellen Fensterfokus, Displayzustand und Gerätesperre. Usage Events dienen der Plausibilisierung, falls Usage Access erteilt wurde. Entzug oder widersprüchliche Beobachtung bleibt ein eigener Zustand. Die Durchsetzung nutzt für Hörzeit gezielte Session-Steuerung und für Bildschirmzeit den Kindermodus-Launcher mit zentraler Startfreigabe. B1 bleibt die Grundlage für Lock Task und B2 für sichere App-Starts sowie stabile Geräteidentität. Vorschlag und Hardware-Gates stehen im [B3-Plan](docs/hoerwelt-b3-analyse.md).
 
+## Phase C · Kinder-Launcher und Themes (HW-024)
+
+Der Mehrfach-App-Einstieg in `KioskScreen` und `ExternalAppOverlay` bleibt Grundlage. Paketname verbindet Elternfreigabe, App-Icon, Layout und lokalen HW-029-Status. B2 liefert den geprüften Start- und Transportpfad. Layout nutzt die gemessene Fensterfläche, Insets und Schriftgröße. A15-Entwurfsreferenz ist 9:19,5. Original-Icons, appbezogene Minuten und sichtbare Sperrtexte bleiben bei allen Farben und Hintergründen gleich.
+
+Themes sind registrierte Daten mit Standard-Palette und Standard-Hintergrund. Pro Gerät werden Paletten- und Hintergrundauswahl unabhängig vom Layout gespeichert. Fehlende Assets fallen eigenschaftsweise auf verfügbare lokale Standards zurück. [UI-Konzept und Quellcodebefunde](docs/hoerwelt-c-kinderoberflaeche.md)
+
 ## Externe Dokumentation – nur gezielt bei aktueller Phase lesen
 - Android dedicated devices / LockTask: https://developer.android.com/work/dpc/dedicated-devices/lock-task-mode
 - DevicePolicyManager: https://developer.android.com/reference/android/app/admin/DevicePolicyManager

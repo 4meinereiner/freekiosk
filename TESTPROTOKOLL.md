@@ -57,7 +57,7 @@ Historischer Nutzerbericht zu V0.4 (Code 56): Voice-Overlay und Sprachansage mit
 
 ## Phase B1 · Samsung Galaxy A15 (HW-013a, T03/T14/T15/T23/T24)
 
-Ausgangsstand V0.5, Code 57. Testkandidat `2.0.0-hoerwelt.6-b1`, Code 58 ([Buildlauf 46596758506](https://github.com/4meinereiner/freekiosk/actions/runs/46596758506)). Die bisherigen V0.5-Ergebnisse in der Tabelle bleiben gültig für V0.5. T23/T24 für den Kandidaten stehen zur Geräteabnahme aus.
+Ausgangsstand V0.5, Code 57. Testkandidat `2.0.0-hoerwelt.6-b1`, Code 58 ([Buildlauf 46596758506](https://github.com/4meinereiner/freekiosk/actions/runs/46596758506)). Die bisherigen V0.5-Ergebnisse in der Tabelle bleiben gültig für V0.5. T23/T24 für den Kandidaten sind teilweise praktisch geprüft; siehe Gerätebefund unten.
 
 | Schritt | Aktion und erwartetes Ergebnis |
 |---|---|
@@ -71,6 +71,17 @@ Ausgangsstand V0.5, Code 57. Testkandidat `2.0.0-hoerwelt.6-b1`, Code 58 ([Build
 Für jeden Fehler Android-/One-UI-Version, App/Ansicht, beobachtetes Verhalten und tatsächlichen Lock-Task-Status notieren. Falls One UI native Schnellkacheln ausblendet, zählt der Hörwelt-WLAN-Schalter als vorgesehener Bedienweg. Eine fehlende Benachrichtigungsleiste, ein nicht schaltbares WLAN oder ein erreichbares Settings-Fenster ist ein offen zu dokumentierender Befund.
 
 Automatisierter Stand dieses Kandidaten: 38/38 JavaScript-Tests (acht Suiten), einschließlich beider WLAN-Schalter-Tests. `:app:testReleaseUnitTest` erfolgreich, einschließlich Tests der Settings-Allowlist und der API-abhängigen Lock-Task-Flags. CI hat APK-Signatur, Produktivpaket und Kiosk-Komponenten bestätigt. Im Buildprotokoll ist VersionCode 58 belegt.
+
+
+### Gerätebefund 01.12.2026 · Code 58
+
+Nutzerbericht und ADB, erstes Galaxy A15. Version, Device Owner und Accessibility bestätigt. Erste Settings-Tests mit `mLockTaskModeState=NONE` nicht als gültige Kindermodusprüfung werten; Lock Mode und Benachrichtigungsfreigabe waren aus. Nach Aktivierung ADB `LOCKED`. Benachrichtigungen sichtbar (zunächst im Formular offen, anschließend nach Reboot ausdrücklich bestanden); Zahnrad und native WLAN/Bluetooth-Kacheln ausgeblendet, daher kein Settings-Zugang darüber, Long-Press nicht separat ausführbar. Nicht freigegebene Apps über Mitteilungen nicht startbar; erlaubte Hörspiel-Apps, Ton und eigener WLAN-Schalter funktionieren. PIN-geschützter Settings-Zugang über Advanced funktioniert. Nach Reboot acht von acht Nutzerprüfungen bestanden: automatischer Start, Lock Task, Settings-Sperre, Hörzeit/Limits erhalten, HA online, Lautstärke/Mediensteuerung, Benachrichtigungsleiste, Hörspielwiedergabe. Native Schnellkacheln einschließlich Helligkeit und Taschenlampe fehlen erwartungsgemäß im Lock Task; sichere eigene Schnellfunktionen als späterer UI-Ansatz, Bluetooth/Taschenlampe technisch noch zu prüfen.
+
+T23/T24: Kernbefunde positiv, formale Restabnahme offen (falscher PIN, Einstellungen-Verweise und Leiste in Voice, WLAN aus/lokale Wiedergabe und Limit, Neustart ohne WLAN, Wiederverbindung nach WLAN aus/an, Bluetooth/Kopfhörer/Pairing sowie vollständiger Update-Erhalt von Freigaben, Medien und Einstellungen; zweites Gerät separat). Kein neuer automatisierter Test ausgeführt.
+
+**B2 · Offener Gerätefehler HW-011 (MQTT-Helligkeit), 01.12.2026:** Auf dem Galaxy A15 mit Code 58 und aktivem Lock Task reagiert der HA-Helligkeitsregler auf der Hörwelt-Startseite schnell und korrekt, in Voice dagegen nicht zuverlässig (Nutzervergleich). ADB-Log: neun native MQTT-Dispatches für `setBrightness` zwischen 22:17:38 und 22:19:13; neun JS-Empfangseinträge gebündelt um 22:22:56. Der MQTT-Empfang funktioniert; der JS-abhängige Verarbeitungspfad ist im Hintergrund verzögert. Quellstand `d6eddce`: `KioskMqttClient` → `MqttModule` → `onApiCommand` → `KioskScreen`/Brightness-Modul; Lautstärke wird bereits nativ behandelt. `DisplayTab` blendet Helligkeitsoptionen im Modus `external_app` aus. Die genaue Ursache der JS-Verzögerung ist noch nicht nachgewiesen; ein Fenster-Override kann zusätzlich von der tatsächlich sichtbaren App abhängen.
+
+**F – noch nicht behoben.** T20a · HW-011: HA-Helligkeit 20/80 % auf Hörwelt-Startseite und in Voice bei aktivem Lock Task, sichtbare Änderung und Istwert getrennt prüfen; weitere freigegebene App, rasche Sollwertfolge (letzter Wert bleibt), App-Wechsel, Rückkehr, Display aus/an ohne unbeabsichtigtes Aufwecken, Neustart, MQTT-Reconnect, fehlendes System-Schreibrecht, unzulässige Payloads und zwei getrennte Geräte. Lokalen Regler bei späterer UI-Integration gegen denselben Zustand prüfen. Keine Regression bei T23, Lautstärke und Mediensteuerung.
 
 ## T25 · Kinderoberfläche und Themes (HW-024)
 

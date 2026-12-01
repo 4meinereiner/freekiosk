@@ -1,6 +1,6 @@
 # Hörwelt Phase B2 · Technische Analyse und Umsetzungsplan
 
-Stand 01.12.2026 · [geprüfter GitHub-Stand `112e173`](../PROJEKTSTATUS.md) · HW-008/009/010/012/023. Quellcodeanalyse und Abgleich mit der Home-Assistant-Dokumentation. B1-T23/T24 und B2-T21/T22 sind offen. Die folgenden Arbeitspakete sind Vorschläge für den späteren Implementierungsstart.
+Stand 01.12.2026 · [geprüfter GitHub-Stand `112e173`](../PROJEKTSTATUS.md) · HW-008/009/010/011/012/023. Quellcodeanalyse und Abgleich mit der Home-Assistant-Dokumentation. B1-T23/T24 teilweise praktisch geprüft; Restabnahme offen. B2-T21/T22 und T20a offen. Die folgenden Arbeitspakete sind Vorschläge für den späteren Implementierungsstart.
 
 ## Bestand und Wiederverwendung
 
@@ -44,3 +44,11 @@ Quellpfade: [MQTT-Client](../android/app/src/main/java/com/freekiosk/mqtt/KioskM
 Für neue Befehle `retain=false`, eindeutige Zustellung und bei wiederholbaren Seiteneffekten Request-ID/Deduplizierung vorsehen. Den vorhandenen Retain-Filter auf den neuen App-Start und den Bestandspfad `launch_app` prüfen. MQTT-3.1.1-Replay-Filter ersetzt keine Publisher-/Broker-Regeln für Live-Publishes. Die Geräteabnahme setzt T21 und T22 auf zwei Samsung mit derselben APK voraus, einschließlich Zeitgleichheit, Umbenennung, Update und Ausfall nur eines Geräts. [Abnahmematrix](../TESTPROTOKOLL.md)
 
 **Erster konkreter Schritt nach B1-Gerätefreigabe:** Golden-Fixtures mit zwei fiktiven Geräte-IDs und dem gleichen Voice-Paket festschreiben. Darin alte ID- und Topic-Formate, neue additive Entitäten, Reconnect und Fremdgerät-Ablehnung am Testbroker prüfen. Danach den gemeinsamen Medien- und App-Start-Guard als ersten Codebaustein implementieren.
+
+## B2-Ergänzung · Native Helligkeitssteuerung (HW-011)
+
+**B2 · Offener Gerätefehler HW-011 (MQTT-Helligkeit), 01.12.2026:** Auf dem Galaxy A15 mit Code 58 und aktivem Lock Task reagiert der HA-Helligkeitsregler auf der Hörwelt-Startseite schnell und korrekt, in Voice dagegen nicht zuverlässig (Nutzervergleich). ADB-Log: neun native MQTT-Dispatches für `setBrightness` zwischen 22:17:38 und 22:19:13; neun JS-Empfangseinträge gebündelt um 22:22:56. Der MQTT-Empfang funktioniert; der JS-abhängige Verarbeitungspfad ist im Hintergrund verzögert. Quellstand `d6eddce`: `KioskMqttClient` → `MqttModule` → `onApiCommand` → `KioskScreen`/Brightness-Modul; Lautstärke wird bereits nativ behandelt. `DisplayTab` blendet Helligkeitsoptionen im Modus `external_app` aus. Die genaue Ursache der JS-Verzögerung ist noch nicht nachgewiesen; ein Fenster-Override kann zusätzlich von der tatsächlich sichtbaren App abhängen.
+
+Ziel: native, geräteweite Helligkeitssteuerung unabhängig von der React-Native-Oberfläche, mit geprüftem System-Schreibrecht, sicherer Wertevalidierung, einheitlicher Persistenz (inkl. Wake-/Resume-Pfade und vorhandener Fenster-Overrides), korrekter MQTT-Rückmeldung und letzter gültiger Sollwert statt verspäteter Altbefehle. Bei Display aus Wert ohne erzwungenes Aufwecken speichern/anwenden. Fehler/Berechtigungsmangel sichtbar melden; keine falsche Erfolgsmeldung. Bestehende MQTT-IDs, `allowControl`, Kiosk-Sicherheit, Signatur und Paket erhalten. Gemeinsame native Schnittstelle für späteren lokalen Helligkeitsregler (C); die native Android-Schnellleiste nicht wieder freigeben. Vor Umsetzung Berechtigungen und systemweite Wirkung in fremder Vordergrund-App prüfen; keine zusätzlichen Geräterecht-Eingriffe ohne Freigabe.
+
+**Abnahme:** T20a · HW-011: HA-Helligkeit 20/80 % auf Hörwelt-Startseite und in Voice bei aktivem Lock Task, sichtbare Änderung und Istwert getrennt prüfen; weitere freigegebene App, rasche Sollwertfolge (letzter Wert bleibt), App-Wechsel, Rückkehr, Display aus/an ohne unbeabsichtigtes Aufwecken, Neustart, MQTT-Reconnect, fehlendes System-Schreibrecht, unzulässige Payloads und zwei getrennte Geräte. Lokalen Regler bei späterer UI-Integration gegen denselben Zustand prüfen. Keine Regression bei T23, Lautstärke und Mediensteuerung.

@@ -68,6 +68,12 @@ Der Mehrfach-App-Einstieg in `KioskScreen` und `ExternalAppOverlay` bleibt Grund
 
 Themes sind registrierte Daten mit Standard-Palette und Standard-Hintergrund. Pro Gerät werden Paletten- und Hintergrundauswahl unabhängig vom Layout gespeichert. Fehlende Assets fallen eigenschaftsweise auf verfügbare lokale Standards zurück. [UI-Konzept und Quellcodebefunde](docs/hoerwelt-c-kinderoberflaeche.md)
 
+## Phase F · Familie und gemeinsame Audioregel
+
+HW-027 integriert Teams Free als normales freigegebenes Paket über den B2/B3-Startpfad. Favoriten erleichtern Familienkontakte. Die Kinderfreigabe hängt von nachgewiesenen Kontakt-, Link- und Kiosk-Grenzen, offizieller Versorgung sowie Klingeln auf beiden A15 ab. Lokale Anrufe ohne Internet verbleiben in HW-026.
+
+Für HW-028 liefert HA gefilterte, versionierte Kalender-Snapshots je Geräte-ID auf additiven gerätespezifischen Topics. Hörwelt hält einen lesenden lokalen Cache. Ein eigenes Wanddisplay-Profil nutzt denselben Datenvertrag und eigene Freigaben. Optionales Kalender-TTS und HW-025 teilen die Audiokoordination. Teams-Anrufe, getrennt autorisierte Elterndurchsagen, Reminder und Medien-Resume werden mit einer erneuten Freigabeprüfung koordiniert. [Analyse und Datenvertrag](docs/hoerwelt-familie-analyse.md)
+
 ## Externe Dokumentation – nur gezielt bei aktueller Phase lesen
 - Android dedicated devices / LockTask: https://developer.android.com/work/dpc/dedicated-devices/lock-task-mode
 - DevicePolicyManager: https://developer.android.com/reference/android/app/admin/DevicePolicyManager

@@ -32,6 +32,8 @@ Stand 01.12.2026; Baseline V0.5 (Code 57). Ergebnisse aus bisherigen Nutzerberic
 | T27 | 025 | HA-TTS/Audio/Beep, Spracheingabe → Text → TTS, Ziel 1/2/beide, Limits, Fokus/Resume, Display aus, Offlinefehler | O |
 | T28 | 026 | Anrufen/Annehmen/Ablehnen/Auflegen, Display aus, lokale Verbindung, Ruhezeiten, Datenschutz/Audio-Fokus, optionale Nachrichten | O |
 | T29 | 029 | Universelle App-Zeitverwaltung, getrennte Budgets, Kiosk-Durchsetzung und MQTT auf zwei Geräten | O |
+| T30 | 027 | Teams Free: Konto/Update, Familienkontakte, Anrufe und Audio in One UI/Lock Task | O |
+| T31 | 028 | Familienkalender: selektive HA-Daten, Offline-Cache, Änderungen, Erinnerungen, zwei Geräte und Wanddisplay-Profil | O |
 
 ## Praktische Testanweisungen (offene Kernfälle)
 - **T16**: Verbrauch und Bonus vor 00:00 notieren, nach 00:00 lokale Gerätezeit prüfen (kein Uhrstellen auf Produktivgerät). Verbrauch/Bonus des Vortags weg, Limits erhalten. Wiederholen offline, Display aus, bei Wiedergabe über Mitternacht und nach Reboot; DST per automatisierten Zeittests.
@@ -101,6 +103,32 @@ Alle Fälle **offen**. Abnahme mit signiertem Zielbuild auf zwei Galaxy A15 und 
 | T29h · Bedienung und Grenzen | Eltern finden Kategorie, individuelles Limit und Sperrstatus in einer PIN-geschützten Liste. Zusatzzeit und Zeitplan in den Details. Kind erhält verständliche Restzeit bzw. Sperrgrund. Warnungen unterbrechen keine anderen erlaubten Aktivitäten. Unbekannte bzw. fehlerhafte Medien-Sessions werden vor Freigabe als Hörzeit-Profil geprüft. |
 
 Zeitmessung je Fall mit Testuhr oder Gerätezeitstempeln belegen. Toleranz aus dem tatsächlichen Mess- und Persistenzintervall ableiten und vor der Hardwareabnahme festlegen. Ergänzende Regressionen: T16–T19, T21–T24 und T27 im jeweils betroffenen Umfang.
+
+## Offene Gerätepraxis · Reihenfolge
+
+Prüfstatus und bisherige Nachweise stehen in der Matrix oben. V0.5-Praxisbefunde bleiben gültig für den damaligen Stand. B1 Code 58 ist gebaut und automatisiert geprüft. Seine Geräteabnahme bleibt offen. B2/B3/C/D und F27/F28 sind hier Planung, E und HW-026 behalten ihre bestehenden offenen Abnahmen.
+
+| Reihenfolge | Umgebung | Nachweis |
+|---|---|---|
+| 1 · B1-Gate | 1 A15, WLAN/HA für MQTT-Rückkehr und Offline-Teil ohne WLAN | T23/T24 zuerst mit signiertem B1-Kandidaten. Zahnrad, Long-Press, App-Verweise, WLAN, Benachrichtigungen, Eltern-PIN, Reboot und Erhalt von Owner, Daten und MQTT-ID. T15 ist ein V0.5-Befund. |
+| 2 · Einzelgerät-Machbarkeit | 1 A15, jeweils auch offline | T29b/e: Vordergrund, Bildschirmzeit, Sperre und alternative App-Starts. T25a: logische Maße, Insets, Systemleisten, Schrift/Navigationsmodus. T26 D0: Voice-Scan, SAF-Ordner, eine M4B und ein MP3-Kapitelordner, Lesezeichen und Offline-Wiedergabe. Diese Messungen sind nach B1 unabhängig voneinander möglich. |
+| 3 · Medien und MQTT | 1 A15 + HA zuerst. 2 A15 + HA für Isolation | T20/T22: Geräte-, App-, Mediensteuerung und TTS-Einstiege. T21/T29f: parallele Befehle, Discovery, Namen, Reconnect und Offline-Läufe je Samsung, inklusive keine geräteübergreifende Wirkung. |
+| 4 · Zeitgrenzen | 1 A15, offline und mit HA-Änderung. Danach 2 Geräte für Isolation | T16–T19/T29c,d,g: getrennte und kombinierte Limits, Bonus pro betroffenem Umfang, Stopp/Wiederfreigabe, Neustart und Tageswechsel. T18 Wochenfenster bleibt zurückgestellt. Langlebige Nachweise über reale Mitternacht und reale Wochenfenster planen. |
+| 5 · UI und Transfers | 1 A15 zunächst, 2 in der Abnahme. T26 Transfer mit HA, Wiedergabe offline | T25 und T26 vollständig inkl. neun Plätze sofern möglich, Rasteralternativen, Themes je Gerät, Import, Downloads an 1/2/beide, Berechtigungen, Abbruch/Resume und Zustandserhalt. |
+| 6 · Audio und Familie | T27 und T31 mit HA. T30 1 A15 + Familien-Gegenstelle, dann zweites A15 separat. T28 mit 2 A15 offline | Ansagen an 1/2/beide, Calls mit Display aus, Klingeln unter Kiosk, laufendes Hörspiel und zulässiger Resume. Kalenderfreigabe, Aktualisierung, Offline-Stände und Wanddisplay-Profil. HW-026 für lokale Anrufe ohne Internet gesondert. |
+| Parallel automatisierbar | Testuhr, Testdaten, Broker-Fixtures/Testinstanz | HW-003–007/029: DST, Uhrsprung, Tages- und Wochenregeln, Bonus-Minimum und Legacy-Regression. B2: Isolation/ACL und Vertrag. C: Layout-/Theme-Resolver und ungültige Imports. D: Hash/Resume. F: Kalenderfilter und Revision, ganztägige/verschobene/abgesagte Termine, Cache-/Erinnerungs-Deduplikation. Automatisierte Belege ersetzen keine Geräteprüfungen. |
+
+### T30 · Teams Free (HW-027)
+
+- Mit Alters-/Kontofreigabe, autorisiertem Bezugsweg und B1-Kiosk auf einem A15 plus Familien-Gegenstelle testen. SIM leer, WLAN an. Google-Konto- und Installationszustand festhalten. Login, Anruf, Update-Erhalt und tatsächliche Gerätezustellung getrennt beurteilen. Auf dem zweiten A15 wiederholen.
+- Audio/Video, Annehmen/Abweisen/Auflegen, mehrfache eingehende Versuche bei Launcher, gesperrtem oder ausgeschaltetem Display, nach Reboot und während Voice, jeweils mit Fokus und Zeitbuchung. Erlaubtes und inzwischen gesperrtes Hörspiel nach dem Anruf unterscheiden. Teams-Ausnahme zählt nicht in globale Zeitbudgets.
+- Unbekannter Kontakt ein/aus, Gruppen, Suche, Favoriten, direkter Link falls vorhanden, In-App-Web, Dateien/Anhänge, Share-Picker und externe Intents prüfen. Bei fehlender belastbarer Kontaktgrenze nur beaufsichtigte Variante abnehmen. Schutz und Erreichbarkeit getrennt dokumentieren.
+
+### T31 · Familienkalender (HW-028)
+
+- HA-Testkalender mit privaten, kindbezogenen und gemeinsamen Terminen. Hörwelt 1, Hörwelt 2 und Wanddisplay-Profil erhalten ausschließlich ihre Freigaben. Fremde Topics/Revisionen und ungültige Daten gehen nicht in den Cache. Erfolgreicher leerer Snapshot entfernt Termine, Abruffehler behält die bisherige Kopie.
+- Startvorschau, Tages-/Wochenansicht, ganztägig, Serie, Verschiebung/Absage, DST und Zeitzonenwechsel prüfen. WLAN trennen, Gerät neu starten, Frische-/Fehlerzustände und Wiederverbindung prüfen. Unveränderte oder erneut zugestellte Termine führen zu keiner zweiten Ansage.
+- Bei aktivem Anruf oder Eltern-Durchsage bleibt Kalender-TTS nachgeordnet. Kalenderansicht belastet kein globales Budget. Erinnerungen sind optional. Ablauf/Entzug personenbezogener Daten sowie Cache-Gültigkeit dokumentieren.
 
 ## Ergebnisvorlage je Build
 Datum, Commit, VersionCode, Gerät/Android-Version, Test-ID, Voraussetzungen, Aktion, Soll, Ist, Ergebnis, Nachweis (Log/Screenshot/Nutzerbericht), Regression/Blocker. Für automatisierte Tests zusätzlich Befehl, Exitcode und relevante Ausgabe. Kein pauschales „alles bestanden“.

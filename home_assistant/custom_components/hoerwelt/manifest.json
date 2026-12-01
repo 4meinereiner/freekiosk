@@ -1,0 +1,13 @@
+{
+  "domain": "hoerwelt",
+  "name": "Hörwelt MQTT media player",
+  "version": "0.1.0",
+  "config_flow": true,
+  "dependencies": [
+    "mqtt"
+  ],
+  "integration_type": "device",
+  "iot_class": "local_push",
+  "documentation": "https://github.com/4meinereiner/freekiosk/blob/hoerwelt-instandsetzung/home_assistant/README.md",
+  "codeowners": []
+}

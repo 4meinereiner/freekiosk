@@ -32,6 +32,8 @@ jobs:
         run: npm ci
       - name: Run existing JavaScript tests
         run: npm test -- --runInBand
+      - name: Test Home Assistant MQTT contract fixtures
+        run: python3 -m unittest discover -s home_assistant/tests
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools'
@@ -80,7 +82,7 @@ jobs:
           chmod 600 android/gradle.properties
           echo "HW_GRADLE_FLAG=-PhoerweltStable" >> "$GITHUB_ENV"
           echo "HW_PACKAGE=com.freekiosk.hoerwelt.v03" >> "$GITHUB_ENV"
-          echo "HW_ARTIFACT=hoerwelt-v05-arm64" >> "$GITHUB_ENV"
+          echo "HW_ARTIFACT=hoerwelt-v06-b2-arm64" >> "$GITHUB_ENV"
           echo "HW_CERT_SHA=$expected" >> "$GITHUB_ENV"
           echo "Permanent signing certificate and private key access verified."
       - name: Run native time and policy unit tests

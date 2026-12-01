@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Hörwelt B2 · Code 59
+
+- MQTT-Helligkeit wird nativ gesetzt und als gelesener Android-Wert gemeldet. Ältere eingereihte Sollwerte und retained Medien-/Helligkeitsbefehle werden verworfen.
+- MQTT-Gerätenamen sind konfigurierbar. Bestehende Geräte- und Entitätskennungen bleiben erhalten. Lokale MQTT-Verbindung, Zugangsdaten, MQTT-Präfixe und Gerätename bleiben beim Import erhalten.
+- Globale Medienbefehle folgen der eindeutig ausgewählten freigegebenen Sitzung und den bestehenden Hörregeln. Native App-öffnen-Tasten sind von der Wiedergabesteuerung getrennt.
+- Ergänzt einen separat installierbaren Home-Assistant-Adapter mit einem Mediaplayer je Hörwelt-Gerät.
+
 ### Documentation
 
 - Hörwelt Phase A abgeschlossen. [Projektstatus](PROJEKTSTATUS.md), [Pflichtenheft](PFLICHTENHEFT.md), [Testprotokoll](TESTPROTOKOLL.md), [Roadmap](ROADMAP.md) und [Architektur](ARCHITEKTUR.md) dokumentieren die V0.5-Basis und den Einstieg in Phase B1.

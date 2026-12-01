@@ -28,7 +28,7 @@ Die bisher in der B-Roadmap unter B3 verzeichneten HW-008/009/010 sind im [B2-Pl
 
 ## Technische Abhängigkeiten und Integrations-Gates
 
-- **B1 zuerst am Gerät abnehmen.** T23/T24 sind das verbindliche Gate vor integrierter Weiterentwicklung am produktiven App-Code. Analyse, Testfälle und isolierte Datenmodelle können bis dahin vorbereitet werden.
+- **B1 zuerst am Gerät abnehmen.** T23/T24 sind das verbindliche Gate vor integrierter Weiterentwicklung am produktiven App-Code. Analyse, Testfälle und isolierte Datenmodelle können bis dahin vorbereitet werden. Für B2 sind nach bestandenen B1-Kernprüfungen isolierte Implementierung und Tests freigegeben. Die restliche B1-Geräteabnahme bleibt Voraussetzung für eine vollständige Gerätefreigabe.
 - **B2 → B3/B4.** Geräteidentitäten, gerätespezifisches MQTT und der gemeinsame sichere Start-/Medienpfad bilden die Basis. B3 und B4 verwenden dieselbe native Regelberechnung. Bonus je betroffenem Umfang anwenden und dann den kleineren Restwert prüfen. Legacy-Verhalten und neue Hör-/Bildschirmregeln gemeinsam testen. B5 sichert bestehende Gerätefunktionen, Namen und Regressionen.
 - **C und D.** Maßaufnahme und Voice-Ordnerprobe können nach B1 parallel vorbereitet werden. C integriert B2/B3-Werte. D verwendet das geprüfte Speicher-/Scan-Verhalten und B2-Gerätezuordnung für den Zwei-Geräte-Transfer.
 - **E und F.** HW-025 bleibt einschließlich Ziel 1/2/beide, TTS, Assist, Audio-Fokus, zulässigem Resume und elterlicher Zeitausnahme bestehen. Teams-Machbarkeit kann nach B1 unabhängig geprüft werden. Der Kalender-Datenvertrag kann parallel vorbereitet werden. Seine Geräteintegration benötigt B2/ACL, C und die Budgetsemantik von B3. Gesprochene Erinnerungen und Übergänge zwischen Calls, Durchsagen und Medien gemeinsam in E/F prüfen. HW-026 bleibt lokal.
@@ -43,3 +43,8 @@ Pro Lauf: Status lesen → ein zusammenhängendes Arbeitspaket wählen → relev
 - Falls native Schnellleiste nicht sicher absicherbar, gleichwertige eigene Schnellfunktionen als Alternative mit Nutzer abstimmen.
 - Konkrete UI-Farbwahl/Layout erst mit kleinem Entwurf, nicht vor technischen Grundlagen erzwingen.
 - Lokaler Telefonieserver/HA-Integration erst nach Architekturvergleich; keine Infrastruktur ungefragt installieren.
+
+
+## B2 · Testkandidat
+
+Native Helligkeit, MQTT-Mehrgerätepfad, globale MediaSession-Steuerung, App-Start und HA-Adapter sind umgesetzt. Der signierte ARM64-Testbuild Code 59 und die automatisierten CI-Tests sind erfolgreich. Gerätepraxis bleibt als eigener Meilenstein offen. Zuerst Update-Erhalt und T20a auf einem A15, dann T22 in isoliertem HA sowie T21 mit zwei A15 und getrennten Broker-Rechten. B3-Nutzungsstatistik und B4-Zeitregel-/Bonus-Randfälle bleiben in ihren Arbeitspaketen. Der B2-Medienstart prüft globale und individuelle Zusatzzeit getrennt. Die bestehende lokale Budget-/Overlay-Berechnung bleibt Gegenstand von B4. Siehe [Checkpoint](PROJEKTSTATUS.md) und [Prüfmatrix](TESTPROTOKOLL.md#phase-b2--testkandidat-code-59).

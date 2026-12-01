@@ -1,0 +1,68 @@
+# Technische Referenz / gezielte Einstiegspunkte
+Stand Baseline `04dca383c87afb242598c7c01b2b3382150dfc9c`. Codepfade aus früheren Live-Repo-Prüfungen; bei Weiterarbeit tatsächlichen HEAD lesen. Keine vollständige Quellcodekopie im Paket, Git ist maßgeblich.
+
+## Repository und APK
+- https://github.com/4meinereiner/freekiosk/tree/hoerwelt-instandsetzung
+- https://github.com/4meinereiner/freekiosk/commit/04dca383c87afb242598c7c01b2b3382150dfc9c
+- https://github.com/4meinereiner/freekiosk/actions/runs/46504386986
+- `docs/hoerwelt-migration.md`: bestätigte Migration ohne Reset und historischer Ausgangspunkt; `docs/MQTT.md`: vorhandene Befehlsdoku, Aktualität prüfen.
+- Bekannter älterer Branch `hoerwelt-v0.4-parallel` (nicht Grundlage für neue APKs). Produktivpaket v03 bleibt trotz Versionsnamen. Testpaket `.test` nicht als Produktivupdate verwenden.
+- Build-Workflow, Signaturprüfung und vorhandene native/JS-Tests im tatsächlichen Repo ermitteln; keine neuen Schlüssel generieren.
+
+## MQTT-Code (unter `android/app/src/main/java/com/freekiosk/mqtt/`)
+| Datei | Relevanter Einstieg |
+|---|---|
+| `KioskMqttClient.kt` | Android-ID + persistenter Fallback (ca. Z.73ff); `topicId = "hoerwelt-$deviceId"`, `effectiveClientId` automatisch `freekiosk_$deviceId`; `deviceTopicPrefix = ${config.baseTopic}/$topicId`; `mapEntityToCommand` ca. Z.732ff. `launch_app`, `tts`, `audio_play`, `audio_stop`, `audio_beep`, Geräte-/App-Policy-Befehle. |
+| `MqttDiscovery.kt` | `buildDeviceBlock`, `discoveryTopic`, `unique_id`; Hauptgerät `freekiosk_$deviceId`. HA-Name aus config. Vorhandene generische Media-Buttons sind nicht gleich gezielter aktiver MediaSession-Steuerung. |
+| `HoerweltMonitor.kt` | `publishDeviceDiscovery` ca. Z.317ff; `publishDiscovery` ca. Z.360ff; pro App Kennung `hoerwelt_${client.deviceId}_$pkg`, `via_device` zum Hauptgerät. App-Steuerbuttons und Telemetrie. |
+| `MqttModule.kt` | `clientId = null` (automatisch isoliert, Z.323), `deviceName` config (Z.328), Discovery-Setup ca. Z.447; TTS und `audioPlay` Routing ca. Z.373ff; `playAudio` ca. Z.1029ff nutzt Android MediaPlayer, URL/loop/volume. Vorhandene Audiofunktion nicht mit sicherer Durchsage, Audio-Fokus oder HA-media_player gleichsetzen. |
+| `HoerweltRules.kt`, `HoerweltTime.kt`, `HoerweltFeedback.kt` | Regeln, Tageswechsel, Warnungen; gezielt lesen und mit vorhandenen Tests ergänzen. |
+| `src/components/MqttSettingsSection.tsx`, `src/utils/MqttModule.ts` | Einstellungs-UI und JS-Brücke. |
+| `android/app/src/test/java/com/freekiosk/mqtt/HoerweltTimeTest.kt` | Vorhandener nativer Zeittest. Weitere Tests per Repo-Suche ermitteln. |
+
+### Beispiel-Topics (Platzhalter, keine echten Geräte-IDs)
+- `${baseTopic}/hoerwelt-${deviceId}/set/launch_app` Payload `de.ph1b.audiobook` (generischer App-Start, praktisch noch nicht geprüft).
+- `${prefix}/set/app/de.ph1b.audiobook/play` etc.; `set/device/limits_enabled`, `limit_minutes`, `blocked`, `bonus_minutes`, `schedule`; exakte Payloads im Code prüfen.
+- `${prefix}/set/tts` Text; `${prefix}/set/audio_play` JSON `{"url":"https://...","loop":false,"volume":50}`; `audio_stop`, `audio_beep`. Keine retained Aktionen; nur autorisierte Testnachrichten. Noch nicht in neuer HA-Durchsageoberfläche integriert.
+- `baseTopic` standardmäßig `freekiosk`, tatsächlich konfigurierte Werte ermitteln. Keine Beispiel-IDs als echte verwenden. Gleiches APK-Paket ist normal und verursacht allein keine MQTT-Kollision.
+
+## Android-Diagnose (nur bei Bedarf, lesend)
+Windows cmd, Platform-Tools. Gerät bei zwei Anschlüssen per `adb -s SERIAL ...` adressieren. Keine Seriennummern in öffentliche Logs schreiben.
+```cmd
+adb devices
+adb shell dpm list-owners
+adb shell settings get secure enabled_accessibility_services
+adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME
+adb shell dumpsys package com.freekiosk.hoerwelt.v03 | findstr /I "versionCode versionName"
+adb shell dumpsys activity services com.freekiosk.hoerwelt.v03 | findstr /I "ServiceRecord"
+adb shell dumpsys activity activities | findstr /I "LockTask"
+```
+Erwartet: Owner `com.freekiosk.hoerwelt.v03/com.freekiosk.DeviceAdminReceiver`; HOME `com.freekiosk.hoerwelt.v03/com.freekiosk.MainActivity`; Accessibility `com.freekiosk.hoerwelt.v03/com.freekiosk.FreeKioskAccessibilityService`. Nach V0.5-Reboot beobachtet: HoerweltMediaListener, HoerweltLocalService, FreeKioskAccessibilityService, OverlayService, KioskWatchdogService. LockTask-Zustand ist Diagnose, kein alleiniger Nachweis für sicheren Kiosk. Keine erneute Owner-Provisionierung oder App-Deinstallation auf bereits migriertem Gerät.
+
+## Bestandsaufnahme in Phase A
+
+- **Kiosk:** `MainActivity.kt`, `KioskModule.kt`, `BootLockActivity.kt` und `AppLauncherModule.kt` setzen Lock-Task-Features einschließlich Benachrichtigungen. `FreeKioskAccessibilityService.kt`, `OverlayService.kt` und `WifiControlModule.kt` sind weitere Einstiegspunkte. Die Settings-Lücke ist praktisch belegt (T15). Der Schutz in den jeweiligen Startpfaden und auf dem Samsung ist Gegenstand von B1.
+- **Lokale Durchsetzung:** `src/components/HoerweltParentsSection.tsx` ist der PIN-Elternmodus. `HoerweltLocalService.kt` betreibt den Monitor im Vordergrunddienst. `HoerweltMonitor.kt` verarbeitet MediaSession-Ereignisse und prüft periodisch im Fünf-Sekunden-Takt. Regeln, Datum, Verbrauch und Freigaben liegen in `hoerwelt_media_v02`. Die Zeitlogik nutzt die lokale Zeitzone für die Tagesgrenze und `elapsedRealtime` für Dauer. Bei langen Messlücken gelten nur bestätigte Intervalle. Die App-Schnellfreigabe kann im Ausgangsstand ein erschöpftes Gerätelimit für die gewählte App übergehen, während MQTT-`bonus_minutes` einen absoluten Tagesbonus setzt. B4 gleicht beide Wege mit HW-005/006 ab; siehe T16–T19.
+- **MQTT:** Die Kennung entsteht aus Android-ID bzw. persistiertem Fallback. Anzeigenamen sind getrennt. Bestehende Discovery und generische Befehle bleiben die Grundlage. `docs/MQTT.md` dokumentiert unter anderem `launch_app` und `audio_play`; die Hörwelt-Regeln sind zusätzlich im Quellcode nachzuschlagen. Der alte HA-Eintrag `hoerwelt1` wurde laut Übergabe offline gesehen, die neue Anzeige lautet `SM-A155F`. Reale `command_topic`, `state_topic` und Discovery-IDs mit dem Elternmodus abgleichen und Referenzen in Automationen/Dashboards prüfen, bevor gezielte Bereinigung überhaupt infrage kommt.
+- **Build:** [`hoerwelt-build.yml`](.github/workflows/hoerwelt-build.yml) nutzt Node 22, JDK 17, Android SDK/Build Tools 36 und das stabile Gradle-Flag `-PhoerweltStable`. Prüfschritte umfassen `npm test -- --runInBand`, `:app:testReleaseUnitTest`, `:app:assembleRelease`, Zertifikatsprüfung und Manifestkomponenten. Das stabile APK-Paket ist `com.freekiosk.hoerwelt.v03`; ohne Flag entsteht das separate Testpaket. Neue Release-Builds brauchen einen höheren Versionscode und den dauerhaften Schlüssel. Das bestehende [V0.5-Artefakt](https://github.com/4meinereiner/freekiosk/actions/runs/46504386986/artifacts/15418954202) ist laut GitHub bis 28.02.2027, 21:16 MEZ verfügbar. APK und SHA-256 liegen im ZIP.
+
+## Externe Dokumentation – nur gezielt bei aktueller Phase lesen
+- Android dedicated devices / LockTask: https://developer.android.com/work/dpc/dedicated-devices/lock-task-mode
+- DevicePolicyManager: https://developer.android.com/reference/android/app/admin/DevicePolicyManager
+- Android freigegebene Dateien / SAF: https://developer.android.com/training/data-storage/shared/documents-files
+- MediaSession: https://developer.android.com/reference/android/media/session/MediaSession
+- Android PackageManager: https://developer.android.com/reference/android/content/pm/PackageManager
+- Voice: https://github.com/PaulWoitaschek/Voice (konkrete Version/Ordnererkennung vor Implementierung prüfen)
+- HA MQTT: https://www.home-assistant.io/integrations/mqtt/ ; HA media source: https://www.home-assistant.io/integrations/media_source/ ; HA Assist: https://www.home-assistant.io/voice_control/
+- HA Custom Sentences: https://www.home-assistant.io/voice_control/custom_sentences/
+- Syncthing-Prototyp: https://docs.syncthing.net/ (einseitige Synchronisation, Löschverhalten prüfen)
+- Linphone/SIP: https://www.linphone.org/ ; WebRTC: https://webrtc.org/ ; Music Assistant: https://www.music-assistant.io/
+Diese Links sind Einstiegspunkte, kein Machbarkeitsnachweis; aktuelle API/Android-/HA-Version prüfen. Für HW-009 prüfen, ob native MQTT-Discovery die gewünschte media_player-Plattform tatsächlich unterstützt; nicht ungeprüft neue Topics veröffentlichen.
+
+## Architekturentscheidungen (bevorzugt, nicht als implementiert behandeln)
+- Hörwelt bleibt Launcher/Steuerung, Voice und weitere Apps sind Player; keine eigene Audiobook-Engine nötig.
+- Getrennte stabile Geräteidentität und menschlicher Anzeigename. MQTT-Steuerung/Status, HTTP(S) für große Dateien, Echtzeit-Audio über geeignetes Protokoll statt MQTT-Audiodaten.
+- Gemeinsamer Medienordner mit begrenzten Berechtigungen; Berechtigung und tatsächliche Voice-Erkennung zuerst nachweisen.
+- Kiosk-Sicherheitsgrenzen und Benachrichtigungskomfort getrennt betrachten; kein ungesicherter Settings-Umweg.
+- Für HA gesprochene Durchsagen STT → Text → TTS bevorzugt, nicht Original-Audioaufnahme erforderlich. Lokaler Betrieb soweit möglich.
+- Keine sensiblen Daten/PIN/MQTT-Passwörter/Signierschlüssel im Paket. Work benötigt autorisierten GitHub-Zugriff und für spätere reale HA-/Gerätetests passende lokale Zugänge bzw. Nutzerhilfe.

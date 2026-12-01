@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- Hörwelt Phase A abgeschlossen. [Projektstatus](PROJEKTSTATUS.md), [Pflichtenheft](PFLICHTENHEFT.md), [Testprotokoll](TESTPROTOKOLL.md), [Roadmap](ROADMAP.md) und [Architektur](ARCHITEKTUR.md) dokumentieren die V0.5-Basis und den Einstieg in Phase B1.
+
 ***
 
 ## [2.0.0] - 2026-10-22

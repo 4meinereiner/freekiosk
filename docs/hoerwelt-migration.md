@@ -1,6 +1,12 @@
 # Hörwelt auf dem Samsung SM-A155F
 
-## Bestand vom 30. November 2026
+## Aktueller Stand mit V0.5
+
+Laut Übergabe wurde das produktive A15 ohne Werksreset migriert. Der alte Owner `com.freekiosk/.DeviceAdminReceiver` und das vorhandene Android-Konto wurden entfernt, `com.freekiosk.hoerwelt.v03/com.freekiosk.DeviceAdminReceiver` wurde als neuer Owner gesetzt, anschließend wurde die alte App deinstalliert. Die Bedienungshilfe wurde aktiviert und `MainActivity` als Standard-Launcher gesetzt. Owner, Launcher, Bedienungshilfe und Hintergrunddienste wurden nach dem Neustart bestätigt. Der direkte Android-Owner-Transfer war damit nicht Gegenstand der Bestätigung. V0.5 ist auf dem Gerät eingerichtet. Für den nächsten Release ist der signaturkompatible Update-Test T24 vorgesehen.
+
+Das folgende Protokoll dokumentiert den historischen Ausgangspunkt und den Weg für ein separates Testgerät. Die aktuell gültigen Schritte stehen im [Checkpoint](../PROJEKTSTATUS.md) und im [Testprotokoll](../TESTPROTOKOLL.md).
+
+## Historischer Bestand vom 30. November 2026
 
 ADB meldet für Benutzer 0 den Device Owner `com.freekiosk/.DeviceAdminReceiver`. Die installierten Basis-APKs enthalten unterschiedliche SHA-256-Zertifikatfingerabdrücke im APK-v2-Signaturblock.
 

@@ -1673,8 +1673,10 @@ class KioskModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaM
             val intent = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             activity.runOnUiThread {
                 try {
-                    activity.openParentAndroidSettings(intent)
-                    promise.resolve(true)
+                    activity.openParentAndroidSettings(intent) { error ->
+                        if (error == null) promise.resolve(true)
+                        else promise.reject("ERROR", "Failed to open Android settings", error)
+                    }
                 } catch (e: Exception) {
                     promise.reject("ERROR", "Failed to open Android settings", e)
                 }

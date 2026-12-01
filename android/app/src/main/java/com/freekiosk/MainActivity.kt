@@ -14,6 +14,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.widget.Toast
 import com.facebook.react.modules.core.DeviceEventManagerModule
 import com.facebook.react.bridge.Arguments
@@ -794,23 +795,49 @@ class MainActivity : ReactActivity() {
   }
 
   private var relockAfterAndroidSettings = false
+  private var openingAndroidSettings = false
+  private val androidSettingsHandler = Handler(Looper.getMainLooper())
 
-  internal fun openParentAndroidSettings(intent: Intent) {
+  internal fun openParentAndroidSettings(intent: Intent, onResult: (Exception?) -> Unit) {
+    check(!openingAndroidSettings && hasWindowFocus()) { "The parent settings screen is not ready" }
     val wasLocked = isTaskLocked()
-    if (wasLocked) stopLockTask()
-    try {
-      startActivity(intent)
-      relockAfterAndroidSettings = wasLocked
-    } catch (error: Exception) {
-      if (wasLocked) checkAndStartLockTask()
-      throw error
+    if (wasLocked) {
+      stopLockTask()
+      relockAfterAndroidSettings = true
     }
+    val deadline = SystemClock.uptimeMillis() + 1500L
+    openingAndroidSettings = true
+    val launchWhenUnlocked = object : Runnable {
+      override fun run() {
+        try {
+          check(!isFinishing && !isDestroyed && hasWindowFocus()) { "Hörwelt left the foreground" }
+          // Android clears the Lock Task mode state asynchronously after stopLockTask().
+          if (isTaskLocked()) {
+            check(SystemClock.uptimeMillis() < deadline) { "Android did not exit Lock Task mode" }
+            androidSettingsHandler.postDelayed(this, 40L)
+            return
+          }
+          startActivity(intent)
+        } catch (error: Exception) {
+          openingAndroidSettings = false
+          if (relockAfterAndroidSettings && !isFinishing && !isDestroyed && hasWindowFocus()) {
+            relockAfterAndroidSettings = false
+            checkAndStartLockTask()
+          }
+          onResult(error)
+          return
+        }
+        openingAndroidSettings = false
+        onResult(null)
+      }
+    }
+    launchWhenUnlocked.run()
   }
 
   override fun onResume() {
     super.onResume()
 
-    if (relockAfterAndroidSettings) {
+    if (relockAfterAndroidSettings && !openingAndroidSettings) {
       relockAfterAndroidSettings = false
       checkAndStartLockTask()
     }

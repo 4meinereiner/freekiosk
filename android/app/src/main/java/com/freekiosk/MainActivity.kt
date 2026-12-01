@@ -798,6 +798,12 @@ class MainActivity : ReactActivity() {
   private var openingAndroidSettings = false
   private val androidSettingsHandler = Handler(Looper.getMainLooper())
 
+  private fun reenterKioskAfterAndroidSettings() {
+    if (!relockAfterAndroidSettings || openingAndroidSettings) return
+    relockAfterAndroidSettings = false
+    checkAndStartLockTask()
+  }
+
   internal fun openParentAndroidSettings(intent: Intent, onResult: (Exception?) -> Unit) {
     check(!openingAndroidSettings && hasWindowFocus()) { "The parent settings screen is not ready" }
     val wasLocked = isTaskLocked()
@@ -820,9 +826,8 @@ class MainActivity : ReactActivity() {
           startActivity(intent)
         } catch (error: Exception) {
           openingAndroidSettings = false
-          if (relockAfterAndroidSettings && !isFinishing && !isDestroyed && hasWindowFocus()) {
-            relockAfterAndroidSettings = false
-            checkAndStartLockTask()
+          if (!isFinishing && !isDestroyed && hasWindowFocus()) {
+            reenterKioskAfterAndroidSettings()
           }
           onResult(error)
           return
@@ -837,10 +842,7 @@ class MainActivity : ReactActivity() {
   override fun onResume() {
     super.onResume()
 
-    if (relockAfterAndroidSettings && !openingAndroidSettings) {
-      relockAfterAndroidSettings = false
-      checkAndStartLockTask()
-    }
+    reenterKioskAfterAndroidSettings()
 
     cookieFlushHandler.removeCallbacks(cookieFlushRunnable)
     cookieFlushHandler.postDelayed(cookieFlushRunnable, COOKIE_FLUSH_INTERVAL_MS)
@@ -1091,6 +1093,7 @@ class MainActivity : ReactActivity() {
       // Cancel any pending hideSystemUI to avoid fighting with the system window
       hideSystemUIHandler.removeCallbacksAndMessages(null)
     } else {
+      reenterKioskAfterAndroidSettings()
       // Retry a lock task that was deferred because the task wasn't in the foreground
       // when checkAndStartLockTask() ran in onCreate(). Window focus gained is the most
       // reliable signal that the activity is now truly foregrounded.

@@ -52,5 +52,22 @@ Stand 01.12.2026; Baseline V0.5 (Code 57). Ergebnisse aus bisherigen Nutzerberic
 
 Historischer Nutzerbericht zu V0.4 (Code 56): Voice-Overlay und Sprachansage mit Medienabsenkung bzw. Pause funktionierten; bei +15 Minuten erschienen 13 Minuten. T11 erfasst das später bestätigte V0.5-Szenario bei global unbegrenzt. Die Prüfung mit beiden Limits, bereits überzogenem Budget und den getrennten lokalen und MQTT-Freigaben bleibt offen.
 
+## Phase B1 · Samsung Galaxy A15 (HW-013a, T03/T14/T15/T23/T24)
+
+Ausgangsstand V0.5, Code 57. Testkandidat `2.0.0-hoerwelt.6-b1`, Code 58 ([Buildlauf 46596758506](https://github.com/4meinereiner/freekiosk/actions/runs/46596758506)). Die bisherigen V0.5-Ergebnisse in der Tabelle bleiben gültig für V0.5. T23/T24 für den Kandidaten stehen zur Geräteabnahme aus.
+
+| Schritt | Aktion und erwartetes Ergebnis |
+|---|---|
+| 1 · Update | Vorher Owner, MQTT-Gerät/IDs, Hörzeit/Limits, App-Freigaben und Medien notieren. Den [signierten Testkandidaten](https://github.com/4meinereiner/freekiosk/actions/runs/46596758506/artifacts/15462871360) aus dem verlinkten Lauf verwenden. Das ZIP enthält `app-release.apk` und die Prüfsumme. Der historische Artefaktname im Workflow lautet `hoerwelt-v05-arm64`. ZIP entpacken und nach Freigabe am Testgerät `adb install -r app-release.apk` ausführen. Kein Werksreset oder erneutes Provisionieren. Bei zwei angeschlossenen Geräten `adb -s SERIENNUMMER …` verwenden. Mit `adb shell dumpsys package com.freekiosk.hoerwelt.v03` den neuen Versionscode 58 prüfen. Bisheriger Owner, Daten und MQTT-Gerät müssen erhalten bleiben. |
+| 2 · Lock Task und Leiste | Im Kindermodus und in Voice von oben wischen, bei ausgeblendeter Statusleiste zweimal. Die Benachrichtigungsliste muss sich öffnen und eine erwartete Testbenachrichtigung anzeigen. Für diesen Versuch in den PIN-geschützten Kiosk-Optionen „Benachrichtigungen zulassen“ einschalten. Bei Diagnose per USB: `adb shell dumpsys activity activities` auf `LOCKED` und `adb shell dpm list-owners` auf den bestehenden Hörwelt-Owner prüfen. |
+| 3 · Einstellungen blockiert | Zahnrad, langen Druck auf WLAN/Bluetooth und Einstellungen-Verweise aus einer erlaubten App oder Benachrichtigung prüfen, soweit die Elemente auf dem Samsung angeboten werden. Android-Einstellungen dürfen im Kindermodus nie erscheinen. Den Test auf der Hörwelt-Startseite und nach Wechsel in mindestens eine Medien-App durchführen. |
+| 4 · WLAN und Medien | Im Hörwelt-Mehrfach-App-Raster „WLAN“ antippen. WLAN ausschalten, lokale Voice-Wiedergabe und Hörzeitlimit prüfen, WLAN wieder einschalten. Das bekannte WLAN sowie MQTT in Home Assistant sollen wieder verbinden. Benachrichtigungsleiste, Uhr/Akku (bei freigegebenen Systeminfos), vorhandene Bluetooth-Kopfhörer und Medienregelung prüfen. Neu-Pairing separat prüfen, da One UI dafür einen Settings-Dialog verwenden kann. |
+| 5 · Elternzugang | Am Elternzugang falschen PIN ausprobieren, danach mit gültigem PIN die Hörwelt-Einstellungen und dort die System-Einstellungen öffnen. Mit Zurück oder Home zu Hörwelt zurückkehren, Elternbereich verlassen und Schritt 3 wiederholen. Die Sperre muss erneut gelten. |
+| 6 · Neustart | Samsung mit WLAN an und anschließend einmal mit WLAN aus neu starten. Sobald die Bedienoberfläche verfügbar ist, Schritte 2–4 wiederholen. Während des Startens ebenfalls beobachten, ob sich Einstellungen über die Leiste öffnen lassen. Sicherstellen, dass HOME und Hörwelt-Dienste wieder aktiv sind. |
+
+Für jeden Fehler Android-/One-UI-Version, App/Ansicht, beobachtetes Verhalten und tatsächlichen Lock-Task-Status notieren. Falls One UI native Schnellkacheln ausblendet, zählt der Hörwelt-WLAN-Schalter als vorgesehener Bedienweg. Eine fehlende Benachrichtigungsleiste, ein nicht schaltbares WLAN oder ein erreichbares Settings-Fenster ist ein offen zu dokumentierender Befund.
+
+Automatisierter Stand dieses Kandidaten: 38/38 JavaScript-Tests (acht Suiten), einschließlich beider WLAN-Schalter-Tests. `:app:testReleaseUnitTest` erfolgreich, einschließlich Tests der Settings-Allowlist und der API-abhängigen Lock-Task-Flags. CI hat APK-Signatur, Produktivpaket und Kiosk-Komponenten bestätigt. Im Buildprotokoll ist VersionCode 58 belegt.
+
 ## Ergebnisvorlage je Build
 Datum, Commit, VersionCode, Gerät/Android-Version, Test-ID, Voraussetzungen, Aktion, Soll, Ist, Ergebnis, Nachweis (Log/Screenshot/Nutzerbericht), Regression/Blocker. Für automatisierte Tests zusätzlich Befehl, Exitcode und relevante Ausgabe. Kein pauschales „alles bestanden“.

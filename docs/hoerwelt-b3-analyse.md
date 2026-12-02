@@ -51,3 +51,7 @@ App-Update behält Regeln und Zähler. Paketentfernung macht die App unverfügba
 | B3.4 · Hardware-Abnahme | [T29 vollständig](../TESTPROTOKOLL.md#t29--universelle-app-zeitverwaltung-hw-029) auf beiden Samsung. Tests aus B1 und B2 im betroffenen Umfang wiederholen. Keine Sperrwirkung oder Stabilität aus einer reinen Quellcodeprüfung ableiten. |
 
 **Erster konkreter Schritt bei Gerätezugang:** Nach B1 ein kurzes Messprotokoll für Voice, Spiel und Kalender erstellen. Accessibility-Fenster, Usage Events, Keyguard und tatsächliche Vordergrund-App über Display aus/an und App-Wechsel vergleichen. Danach Schnittstelle und Fixtures für den gemeinsamen Regelpfad festlegen.
+
+## B3.0 · Erste Gerätebefunde
+
+**B3.0-Voruntersuchung (Code 58, erstes A15):** ADB `dumpsys activity activities` meldete `de.ph1b.audiobook` und `au.com.shiftyjelly.pocketcasts` als `topResumedActivity`. `dumpsys window` meldete für Hörwelt `mCurrentFocus` und `mFocusedApp` mit `com.freekiosk.hoerwelt.v03/com.freekiosk.MainActivity`. `appops get com.freekiosk.hoerwelt.v03 GET_USAGE_STATS` ergab `default; rejectTime=...`, ein Zugriff wurde abgewiesen. Keine Berechtigung erteilt. ADB-Shell-Erkennung ist kein Nachweis appinterner Messung. Native Accessibility-/UsageEvents-Diagnose, Display/Keyguard, sonstige Apps und Grenzfälle bleiben B3.0-Aufgaben.

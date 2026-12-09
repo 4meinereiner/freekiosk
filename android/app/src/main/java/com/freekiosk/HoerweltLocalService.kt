@@ -19,7 +19,7 @@ class HoerweltLocalService : Service() {
                 getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(channel,"Hörwelt Zeitregeln",NotificationManager.IMPORTANCE_LOW))
                 Notification.Builder(this,channel)
             } else Notification.Builder(this)
-            startForeground(8404,builder.setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle("Hörwelt").setContentText("Lokale Hörzeitüberwachung").setOngoing(true).build())
+            startForeground(8404,builder.setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle("Hörwelt").setContentText("Lokale Zeitüberwachung").setOngoing(true).build())
             HoerweltMonitor.get(this).start()
             return START_STICKY
         } catch(e:Exception){android.util.Log.w("HoerweltLocal","Foreground unavailable",e);stopSelf();return START_NOT_STICKY}

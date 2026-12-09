@@ -7,5 +7,5 @@
     android:canRetrieveWindowContent="true"
     android:canTakeScreenshot="true"
     android:settingsActivity="com.freekiosk.MainActivity"
-    android:accessibilityFlags="flagDefault|flagInputMethodEditor"
+    android:accessibilityFlags="flagDefault|flagInputMethodEditor|flagRetrieveInteractiveWindows"
     android:isAccessibilityTool="true" />

@@ -674,6 +674,7 @@ class FreeKioskAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        serviceInfo = serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
         
         // On API 33+, ensure InputMethod editor flag is set for text/key injection
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -700,6 +701,10 @@ class FreeKioskAccessibilityService : AccessibilityService() {
         // immediately on anything that isn't a window switch. setForegroundPackage()
         // itself no-ops when the package is unchanged, so updateOverlays() only runs on
         // an actual app change.
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
+            event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            com.freekiosk.mqtt.HoerweltMonitor.get(this).requestRefresh()
+        }
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString()
         if (pkg.isNullOrBlank()) return

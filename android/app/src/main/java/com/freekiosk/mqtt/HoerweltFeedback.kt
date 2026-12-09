@@ -38,7 +38,7 @@ internal class HoerweltFeedback(private val context: Context) {
     private var lastBlocked = false
     private val spoken = mutableSetOf<Long>()
     private var warningDay = ""
-    fun update(key: String, seconds: Long?, playing: Boolean, blocked: Boolean, permission: Boolean) {
+    fun update(key: String, seconds: Long?, playing: Boolean, blocked: Boolean, permission: Boolean, allowSpeech: Boolean = true) {
         val now=android.os.SystemClock.elapsedRealtime()
         if (!permission) { hide(); previous=null;previousKey="";return }
         if (playing) lastPlayedAt=now
@@ -59,7 +59,7 @@ internal class HoerweltFeedback(private val context: Context) {
         val before=previous
         val thresholds=prefs.getString("feedback_thresholds","10,5,1,0").orEmpty().split(',').mapNotNull{it.toLongOrNull()?.times(60)}.toSet()
         if(seconds!=null && before!=null && seconds>before+60) spoken.removeAll{it<seconds}
-        if(prefs.getBoolean("feedback_speech",true)) {
+        if (allowSpeech && prefs.getBoolean("feedback_speech", true)) {
             if(blocked && !lastBlocked && recentlyPlaying && 0L in thresholds && spoken.add(0L)) speak("Deine Hörzeit ist für jetzt vorbei.")
             else if(playing && !blocked && seconds!=null && before!=null && key==previousKey && seconds<before) {
                 val crossed=thresholds.filter{it>0 && before>it && seconds<=it && it !in spoken}.sorted()

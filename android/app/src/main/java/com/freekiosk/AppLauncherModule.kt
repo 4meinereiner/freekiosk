@@ -28,6 +28,15 @@ class AppLauncherModule(reactContext: ReactApplicationContext) : ReactContextBas
                 promise.reject("SETTINGS_REQUIRE_PIN", "Open Android settings from the PIN-protected settings screen")
                 return
             }
+            val denial = com.freekiosk.mqtt.HoerweltMonitor.get(reactApplicationContext).launchError(packageName)
+            if (denial != null) {
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    android.widget.Toast.makeText(reactApplicationContext,
+                        com.freekiosk.mqtt.hoerweltBlockMessage(denial), android.widget.Toast.LENGTH_SHORT).show()
+                }
+                promise.reject("HOERWELT_TIME_BLOCK", denial)
+                return
+            }
             val pm = reactApplicationContext.packageManager
             val launchIntent = pm.getLaunchIntentForPackage(packageName)
 
@@ -372,6 +381,7 @@ class AppLauncherModule(reactContext: ReactApplicationContext) : ReactContextBas
                 val pm = reactApplicationContext.packageManager
                 var launchedCount = 0
                 for (packageName in apps) {
+                    if (com.freekiosk.mqtt.HoerweltMonitor.get(reactApplicationContext).launchError(packageName) != null) continue
                     try {
                         pm.getPackageInfo(packageName, 0)
                         val launchIntent = pm.getLaunchIntentForPackage(packageName)

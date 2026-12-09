@@ -13,7 +13,9 @@ import com.freekiosk.MainActivity
 import org.json.JSONArray
 
 internal class HoerweltRemoteApps(private val context: Context) {
-    fun allowedPackages(): Set<String> = runCatching {
+    fun allowedPackages(): Set<String> = readAllowedPackages().orEmpty()
+
+    fun readAllowedPackages(): Set<String>? = runCatching {
         val keys = arrayOf("@kiosk_managed_apps", "@kiosk_display_mode", "@kiosk_external_app_mode",
             "@kiosk_external_app_package")
         val values = readHoerweltSettings(context, *keys)
@@ -21,13 +23,15 @@ internal class HoerweltRemoteApps(private val context: Context) {
         buildSet {
             for (i in 0 until apps.length()) {
                 val entry = apps.getJSONObject(i)
-                if (entry.optBoolean("showOnHomeScreen")) add(entry.optString("packageName"))
+                if (entry.optBoolean("showOnHomeScreen") || entry.optBoolean("launchOnBoot") || entry.optBoolean("keepAlive")) add(entry.optString("packageName"))
             }
             if (values[keys[1]] == "external_app" && values[keys[2]] != "multi") {
                 values[keys[3]]?.let { add(it) }
             }
         }.filterTo(mutableSetOf(), HoerweltMediaControl::validPackage)
-    }.getOrDefault(emptySet())
+    }.getOrNull()
+
+    fun installed(pkg: String): Boolean = context.packageManager.getLaunchIntentForPackage(pkg) != null
 
     fun canAdvertise(packageName: String, observed: Set<String>): Boolean {
         val pm = context.packageManager

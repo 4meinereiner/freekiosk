@@ -926,7 +926,7 @@ class MainActivity : ReactActivity() {
     if (isExternalAppMode && !isMultiAppMode && !isVoluntaryReturn && kioskEnabled && backButtonMode == "immediate") {
       // Relaunch the external app directly if possible
       val targetPkg = externalAppPackage
-      if (targetPkg != null) {
+      if (targetPkg != null && com.freekiosk.mqtt.HoerweltMonitor.get(this).launchError(targetPkg) == null) {
         DebugLog.d("MainActivity", "External app mode involuntary return — relaunching $targetPkg directly")
         try {
           val launchIntent = packageManager.getLaunchIntentForPackage(targetPkg)

@@ -2,6 +2,7 @@ package com.freekiosk.mqtt
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSession
@@ -15,8 +16,7 @@ import com.freekiosk.HoerweltMediaListener
 import com.freekiosk.MainActivity
 import org.json.JSONObject
 import org.json.JSONArray
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.util.TimeZone
 import java.util.Locale
 
 /**
@@ -38,7 +38,7 @@ internal class HoerweltMonitor(
     private var allowControl = false
     fun attach(client: KioskMqttClient, prefix: String, control: Boolean) = handler.post {
         mqtt = client; discoveryPrefix = prefix; allowControl = control
-        advertised.clear(); openAdvertised.clear(); deviceAdvertised = false; requestRefresh()
+        advertised.clear(); openAdvertised.clear(); deviceAdvertised = false; lastPublished = -5_000L; requestRefresh()
     }
     fun detach(client: KioskMqttClient?) = handler.post { if (mqtt === client) mqtt = null }
     private val handler = Handler(Looper.getMainLooper())
@@ -47,30 +47,45 @@ internal class HoerweltMonitor(
     private val prefs = context.getSharedPreferences("hoerwelt_media_v02", Context.MODE_PRIVATE)
     private val rules = HoerweltRules(prefs)
     private val feedback = HoerweltFeedback(context)
+    private val foreground = HoerweltForeground(context)
+    private var sample: Sample? = null
+    private var lastExit = -5_000L
+    private var lastExitReason: String? = null
+    private var lastConfirmedPackage: String? = null
+    private var lastPublished = -5_000L
+    private var observation = foreground.read()
+    private var permissionAvailable = false
     private val remoteApps = HoerweltRemoteApps(context)
     private val openAdvertised = mutableSetOf<String>()
     private var lastPlayingPackage: String? = null
     private val known = prefs.getStringSet("packages", emptySet())!!.filter { HoerweltMediaControl.validPackage(it) }.toMutableSet()
     private val advertised = mutableSetOf<String>()
-    private val previous = mutableMapOf<String, Sample>()
     private val registrations = mutableMapOf<MediaSession.Token, Pair<MediaController, MediaController.Callback>>()
     private val lastPause = mutableMapOf<String, Long>()
     private var running = false
     private var eventPending = false
-    private var devicePrevious: Sample? = null
     private var deviceAdvertised = false
     private var listening = false
-    private data class Sample(val at: Long, val playing: Boolean)
+    private data class Sample(
+        val time: HoerweltBudget.Clock,
+        val hearing: Map<String, Map<MediaSession.Token, Long>>,
+        val visible: String?,
+        val screenCategory: TimeCategory?
+    )
+    init {
+        val established = setOf("de.ph1b.audiobook", "au.com.shiftyjelly.pocketcasts",
+            "de.ard.audiothek", "com.amazon.mp3", "com.spotify.music")
+        rules.migrate(known + remoteApps.allowedPackages().intersect(established))
+    }
     private val activeListener = MediaSessionManager.OnActiveSessionsChangedListener { requestRefresh() }
     private val tick = object : Runnable {
         override fun run() {
             if (!running) return
             try { refresh() } catch (e: Exception) {
                 android.util.Log.w("HoerweltMonitor", "Refresh failed", e)
-                previous.clear()
-                devicePrevious = null
+                sample = null
             } finally {
-                if (running) handler.postDelayed(this, 5000L)
+                if (running) handler.postDelayed(this, 1000L)
             }
         }
     }
@@ -91,17 +106,17 @@ internal class HoerweltMonitor(
         handler.removeCallbacks(tick)
         handler.removeCallbacks(eventTick)
         eventPending = false
-        devicePrevious = null
+        sample = null
         if (listening) runCatching { manager.removeOnActiveSessionsChangedListener(activeListener) }
         listening = false
         registrations.values.forEach { (c, cb) -> runCatching { c.unregisterCallback(cb) } }
         registrations.clear()
-        previous.clear()
     }
     fun onConnected() = handler.post {
         advertised.clear()
         openAdvertised.clear()
         deviceAdvertised = false
+        lastPublished = -5_000L
         requestRefresh()
     }
     fun requestRefresh() {
@@ -111,33 +126,77 @@ internal class HoerweltMonitor(
         }
     }
 
-    private fun day(): String = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
+    private fun clock() = HoerweltBudget.Clock(SystemClock.elapsedRealtime(), System.currentTimeMillis(), TimeZone.getDefault())
+    private fun day() = HoerweltBudget.accountingDay(clock().date, prefs.getString("latest_time_day", "").orEmpty())
     private fun label(pkg: String): String = try {
         val pm = context.packageManager
         pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
     } catch (_: Exception) { pkg }
-    private fun used(pkg: String, today: String): Long =
-        if (prefs.getString("day:$pkg", "") == today) prefs.getLong("used:$pkg", 0L) else 0L
-    private fun limit(pkg: String): Int = prefs.getInt("limit:$pkg", 0)
-    private fun manual(pkg: String): Boolean = prefs.getBoolean("blocked:$pkg", false)
-    private fun deviceUsed(today: String): Long =
-        if (prefs.getString("device_day", "") == today) prefs.getLong("device_used", 0L) else 0L
     private fun deviceMissing(today: String): Long =
-        if (prefs.getString("device_day", "") == today) prefs.getLong("device_missing", 0L) else 0L
-    private fun deviceLimit(): Int = prefs.getInt("device_limit", 0)
-    private fun deviceManual(): Boolean = prefs.getBoolean("device_blocked", false)
-    private fun deviceBlocked(): Boolean = rules.reasons(null,day(),deviceUsed(day())).isNotEmpty()
-    private fun blocked(pkg:String):Boolean = rules.playbackSeconds(pkg,day()) == 0L
-    fun localSnapshot():JSONObject {
-        val today=day()
-        fun scope(pkg:String?):JSONObject=rules.fields(JSONObject().put("package",pkg?:"").put("app",if(pkg==null)"Alle Medien" else label(pkg)).put("blocked",rules.manual(pkg)).put("limit_minutes",rules.base(pkg)).put("listened_seconds",rules.used(pkg,today)/1000),pkg,today,rules.used(pkg,today))
-        return JSONObject().put("device",scope(null)).put("apps",JSONArray(known.sorted().map{scope(it)})).put("day",today)
-            .put("mqtt_topic",mqtt?.deviceTopicPrefix.orEmpty()).put("last_command",lastCommand)
-            .put("gap_seconds",deviceMissing(today)/1000)
-            .put("permission",runCatching{HoerweltMediaControl.sessions(context);true}.getOrDefault(false)).put("monitor_running",running)
-            .put("mqtt_connected",mqtt?.isConnected()==true).put("overlay",prefs.getBoolean("feedback_overlay",true)).put("speech",prefs.getBoolean("feedback_speech",true))
-            .put("thresholds",prefs.getString("feedback_thresholds","10,5,1,0")).put("overlay_permission",android.provider.Settings.canDrawOverlays(context))
+        if (prefs.getString("gap_day", prefs.getString("device_day", "")) == today)
+            prefs.getLong("device_missing", 0L) else 0L
+
+    private fun decision(pkg: String, today: String, mediaAccess: Boolean = permissionAvailable): TimeDecision {
+        val base = rules.decision(pkg, today)
+        if (!rules.needsObservation(pkg, today)) return base
+        val missing = when (rules.category(pkg)) {
+            TimeCategory.HEARING -> if (!mediaAccess) "media_access_required" else null
+            TimeCategory.SCREEN, TimeCategory.EXEMPT ->
+                if (!com.freekiosk.FreeKioskAccessibilityService.isRunning()) "foreground_access_required" else null
+        }
+        return if (missing == null) base else TimeDecision(0, base.reasons + missing)
     }
+
+    /** Used by React, notification/app transitions and the native launch paths. */
+    fun launchError(pkg: String): String? {
+        val allowed = remoteApps.allowedPackages()
+        if (pkg !in allowed) return if (isRestrictedKiosk(context)) "app_not_allowed" else null
+        val permission = runCatching { HoerweltMediaControl.sessions(context) }.isSuccess
+        return decision(pkg, day(), permission).reasons.firstOrNull()
+    }
+
+    private fun scopeState(scope: String?, today: String, installed: Boolean = true): JSONObject {
+        val app = scope != null && scope != SCREEN_SCOPE
+        val state = JSONObject().put("package", if (app) scope else "").put("app", when (scope) {
+            null -> "Hörzeit"
+            SCREEN_SCOPE -> "Bildschirmzeit"
+            else -> label(scope)
+        }).put("blocked", rules.manual(scope)).put("limit_minutes", rules.base(scope))
+            .put("used_seconds", rules.used(scope, today) / 1000)
+            .put("listened_seconds", if (scope == SCREEN_SCOPE) 0 else rules.listened(scope, today) / 1000)
+            .put("installed", installed)
+        if (scope != null && app) {
+            val result = decision(scope, today)
+            state.put("category", rules.category(scope).wire)
+                .put("usage_active", sample?.visible == scope || sample?.hearing?.containsKey(scope) == true)
+                .put("combined_remaining_seconds", result.remaining ?: JSONObject.NULL)
+                .put("playback_seconds", result.remaining ?: JSONObject.NULL)
+                .put("combined_block_reasons", JSONArray(result.reasons))
+        }
+        return rules.fields(state, scope, today, rules.used(scope, today))
+    }
+
+    fun localSnapshot(): JSONObject {
+        val today = day()
+        val active = foreground.read(includeUsageHint = true)
+        val pkg = active.packageName
+        val allowed = remoteApps.allowedPackages().filter(remoteApps::installed).sorted()
+        return JSONObject().put("device", scopeState(null, today)).put("screen", scopeState(SCREEN_SCOPE, today))
+            .put("apps", JSONArray(allowed.map { scopeState(it, today) })).put("day", today)
+            .put("foreground", JSONObject().put("package", pkg ?: JSONObject.NULL).put("source", active.source)
+                .put("reliable", active.reliable).put("interactive", active.interactive).put("locked", active.locked)
+                .put("accessibility", active.accessibility).put("usage_access", active.usageAccess)
+                .put("last_confirmed_app", lastConfirmedPackage ?: JSONObject.NULL)
+                .put("last_exit_reason", lastExitReason ?: JSONObject.NULL)
+                .put("category", pkg?.takeIf { it in allowed }?.let { rules.category(it).wire } ?: JSONObject.NULL)
+                .put("block_reasons", JSONArray(pkg?.takeIf { it in allowed }?.let { decision(it, today).reasons } ?: emptyList<String>())))
+            .put("mqtt_topic", mqtt?.deviceTopicPrefix.orEmpty()).put("last_command", lastCommand)
+            .put("gap_seconds", deviceMissing(today) / 1000).put("permission", permissionAvailable).put("monitor_running", running)
+            .put("mqtt_connected", mqtt?.isConnected() == true).put("overlay", prefs.getBoolean("feedback_overlay", true))
+            .put("speech", prefs.getBoolean("feedback_speech", true)).put("thresholds", prefs.getString("feedback_thresholds", "10,5,1,0"))
+            .put("overlay_permission", android.provider.Settings.canDrawOverlays(context))
+    }
+
     fun localFeedback(params:JSONObject):JSONObject {
         val edit=prefs.edit()
         if(params.has("overlay"))edit.putBoolean("feedback_overlay",params.getBoolean("overlay"))
@@ -165,8 +224,8 @@ internal class HoerweltMonitor(
     private fun guardedTransport(params: JSONObject?, pkg: String, session: MediaController?, allowed: Set<String>): JSONObject {
         val action = params?.optString("action").orEmpty().trim().lowercase(Locale.ROOT)
         if (!HoerweltMediaControl.validPackage(pkg) || pkg !in allowed) return commandError(params, "app_not_allowed", pkg)
-        if (action !in setOf("pause", "stop", "status") && !rules.allowsRemoteStart(pkg, day())) {
-            return commandError(params, "playback_blocked", pkg)
+        if (action !in setOf("pause", "stop", "status")) {
+            launchError(pkg)?.let { return commandError(params, "playback_blocked", pkg).put("reason", it) }
         }
         // Scope validation and dispatch both use the same normalized package and session.
         return HoerweltMediaControl.targeted(context, params, session)
@@ -210,7 +269,7 @@ internal class HoerweltMonitor(
         if (!HoerweltMediaControl.validPackage(pkg) || pkg !in remoteApps.allowedPackages()) {
             return commandError(params, "app_not_allowed", pkg)
         }
-        if (!rules.allowsRemoteStart(pkg, day())) return commandError(params, "playback_blocked", pkg)
+        launchError(pkg)?.let { return commandError(params, "playback_blocked", pkg).put("reason", it) }
         val error = remoteApps.open(pkg, launcher)
         if (error != null) return commandError(params, error, pkg)
         return JSONObject().put("executed", true).put("confirmed", false).put("package", pkg)
@@ -227,17 +286,42 @@ internal class HoerweltMonitor(
         })).put("package", session?.packageName ?: JSONObject.NULL)
             .put("app", session?.let { label(it.packageName) } ?: JSONObject.NULL)
             .put("allow_control", allowControl)
-            .put("play_allowed", session?.let { rules.allowsRemoteStart(it.packageName, today) } ?: false)
+            .put("play_allowed", session?.let { !decision(it.packageName, today, sessions != null).blocked } ?: false)
     }
 
-    fun policy(params:JSONObject?,source:String="ha"):JSONObject {
-        val pkg=if(params?.optString("scope")=="device")null else params?.optString("package").orEmpty()
-        val action=params?.optString("action").orEmpty()
-        val result=JSONObject().put("package",pkg?:"").put("action",action).put("scope",if(pkg==null)"device" else "app")
-        val error=if(pkg!=null && !known.contains(pkg))"unknown_app" else rules.change(pkg,action,params?.optString("value").orEmpty(),day(),source,if(params?.has("revision")==true)params.optLong("revision",-1) else null)
-        if(error!=null)return result.put("executed",false).put("confirmed",false).put("error",error)
+    fun policy(params: JSONObject?, source: String = "ha"): JSONObject {
+        val scope = when (params?.optString("scope")) {
+            "device" -> null
+            "screen" -> SCREEN_SCOPE
+            else -> params?.optString("package").orEmpty()
+        }
+        val action = params?.optString("action").orEmpty()
+        val result = JSONObject().put("package", if (scope == SCREEN_SCOPE) "" else scope.orEmpty())
+            .put("action", action).put("scope", when (scope) { null -> "device"; SCREEN_SCOPE -> "screen"; else -> "app" })
+        val value = params?.optString("value").orEmpty()
+        val error = when {
+            scope != null && scope != SCREEN_SCOPE && scope !in remoteApps.allowedPackages() -> "unknown_app"
+            action == "category" && value == TimeCategory.HEARING.wire && scope != null &&
+                scope !in known && !remoteApps.canAdvertise(scope, emptySet()) -> "media_support_unconfirmed"
+            else -> {
+                if (running) refresh()
+                val changed = rules.change(scope, action, value, day(), source,
+                    if (params?.has("revision") == true) params.optLong("revision", -1) else null)
+                if (changed == null && action == "category") {
+                    sample = sample?.let { before ->
+                        before.copy(hearing = before.hearing - scope.orEmpty(),
+                            visible = before.visible.takeUnless { it == scope })
+                    }
+                }
+                changed
+            }
+        }
+        if (error != null) return result.put("executed", false).put("confirmed", false).put("error", error)
+        lastPublished = -5_000L
         requestRefresh()
-        return result.put("executed",true).put("confirmed",true).put("revision",rules.revision(pkg)).put("blocked",if(pkg==null)deviceBlocked() else blocked(pkg))
+        val blocked = if (scope == null || scope == SCREEN_SCOPE) rules.reasons(scope, day(), rules.used(scope, day())).isNotEmpty()
+            else decision(scope, day()).blocked
+        return result.put("executed", true).put("confirmed", true).put("revision", rules.revision(scope)).put("blocked", blocked)
     }
 
     private fun syncCallbacks(sessions: List<MediaController>) {
@@ -260,8 +344,79 @@ internal class HoerweltMonitor(
         }
     }
 
+    private fun recordUsage(current: Sample, today: String) {
+        val before = sample
+        val edit = prefs.edit()
+        val latest = prefs.getString("latest_time_day", "").orEmpty()
+        if (today != latest) edit.putString("latest_time_day", today)
+        fun credits(continuous: Boolean): Map<String, Long> {
+            if (before == null) return emptyMap()
+            val split = HoerweltBudget.credits(before.time, current.time, continuous)
+            // While the local clock is behind its last accepted day, retain the current budget.
+            return split.entries.groupBy { HoerweltBudget.accountingDay(it.key, latest) }
+                .mapValues { (_, entries) -> entries.sumOf { it.value } }
+        }
+        if (before != null) {
+            var anyHearing = false
+            var anyContinuous = false
+            for ((pkg, tokens) in current.hearing) {
+                val prior = before.hearing[pkg] ?: continue
+                val sameSessions = tokens.keys.intersect(prior.keys)
+                if (sameSessions.isEmpty()) continue
+                val continuous = sameSessions.any { token ->
+                    val timestamp = tokens[token] ?: 0L
+                    timestamp > 0 && timestamp == prior[token] && timestamp <= before.time.elapsed
+                }
+                val time = credits(continuous)
+                rules.addUsage(edit, pkg, time)
+                rules.addUsage(edit, pkg, time, hearingOnly = true)
+                anyHearing = true
+                anyContinuous = anyContinuous || continuous
+            }
+            if (anyHearing) rules.addUsage(edit, null, credits(anyContinuous))
+            if (before.hearing.isNotEmpty() && !anyContinuous &&
+                current.time.elapsed - before.time.elapsed > 15_000L) {
+                edit.putString("gap_day", today)
+                    .putLong("device_missing", deviceMissing(today) + current.time.elapsed - before.time.elapsed)
+            }
+            val visible = current.visible
+            if (visible != null && visible == before.visible && current.screenCategory == before.screenCategory) {
+                val time = credits(false)
+                rules.addUsage(edit, visible, time)
+                if (current.screenCategory == TimeCategory.SCREEN) rules.addUsage(edit, SCREEN_SCOPE, time)
+            }
+        }
+        if (today != latest) check(edit.commit()) { "Day rollover not persisted" } else edit.apply()
+        sample = current
+    }
+
+    private fun enforceForeground(allowed: Set<String>, today: String, now: Long) {
+        val active = observation
+        if (!active.kiosk || !active.interactive || active.locked) return
+        val pkg = active.packageName
+        val reason = when {
+            pkg == context.packageName -> null
+            active.source == "multiple_windows" -> "multiple_windows"
+            !active.reliable && allowed.any { rules.needsObservation(it, today) } -> "foreground_unconfirmed"
+            pkg != null && pkg !in allowed -> "app_not_allowed"
+            pkg != null -> decision(pkg, today).reasons.firstOrNull()
+            else -> null
+        }
+        if (reason == null || now - lastExit < 2_500L) return
+        lastExit = now
+        lastExitReason = reason
+        val shown = hoerweltBlockMessage(reason)
+        runCatching {
+            MainActivity.blockAutoRelaunch = true
+            context.startActivity(Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .putExtra("voluntaryReturn", true))
+            android.widget.Toast.makeText(context, shown, android.widget.Toast.LENGTH_SHORT).show()
+        }.onFailure { android.util.Log.w("HoerweltMonitor", "Return to Hörwelt denied", it) }
+    }
+
     private fun refresh() {
-        val sessions: List<MediaController>? = try {
+        val sessions = try {
             val found = HoerweltMediaControl.sessions(context)
             if (!listening) {
                 manager.addOnActiveSessionsChangedListener(activeListener, listener, handler)
@@ -273,122 +428,126 @@ internal class HoerweltMonitor(
             listening = false
             null
         }
+        permissionAvailable = sessions != null
         syncCallbacks(sessions.orEmpty())
-        val byApp = sessions.orEmpty().filter { HoerweltMediaControl.validPackage(it.packageName) }.groupBy { it.packageName }
-        if (known.addAll(byApp.keys)) prefs.edit().putStringSet("packages", known.toSet()).apply()
-        val now = SystemClock.elapsedRealtime()
-        val calendar = java.util.Calendar.getInstance()
-        val wallTime = calendar.timeInMillis
-        val today = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply { timeZone = calendar.timeZone }.format(calendar.time)
-        calendar.set(java.util.Calendar.HOUR_OF_DAY, 0)
-        calendar.set(java.util.Calendar.MINUTE, 0)
-        calendar.set(java.util.Calendar.SECOND, 0)
-        calendar.set(java.util.Calendar.MILLISECOND, 0)
-        val sinceMidnight = wallTime - calendar.timeInMillis
-        // MediaSession timestamps share elapsedRealtime's time base and survive screen sleep.
-        fun continuous(group: Collection<MediaController>, since: Long) = group.any {
-            val state = it.playbackState
-            state != null && state.state == PlaybackState.STATE_PLAYING && state.lastPositionUpdateTime in 1L..since
+        val configured = remoteApps.readAllowedPackages()
+        val allowed = configured.orEmpty().filterTo(mutableSetOf(), remoteApps::installed)
+        val byApp = sessions.orEmpty().filter { it.packageName in allowed }.groupBy { it.packageName }
+        val verifiedMedia = byApp.filterValues { group -> group.any { it.playbackState != null } }.keys
+        if (known.addAll(verifiedMedia)) prefs.edit().putStringSet("packages", known.toSet()).apply()
+        observation = foreground.read()
+        observation.packageName?.takeIf { observation.reliable && it in allowed }?.let { lastConfirmedPackage = it }
+        val time = clock()
+        val today = HoerweltBudget.accountingDay(time.date, prefs.getString("latest_time_day", "").orEmpty())
+        val visible = observation.packageName?.takeIf {
+            observation.reliable && it in allowed && rules.category(it) != TimeCategory.HEARING
         }
-        val devicePlaying = HoerweltTime.unionPlaying(byApp.values.map { group ->
-            group.any { it.playbackState?.state == PlaybackState.STATE_PLAYING }
-        })
-        var deviceTotal = deviceUsed(today)
-        var missing = deviceMissing(today)
-        val dp = devicePrevious
-        if (sessions != null && dp != null) {
-            val confirmed = continuous(byApp.values.flatten(), dp.at)
-            deviceTotal += HoerweltTime.todayCredit(dp.playing, now - dp.at, sinceMidnight, confirmed)
-            if (!confirmed) missing += minOf(sinceMidnight, HoerweltTime.missingMs(dp.playing, now - dp.at))
-        }
-        if (deviceTotal != deviceUsed(today) || missing != deviceMissing(today) || prefs.getString("device_day", "") != today) {
-            prefs.edit().putString("device_day", today).putLong("device_used", deviceTotal).putLong("device_missing", missing).apply()
-        }
-        devicePrevious = if (sessions == null) null else Sample(now, devicePlaying)
-        val globalBlock = rules.reasons(null,today,deviceTotal).isNotEmpty()
-        val client = mqtt
-        if (client != null && client.isConnected()) {
-            val allowed = remoteApps.allowedPackages()
-            if (allowControl) {
-                openAdvertised.retainAll(allowed)
-                for (pkg in allowed) {
-                    if (pkg !in openAdvertised && remoteApps.canAdvertise(pkg, known)) {
-                        publishOpenDiscovery(client, pkg)
-                        openAdvertised.add(pkg)
-                    }
-                }
-            }
-            client.publish("${client.deviceTopicPrefix}/media/player/state",
-                playerSnapshot(sessions, allowed, today).toString(), qos = 0, retained = false)
+        val hearing = byApp.filterKeys { rules.category(it) == TimeCategory.HEARING }.mapValues { (_, group) ->
+            group.mapNotNull { controller ->
+                val state = controller.playbackState
+                if (state?.state != PlaybackState.STATE_PLAYING) null
+                else controller.sessionToken to state.lastPositionUpdateTime
+            }.toMap()
+        }.filterValues { it.isNotEmpty() }
+        recordUsage(Sample(time, hearing, visible, visible?.let(rules::category)), today)
+        if (configured != null) enforceForeground(allowed, today, time.elapsed)
+
+        // Keep the 5 s MQTT cadence, even though foreground enforcement samples more often.
+        val client = mqtt?.takeIf { it.isConnected() && time.elapsed - lastPublished >= 5_000L }
+        if (client != null) {
+            lastPublished = time.elapsed
             if (!deviceAdvertised) {
                 publishDeviceDiscovery(client)
                 deviceAdvertised = true
             }
-            client.publish("${client.deviceTopicPrefix}/media/device/state", rules.fields(JSONObject()
-                .put("day", today).put("listened_seconds", deviceTotal / 1000)
-                .put("observed_gap_seconds", missing / 1000).put("playing", devicePlaying)
-                .put("permission", sessions != null).put("limit_minutes", deviceLimit())
-                .put("blocked", deviceManual()).put("effective_block", globalBlock),null,today,deviceTotal).toString(), qos = 0, retained = false)
+            if (configured != null) syncDiscovery(client, allowed)
+            val hearingState = scopeState(null, today).put("day", today)
+                .put("observed_gap_seconds", deviceMissing(today) / 1000).put("playing", hearing.isNotEmpty())
+                .put("permission", sessions != null)
+                .put("effective_block", rules.reasons(null, today, rules.used(null, today)).isNotEmpty())
+            client.publish("${client.deviceTopicPrefix}/media/device/state", hearingState.toString(), qos = 0, retained = false)
+            client.publish("${client.deviceTopicPrefix}/media/screen/state", scopeState(SCREEN_SCOPE, today)
+                .put("day", today).put("active", visible != null && rules.category(visible) == TimeCategory.SCREEN)
+                .put("foreground_reliable", observation.reliable).put("accessibility", observation.accessibility)
+                .toString(), qos = 0, retained = false)
+            client.publish("${client.deviceTopicPrefix}/media/player/state",
+                playerSnapshot(sessions, allowed, today).toString(), qos = 0, retained = false)
             client.publish("${client.deviceTopicPrefix}/media_monitor", JSONObject()
                 .put("permission", sessions != null).put("packages", JSONArray(known.sorted())).toString(), qos = 0, retained = false)
         }
-        var feedbackSeconds: Long? = null
-        var feedbackBlocked = false
-        val playingPackages = mutableListOf<String>()
-        for (pkg in known.sorted()) {
-            val matching = byApp[pkg].orEmpty()
-            val playing = matching.any { it.playbackState?.state == PlaybackState.STATE_PLAYING }
-            val prev = previous[pkg]
-            var total = used(pkg, today)
-            if (sessions != null && prev != null) {
-                total += HoerweltTime.todayCredit(prev.playing, now - prev.at, sinceMidnight, continuous(matching, prev.at))
-            }
-            if (total != used(pkg, today) || prefs.getString("day:$pkg", "") != today)
-                prefs.edit().putString("day:$pkg", today).putLong("used:$pkg", total).apply()
-            if (sessions == null) previous.remove(pkg) else previous[pkg] = Sample(now, playing)
 
-            val appBlock = rules.reasons(pkg,today,total).isNotEmpty()
-            val available = rules.playbackSeconds(pkg,today)
-            val isBlocked = available == 0L
-            if (playing) {
-                playingPackages.add(pkg)
-                feedbackBlocked = feedbackBlocked || isBlocked
-                feedbackSeconds=HoerweltSchedule.minRemaining(feedbackSeconds,available)
+        var feedbackSeconds: Long? = null
+        var blockedHearing = false
+        var allowedHearing = false
+        for (pkg in allowed) {
+            val matching = byApp[pkg].orEmpty()
+            val active = matching.filter { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+            val result = decision(pkg, today)
+            if (pkg in hearing) {
+                if (result.blocked) blockedHearing = true else {
+                    allowedHearing = true
+                    feedbackSeconds = HoerweltSchedule.minRemaining(feedbackSeconds, result.remaining)
+                }
             }
-            var enforcement = if (isBlocked) "waiting" else "allowed"
-            if (isBlocked && sessions == null) enforcement = "permission_required"
-            if (isBlocked && playing) {
+            var enforcement = if (result.blocked) "not_playing" else "allowed"
+            if (result.blocked && sessions == null) enforcement = "permission_required"
+            if (result.blocked && active.isNotEmpty()) {
                 enforcement = "pause_requested"
-                if (now - (lastPause[pkg] ?: -5000L) >= 2000L) {
-                    lastPause[pkg] = now
-                    for (c in matching.filter { it.playbackState?.state == PlaybackState.STATE_PLAYING }) {
-                        val actions = c.playbackState?.actions ?: 0L
+                if (time.elapsed - (lastPause[pkg] ?: -5_000L) >= 2_000L) {
+                    lastPause[pkg] = time.elapsed
+                    for (controller in active) {
+                        val actions = controller.playbackState?.actions ?: 0L
                         try {
-                            if (actions and PlaybackState.ACTION_PAUSE != 0L) c.transportControls.pause()
-                            else if (actions and PlaybackState.ACTION_STOP != 0L) c.transportControls.stop()
-                            else enforcement = "unsupported"
+                            when {
+                                actions and PlaybackState.ACTION_PAUSE != 0L -> controller.transportControls.pause()
+                                actions and PlaybackState.ACTION_STOP != 0L -> controller.transportControls.stop()
+                                else -> enforcement = "unsupported"
+                            }
                         } catch (_: Exception) { enforcement = "failed" }
                     }
                 }
-            } else if (isBlocked && sessions != null) enforcement = "not_playing"
-
-            if (client == null || !client.isConnected()) continue
+            }
+            if (client == null) continue
             val selected = HoerweltMediaControl.select(matching)
-            val data = if (selected != null) HoerweltMediaControl.snapshot(selected) else JSONObject()
+            val data = selected?.let(HoerweltMediaControl::snapshot) ?: JSONObject()
                 .put("playback", if (sessions == null) "permission_required" else if (matching.isEmpty()) "inactive" else "ambiguous")
                 .put("title", JSONObject.NULL).put("position_ms", JSONObject.NULL).put("estimated_position_ms", JSONObject.NULL)
                 .put("duration_ms", JSONObject.NULL).put("speed", JSONObject.NULL).put("supported_actions", 0)
-            data.put("package", pkg).put("app", label(pkg)).put("active", matching.isNotEmpty())
-                .put("playing", playing).put("sessions", matching.size).put("day", today).put("listened_seconds", total / 1000)
-                .put("blocked", manual(pkg)).put("effective_block", isBlocked).put("limit_minutes", limit(pkg))
-                .put("device_block", globalBlock).put("app_block", appBlock)
+            val state = scopeState(pkg, today)
+            for (key in state.keys()) data.put(key, state.get(key))
+            val globalScope = if (rules.category(pkg) == TimeCategory.SCREEN) SCREEN_SCOPE else null
+            val globalReasons = if (rules.category(pkg) == TimeCategory.EXEMPT) emptyList()
+                else rules.reasons(globalScope, today, rules.used(globalScope, today))
+            data.put("active", matching.isNotEmpty()).put("playing", active.isNotEmpty())
+                .put("sessions", matching.size).put("day", today).put("effective_block", result.blocked)
+                .put("device_block", globalReasons.isNotEmpty()).put("device_block_reasons", JSONArray(globalReasons))
+                .put("app_block", rules.reasons(pkg, today, rules.used(pkg, today)).isNotEmpty())
                 .put("enforcement", enforcement).put("permission", sessions != null)
-            rules.fields(data,pkg,today,total)
-            data.put("device_block_reasons",JSONArray(rules.reasons(null,today,deviceTotal)))
-            if (advertised.add(pkg)) publishDiscovery(client,pkg)
             client.publish("${client.deviceTopicPrefix}/media/app/$pkg/state", data.toString(), qos = 0, retained = false)
         }
-        feedback.update(today+":"+playingPackages.joinToString(","), feedbackSeconds, devicePlaying, feedbackBlocked, sessions!=null)
+        // A speech warning for a blocked app must not interrupt another still-authorized session.
+        feedback.update(today + ":" + hearing.keys.sorted().joinToString(","), feedbackSeconds, hearing.isNotEmpty(),
+            blockedHearing && !allowedHearing, sessions != null, allowSpeech = visible == null)
+    }
+
+    private val appTimeEntities = listOf("sensor" to "time_used", "sensor" to "time_remaining",
+        "binary_sensor" to "time_active", "select" to "time_category")
+
+    private fun syncDiscovery(client: KioskMqttClient, allowed: Set<String>) {
+        val trackingKey = "time_discovery:${client.deviceTopicPrefix}:$discoveryPrefix"
+        val previousApps = prefs.getStringSet(trackingKey, emptySet()).orEmpty()
+        for (pkg in previousApps - allowed) {
+            val node = HoerweltTime.discoveryNodeId("hoerwelt_${client.deviceId}_$pkg")
+            for ((kind, id) in appTimeEntities)
+                client.publish("$discoveryPrefix/$kind/$node/$id/config", "", qos = 1, retained = true)
+        }
+        advertised.retainAll(allowed)
+        openAdvertised.retainAll(allowed)
+        for (pkg in allowed) {
+            if (advertised.add(pkg)) publishDiscovery(client, pkg)
+            if (allowControl && openAdvertised.add(pkg)) publishOpenDiscovery(client, pkg)
+        }
+        if (previousApps != allowed) prefs.edit().putStringSet(trackingKey, allowed.toSet()).apply()
     }
 
     private fun publishRules(cmd:String,publish:(String,String,String,JSONObject.()->Unit)->Unit) {
@@ -401,6 +560,24 @@ internal class HoerweltMonitor(
         publish("text","schedule","Wochenplan"){put("value_template","{{ value_json.schedule }}").put("command_topic","$cmd/schedule").put("min",1).put("max",255).put("retain",false)}
         publish("text","travel","Reisemodus bis"){put("value_template","{{ value_json.travel_until }}").put("command_topic","$cmd/travel_until").put("min",1).put("max",10).put("retain",false)}
     }
+    private fun publishScreenDiscovery(client: KioskMqttClient, device: JSONObject, id: String) {
+        val prefix = client.deviceTopicPrefix
+        fun publish(kind: String, suffix: String, name: String, field: String, command: String? = null) {
+            val config = JSONObject().put("unique_id", "${id}_$suffix").put("name", name)
+                .put("device", device).put("availability_topic", client.availabilityTopic)
+                .put("state_topic", "$prefix/media/screen/state").put("value_template", "{{ value_json.$field }}")
+            if (command == null) config.put("expire_after", 30).put("unit_of_measurement", "s")
+            else config.put("command_topic", "$prefix/set/screen/$command").put("min", 0).put("max", 1440)
+                .put("step", 1).put("mode", "box").put("unit_of_measurement", "min").put("retain", false)
+            client.publish("$discoveryPrefix/$kind/$id/$suffix/config", config.toString(), qos = 1, retained = true)
+        }
+        publish("sensor", "screen_used", "Bildschirmzeit heute", "used_seconds")
+        if (allowControl) {
+            publish("number", "screen_limit", "Bildschirmzeit Tageslimit", "limit_minutes", "limit_minutes")
+            publish("number", "screen_bonus", "Bildschirmzeit Zusatzzeit", "bonus_minutes", "bonus_minutes")
+        }
+    }
+
     private fun publishDeviceDiscovery(client: KioskMqttClient) {
         val id = "freekiosk_${client.deviceId}"
         val prefix = client.deviceTopicPrefix
@@ -428,6 +605,7 @@ internal class HoerweltMonitor(
             put("payload_on", "ON").put("payload_off", "OFF").put("expire_after", 30)
         }
         publishRules("$prefix/set/device",::publish)
+        publishScreenDiscovery(client, device, id)
         if (!allowControl) return
         publish("switch", "limits_enabled", "Tageslimits aktiv") {
             put("value_template", "{{ 'ON' if value_json.limits_enabled else 'OFF' }}")
@@ -478,6 +656,19 @@ internal class HoerweltMonitor(
                 if (unit != null) put("unit_of_measurement", unit)
             }
         }
+        sensor("time_used", "App-Nutzungszeit heute", "{{ value_json.used_seconds }}", "s")
+        sensor("time_remaining", "Wirksame Restzeit", "{{ value_json.combined_remaining_seconds if value_json.combined_remaining_seconds is not none else 'None' }}", "s")
+        publish("binary_sensor", "time_active", "App-Nutzung aktiv") {
+            put("state_topic", stateTopic).put("expire_after", 30)
+            put("value_template", "{{ 'ON' if value_json.usage_active else 'OFF' }}")
+        }
+        if (allowControl) {
+            publish("select", "time_category", "Zeitkategorie") {
+                put("state_topic", stateTopic).put("value_template", "{{ value_json.category }}")
+                put("command_topic", "$cmd/category").put("retain", false)
+                put("options", JSONArray(TimeCategory.entries.map { it.wire }))
+            }
+        }
         sensor("playback", "Wiedergabestatus", "{{ value_json.playback }}")
         sensor("title", "Titel", "{{ value_json.title | default('', true) | truncate(250, true, '') }}")
         sensor("position", "Hörposition", "{{ (value_json.estimated_position_ms / 1000) | round(1) if value_json.estimated_position_ms is not none else 'None' }}", "s")
@@ -501,4 +692,11 @@ internal class HoerweltMonitor(
             put("unit_of_measurement", "min").put("mode", "box").put("retain", false)
         }
     }
+}
+
+internal fun hoerweltBlockMessage(reason: String): String = when {
+    reason.endsWith("_manual") || reason == "app_not_allowed" -> "Diese App ist gesperrt."
+    reason.endsWith("_schedule") -> "Diese App ist gerade nicht dran."
+    reason.endsWith("_daily_limit") -> "Deine Zeit für diese App ist aufgebraucht."
+    else -> "Diese App kann gerade nicht sicher überwacht werden."
 }

@@ -438,6 +438,7 @@ class BootReceiver : BroadcastReceiver() {
             val pm = context.packageManager
             for (packageName in apps) {
                 try {
+                    if (com.freekiosk.mqtt.HoerweltMonitor.get(context).launchError(packageName) != null) continue
                     // Verify app is installed first
                     try {
                         pm.getPackageInfo(packageName, 0)

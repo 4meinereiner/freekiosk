@@ -1539,7 +1539,7 @@ class OverlayService : Service() {
     private fun bringFreeKioskToFront() {
         // If we have a locked external app, relaunch it directly
         val targetPackage = lockedPackage
-        if (targetPackage != null) {
+        if (targetPackage != null && com.freekiosk.mqtt.HoerweltMonitor.get(this).launchError(targetPackage) == null) {
             try {
                 android.util.Log.i("OverlayService", "Relaunching external app directly: $targetPackage")
                 val launchIntent = packageManager.getLaunchIntentForPackage(targetPackage)

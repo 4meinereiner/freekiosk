@@ -11,7 +11,7 @@ internal object B2MqttContract {
         topic.takeIf { it.startsWith("$prefix/set/") }?.removePrefix("$prefix/set/")?.takeIf { it.isNotEmpty() }
 
     fun ignoreRetained(entity: String, mediaKey: Boolean) =
-        entity.startsWith("device/") || entity.startsWith("app/") ||
+        entity.startsWith("device/") || entity.startsWith("app/") || entity.startsWith("screen/") ||
             entity in setOf("brightness", "launch_app", "player", "media_control", "remote_playpause",
                 "media_play", "media_pause", "media_stop") || (entity == "keyboard_key" && mediaKey)
 

@@ -53,6 +53,7 @@ import { ScreenScheduleRule } from '../../types/screenScheduler';
 import { ManagedApp } from '../../types/managedApps';
 import { MediaItem, MediaFitMode, generateMediaItemId, detectMediaType } from '../../types/mediaPlayer';
 import FilePickerModule from '../../utils/FilePickerModule';
+import HoerweltParentOverview from '../../components/HoerweltParentOverview';
 import HoerweltDesignEditor from '../../components/HoerweltDesignEditor';
 import HoerweltParentsSection, {type ParentsView} from '../../components/HoerweltParentsSection';
 import ManagedAppsSection from '../../components/settings/ManagedAppsSection';
@@ -82,11 +83,17 @@ const TABS: { id: string; label: string; icon: IconName }[] = [
 ];
 
 const PARENT_AREAS = [
-  ['today', 'Tagesübersicht'], ['limits', 'Hörzeit und Bildschirmzeit'], ['apps', 'Apps und Freigaben'],
-  ['bonus', 'Zusatzzeit und Sperren'], ['schedule', 'Wochenzeitpläne'], ['design', 'Design und App-Anordnung'],
-  ['feedback', 'Sprachwarnungen und Overlay'], ['mqtt', 'Home Assistant und MQTT'],
-  ['diagnosis', 'Gerätediagnose'], ['backup', 'Sicherung und Wiederherstellung'],
-  ['system', 'System und Wartung'], ['general', 'Erweiterte technische Einstellungen'],
+  ['time', 'Zeitverwaltung', 'Tagesbudgets, Zusatzzeit, Sperren und Wochenpläne'],
+  ['apps', 'Apps und Freigaben', 'Erlaubte Apps und Sichtbarkeit auf der Startseite'],
+  ['design', 'Design und Startseite', 'Vorschau, App-Anordnung und Hintergrund'],
+  ['device', 'Gerätefunktionen', 'Display, Gerätestatus und Wartung'],
+  ['media', 'Mediensteuerung', 'Aktive Mediensitzung und Hörzeitwarnungen'],
+  ['announcements', 'Durchsagen', 'Empfang und Status von Elternansagen'],
+  ['mqtt', 'Home Assistant und MQTT', 'Verbindung und Gerätezuordnung'],
+  ['security', 'Sicherheit', 'Eltern-PIN und Kiosk-Schutz'],
+  ['diagnosis', 'Diagnose', 'Überwachung und Berechtigungen prüfen'],
+  ['backup', 'Datensicherung', 'Einstellungen sichern und wiederherstellen'],
+  ['expert', 'Erweiterte technische Einstellungen', 'FreeKiosk-Konfiguration und weitere Optionen'],
 ] as const;
 const TIME_AREAS = ['today', 'limits', 'bonus', 'schedule', 'feedback', 'diagnosis'];
 
@@ -100,6 +107,9 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
     return TABS.some((tab) => tab.id === requested) ? (requested as string) : 'parents';
   });
   
+  const [policyPackage, setPolicyPackage] = useState<string>();
+  const setPolicyApp = (pkg: string, area: 'limits' | 'bonus') => {setPolicyPackage(pkg); setActiveTab(area);};
+
   // All state from original SettingsScreen
   const [url, setUrl] = useState<string>('');
   const [pin, setPin] = useState<string>('');
@@ -1980,22 +1990,51 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
 
   const renderTab = () => {
     if (!canEdit()) return null;
-    if (TIME_AREAS.includes(activeTab)) return <HoerweltParentsSection key={activeTab} view={activeTab as ParentsView} isAuthorized={canEdit}/>;
+    if (TIME_AREAS.includes(activeTab)) return <HoerweltParentsSection key={activeTab} view={activeTab as ParentsView} isAuthorized={canEdit}
+      initialPackage={policyPackage}/>;
+    const shortcuts = (sections: ReadonlyArray<readonly [string, string, string]>) => sections.map(([id, label, detail]) =>
+      <TouchableOpacity key={id} accessibilityRole="button" onPress={() => setActiveTab(id)}
+        style={{minHeight: 52, borderRadius: 13, paddingHorizontal: 13, paddingVertical: 9, backgroundColor: '#E8EDF4'}}>
+        <Text style={{color:'#233349', fontSize: 16, fontWeight:'700'}}>{label}</Text>
+        <Text style={{color:'#425570', fontSize: 12}}>{detail}</Text>
+      </TouchableOpacity>);
     switch (activeTab) {
       case 'parents':
         return <View style={{gap: 8}}>
-          {PARENT_AREAS.map(([id, label]) => (
-            <TouchableOpacity key={id} accessibilityRole="button" onPress={() => setActiveTab(id)}
-              style={{minHeight: 48, borderRadius: 10, paddingHorizontal: 13, justifyContent: 'center', backgroundColor: '#E8EDF4'}}>
-              <Text style={{color:'#233349', fontSize: 16, fontWeight:'600'}}>{label}</Text>
-            </TouchableOpacity>
-          ))}
+          <HoerweltParentOverview apps={managedApps} onBonus={() => setActiveTab('bonus')}/>
+          {shortcuts(PARENT_AREAS)}
         </View>;
+      case 'time':
+        return <View style={{gap: 8}}>{shortcuts([
+          ['today', 'Verbrauch und Restzeiten', 'Globale und individuelle Nutzung'],
+          ['limits', 'Tageslimits und Zeitkategorien', 'Hörzeit, Bildschirmzeit und Ausnahmen'],
+          ['bonus', 'Zusatzzeit und manuelle Sperren', 'Je Gerät, Budget oder App'],
+          ['schedule', 'Wochenzeitpläne', 'Erlaubte Uhrzeiten verwalten'],
+        ])}</View>;
       case 'apps':
-        return <ManagedAppsSection managedApps={managedApps} onManagedAppsChange={setManagedApps}
-          isDeviceOwner={isDeviceOwner} showHomeScreenToggle/>;
+        return <View style={{gap: 8}}>
+          <ManagedAppsSection managedApps={managedApps} onManagedAppsChange={setManagedApps}
+            isDeviceOwner={isDeviceOwner} showHomeScreenToggle/>
+          <HoerweltParentOverview apps={managedApps} onBonus={() => setActiveTab('bonus')} appDetails onEditApp={setPolicyApp}/>
+          {shortcuts([['design', 'App-Reihenfolge und Seiten', 'Im Designeditor bearbeiten']])}
+        </View>;
       case 'design': return <HoerweltDesignEditor apps={managedApps} isAuthorized={canEdit}/>;
-      case 'mqtt': return <><HoerweltAnnouncements isAuthorized={canEdit}/><MqttSettingsSection/></>;
+      case 'device':
+        return <View style={{gap: 8}}>{shortcuts([
+          ['display', 'Anzeige', 'Helligkeit und Bildschirmverhalten'],
+          ['system', 'System und Wartung', 'Geräteverwaltung und Updates'],
+        ])}</View>;
+      case 'media':
+        return <View style={{gap: 8}}><HoerweltParentOverview apps={managedApps} onBonus={() => setActiveTab('bonus')}/>
+          {shortcuts([['feedback', 'Sprachwarnungen und Overlay', 'Rückmeldungen zu Hörzeit und Sperren']])}</View>;
+      case 'announcements': return <HoerweltAnnouncements isAuthorized={canEdit}/>;
+      case 'mqtt': return <MqttSettingsSection/>;
+      case 'expert':
+        return <View style={{gap: 8}}>{shortcuts([
+          ['general', 'Allgemeine Einstellungen', 'Sprache und Verhalten'],
+          ['dashboard', 'Dashboard-Konfiguration', 'FreeKiosk-Dashboard'],
+          ['advanced', 'Technische Optionen', 'Erweiterte FreeKiosk-Einstellungen'],
+        ])}</View>;
       case 'backup': return <BackupRestoreSection onRestoreComplete={loadSettings}/>;
       case 'system':
         return <View style={{gap: 10}}>
@@ -2412,7 +2451,7 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
       <View style={settingsStyles.header}>
         <Text style={settingsStyles.headerTitle}>Hörwelt · Elternmodus</Text>
         <View style={{flexDirection: 'row', justifyContent: 'space-between'}}>
-          {activeTab !== 'parents' && <TouchableOpacity accessibilityRole="button" onPress={() => setActiveTab('parents')}
+          {activeTab !== 'parents' && <TouchableOpacity accessibilityRole="button" onPress={() => {setPolicyPackage(undefined); setActiveTab('parents');}}
             style={{minHeight: 48, justifyContent: 'center', paddingHorizontal: 8}}><Text style={{color:'#22416A'}}>Übersicht</Text></TouchableOpacity>}
           <TouchableOpacity accessibilityRole="button" style={{minHeight: 48, justifyContent: 'center', paddingHorizontal: 8}}
             onPress={() => { revokeSettingsAccess(); navigation.reset({index: 0, routes: [{name: 'Kiosk'}]}); }}>

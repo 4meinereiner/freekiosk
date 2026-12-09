@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import {BUILTIN_THEMES, DEFAULT_DESIGN, LauncherSettings, checkedPalette} from './launcherModel';
+import {BUILTIN_THEMES, DEFAULT_DESIGN, LauncherSettings, checkedAppearance, checkedPalette} from './launcherModel';
 
 export const DESIGN_KEY = '@hoerwelt_launcher_design_v1';
 export const LOCAL_PICTURE = /^file:\/\/\/[^?#]+\/hoerwelt_design\/bild-[0-9a-f]{32}\.jpg$/;
@@ -28,6 +28,7 @@ export async function readLauncherDesign(): Promise<LauncherSettings> {
       /^\d{1,2}$/.test(id) && typeof v === 'string' && v.length <= 32));
     return {version: 1, themes, palettes, pictures, theme: key(saved.theme) ? saved.theme : DEFAULT_DESIGN.theme,
       palette: key(saved.palette) ? saved.palette : null, background: key(saved.background) ? saved.background : null,
+      ...(saved.appearance ? {appearance: checkedAppearance(saved.appearance)} : {}),
       layout: {apps, pages, columns: saved.layout?.columns === 4 ? 4 : 3,
         start: typeof saved.layout?.start === 'number' && Number.isInteger(saved.layout.start) &&
           saved.layout.start >= 0 && saved.layout.start < 24 ? saved.layout.start : 0}};
@@ -41,10 +42,14 @@ export function saveLauncherDesign(settings: LauncherSettings) {
 }
 
 export const BUILTIN_PICTURES: Record<keyof typeof BUILTIN_THEMES, number> = {
-  space: require('../assets/hoerwelt/space.jpg'),
-  adventure: require('../assets/hoerwelt/adventure.jpg'),
-  neon: require('../assets/hoerwelt/neon.jpg'),
-  comic: require('../assets/hoerwelt/comic.jpg'),
-  ocean: require('../assets/hoerwelt/ocean.jpg'),
-  modern: require('../assets/hoerwelt/modern.jpg'),
+  space: require('../assets/hoerwelt/space-c2.png'),
+  adventure: require('../assets/hoerwelt/adventure-c2.png'),
+  neon: require('../assets/hoerwelt/neon-c2.png'),
+  comic: require('../assets/hoerwelt/comic-c2.png'),
+  ocean: require('../assets/hoerwelt/ocean-c2.png'),
+  huehner: require('../assets/hoerwelt/huehner-c2.png'),
+  insekten: require('../assets/hoerwelt/insekten-c2.png'),
+  lava: require('../assets/hoerwelt/lava-c2.png'),
+  hippie: require('../assets/hoerwelt/hippie-c2.png'),
+  modern: require('../assets/hoerwelt/modern-c2.png'),
 };

@@ -14,10 +14,10 @@ type Snapshot = {device: Scope & {limits_enabled: boolean}; screen: Scope; apps:
   day: string; permission: boolean; monitor_running: boolean; mqtt_connected: boolean; mqtt_topic: string;
   last_command: string; gap_seconds: number; overlay: boolean; overlay_permission: boolean; speech: boolean; thresholds: string};
 
-export default function HoerweltParentsSection({view, isAuthorized}: {view: ParentsView; isAuthorized: () => boolean}) {
+export default function HoerweltParentsSection({view, isAuthorized, initialPackage}: {view: ParentsView; isAuthorized: () => boolean; initialPackage?: string}) {
   const [permitted, setPermitted] = useState<boolean | null>(null);
   const [data, setData] = useState<Snapshot | null>(null);
-  const [selected, setSelected] = useState('');
+  const [selected, setSelected] = useState(initialPackage ?? '');
   const [limit, setLimit] = useState('');
   const [schedule, setSchedule] = useState('off');
   const [travel, setTravel] = useState('off');

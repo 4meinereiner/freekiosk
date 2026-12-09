@@ -5,6 +5,7 @@ import HoerweltLauncher from '../src/components/HoerweltLauncher';
 import {createManagedApp} from '../src/types/managedApps';
 
 jest.mock('react-native-safe-area-context', () => ({SafeAreaProvider: 'SafeAreaProvider', SafeAreaView: 'SafeAreaView'}));
+jest.mock('../src/components/HoerweltQuickMenu', () => 'HoerweltQuickMenu');
 jest.mock('../src/components/Icon', () => 'Icon');
 jest.mock('../src/utils/AppLauncherModule', () => ({
   getAppIcon: jest.fn().mockRejectedValue(new Error('no icon')),
@@ -35,7 +36,8 @@ test('one app remains on the launcher; child sees the limit; opening a card send
   expect(launch).toHaveBeenCalledWith(pkg);
   expect(play).not.toHaveBeenCalled();
   await act(async () => press('WLAN'));
-  expect(wifi).toHaveBeenCalledTimes(1);
+  expect(wifi).not.toHaveBeenCalled();
+  expect(renderer.root.findAllByType('HoerweltQuickMenu' as any)).toHaveLength(1);
   await act(async () => {renderer.unmount();});
 });
 

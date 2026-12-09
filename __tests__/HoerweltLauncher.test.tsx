@@ -49,7 +49,7 @@ test('blocked tile gives a reason without launching an app', async () => {
   }))};
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await act(async () => {renderer = ReactTestRenderer.create(<HoerweltLauncher apps={[createManagedApp(pkg, 'Spiel')]}
-    onLaunch={launch} onWifi={jest.fn()} onParents={jest.fn()}/>);});
+    onLaunch={launch} onParents={jest.fn()}/>);});
   const tile = renderer.root.findAllByProps({accessibilityLabel: 'Spiel, Gesperrt'})
     .find(node => typeof node.props.onPress === 'function');
   expect(tile).toBeDefined();

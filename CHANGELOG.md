@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Hörwelt B3/B4 · Code 60
+
+- App-Kategorien Hörzeit, Bildschirmzeit und Ausgenommen, getrennte Gerätebudgets und ein individueller Tageszähler je Paket. Bestätigte parallele Hör-Sitzungen zählen global einmal.
+- Zusatzzeit und Schnellfreigaben werden getrennt je Budget berechnet. Verbrauch bleibt bei Kategorien- und Limitänderungen erhalten. Bestätigte Nutzung über Mitternacht wird nach lokaler Kalenderzeit getrennt.
+- Nativer Regelpfad für Starts, MQTT-Transport und beobachtete Nutzung. Diagnose für Accessibility, Nutzungszugriff, Medienzugriff und Android-Sperren. Der Elternmodus zeigt Kategorien und Sperrgründe.
+- Ergänzt MQTT-Entitäten für Bildschirmzeit und App-Nutzung unter der bestehenden Geräteidentität. Der Home-Assistant-Mediaplayer verwendet den bisherigen Datenvertrag.
+
 ### Hörwelt B2 · Code 59
 
 - MQTT-Helligkeit wird nativ gesetzt und als gelesener Android-Wert gemeldet. Ältere eingereihte Sollwerte und retained Medien-/Helligkeitsbefehle werden verworfen.

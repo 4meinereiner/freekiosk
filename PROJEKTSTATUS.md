@@ -1,5 +1,12 @@
 # Hörwelt – Projektstatus und Checkpoint
 
+## Phase B3/B4 · App-Zeit und gemeinsame Zeitregeln
+
+- **Teststand:** `2.0.0-hoerwelt.7-b34`, VersionCode 60, ARM64, Paket `com.freekiosk.hoerwelt.v03`. [Quellstand `72d6d6d`](https://github.com/4meinereiner/freekiosk/commit/72d6d6d0c91224bbf4a2d8db52b20115e6990a81).
+- **Umgesetzt:** Native Hör- und Bildschirmzeitbudgets, individueller Tageszähler und Kategorie je App, gemeinsamer Start-/Medienregelpfad, bereinigte Bonusberechnung je Umfang, lokale Tagesgrenze, Elternmodus und additive MQTT-Entitäten. Der bisherige HA-Mediaplayer-Vertrag bleibt kompatibel. Der separate Marketplace-Adapter 0.1.0 bleibt unverändert.
+- **Automatisierung und Build:** [GitHub-CI 48290180750](https://github.com/4meinereiner/freekiosk/actions/runs/48290180750) erfolgreich. 39 JavaScript-Tests in neun Suiten, drei HA-Fixtures und die Android-Release-Unit-Suite einschließlich sechs neuer B3/B4-Fälle bestanden. Signierter ARM64-Build mit Code 60, Produktivpaket, Kiosk-Komponenten und bisherigem Signaturzertifikat bestätigt. [Test-APK als ZIP mit SHA-256](https://github.com/4meinereiner/freekiosk/actions/runs/48290180750/artifacts/16277176895).
+- **Geräteabnahme steht aus:** Nächster Schritt ist der Update-Erhalt auf dem ersten Samsung und anschließend die kombinierte Abnahme auf beiden Geräten gemäß [Checkliste](docs/hoerwelt-b34-geraeteabnahme.md). Insbesondere One UI-Fenstererkennung, Wiederanlauf nach Berechtigungsentzug sowie die B1/B2-Reste sind praktisch zu prüfen. T18 bleibt praktisch zurückgestellt. Produktive Geräte und HA wurden in dieser Runde nicht verändert.
+
 ## Phase B2 · MQTT und Mediensteuerung
 
 - **Teststand:** `2.0.0-hoerwelt.6-b2`, VersionCode 59, ARM64, Paket `com.freekiosk.hoerwelt.v03`. [Quellstand `5f17680`](https://github.com/4meinereiner/freekiosk/commit/5f1768022dd3f667f2326950d03ee3ad8a1a6773); [CI-Lauf 46767113888](https://github.com/4meinereiner/freekiosk/actions/runs/46767113888).

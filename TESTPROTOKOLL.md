@@ -181,3 +181,18 @@ Automatische App-öffnen-Tasten entstehen für freigegebene Apps mit bekannter M
 **HA-Praxis 09.12.2026 (Nutzerbefund, ohne Samsung):** Adapter 0.1.0 aus dem separaten [Marketplace-Repository](https://github.com/4meinereiner/hoerwelt-ha) installiert und konfiguriert. Virtuelles Testpräfix `hoerwelt-lab/hoerwelt-0000000000000001_hw03_test`; Anzeige von Titel, App, Status, Position 12:34 / Dauer 1:00:00 und Lautstärke 40 % bestätigt. MQTT-Mitschnitt: zweimal play, next, zweimal Lautstärke 74, zweimal seek an `de.ph1b.audiobook` (1800000 und 1211000 ms); alle QoS 0, retain=false. Ursache der Doppelbefehle nicht bestimmt. Pause/Stop/previous über Adapter noch nicht im Mitschnitt bestätigt; Standardansicht bei pausiertem Status zeigt Play. Konstantes Testskript alle fünf Sekunden; keine Rückwirkung von Befehlen simuliert. Kein Nachweis Android-Ausführung, Registry-Zuordnung zu realem Gerät, ACL, zwei reale Geräte, Reconnect, Ablauf oder Marketplace-Update. [HA-Testprotokoll](https://github.com/4meinereiner/hoerwelt-ha/blob/69c1d5a6b35448e5754043bd830914a76218f90a/TESTPROTOKOLL.md).
 
 **Nutzerentscheidung 09.12.2026:** Keine zusätzliche interaktive Gerätesimulation entwickeln. B3/B4 gemeinsam auf der bestehenden nativen Zeit- und Regelarchitektur implementieren und automatisiert prüfen; verbleibende B1/B2/B3/B4-Geräteprüfungen später mit beiden Samsung nachholen. Keine vollständige Gerätefreigabe daraus ableiten. T18-Wochenfenster bleiben gemäß bisheriger Priorisierung praktisch zurückgestellt; vorhandene Wochenregeln erhalten und automatisiert gegen Regression prüfen. Keine ungefragten Berechtigungsänderungen oder produktiven HA-Eingriffe.
+
+
+## Phase B3/B4 · Testkandidat Code 60
+
+[GitHub-CI 48290180750](https://github.com/4meinereiner/freekiosk/actions/runs/48290180750) erfolgreich. 39 JavaScript-Tests in neun Suiten, drei HA-Fixtures und die Android-Release-Unit-Suite einschließlich sechs neuer B3/B4-Fälle bestanden. Signierter ARM64-Build mit Code 60, Produktivpaket, Kiosk-Komponenten und bisherigem Signaturzertifikat bestätigt. Die Praxisbefunde zu älteren Builds bleiben als Baseline erhalten.
+
+| ID | Automatisiert im Teststand | Gerätestand |
+|---|---|---|
+| T16 | Beide Seiten von Mitternacht, Verbrauch und Bonus am Folgetag, Sommer-/Winterzeit, Uhr-/Zonenwechsel, Neustart der Regelauswertung aus denselben Einstellungen, monotone Zeit und Messlücken. | Offen, einschließlich laufender realer Wiedergabe und Bildschirmnutzung über Mitternacht. |
+| T17/T19 | Globale und individuelle Budgets, Bonus nach Überziehung, MQTT-Idempotenz, Hauptschalter/Manuell, Legacy- und Kategorienwechsel, Freigabe nur bei gültigem Zustand. | Offen, einschließlich Hintergrund/ausgeschaltetem Display, zwei laufenden Hör-Apps und parallelem Spielen. |
+| T18 | Vorhandene Wochenfenster-Tests plus Regression Hauptschalter aus mit Zeitplan und manueller Sperre. | Zurückgestellt. |
+| T29 | Migration aus vorhandenen Zählerwerten, Kategorien, bestätigte Vordergrundzustände, gleichbleibende MediaSession-Identität, Dauer begrenzter und kontinuierlich bestätigter Intervalle. | T29a–h offen. Accessibility und Geräteverhalten bei fehlender Beobachtung, native Durchsetzung und MQTT auf zwei Geräten am Samsung prüfen. |
+| B1/B2 | Bestehende Android-, JS- und HA-Fixtures im CI-Lauf. APK-Manifest und Signatur geprüft. | Bisher gemeldete Gerätebefunde gelten für ihre jeweiligen Builds. Gemeinsame Regression auf Code 60 offen. |
+
+[Praktische Checkliste und erwartete Ergebnisse](docs/hoerwelt-b34-geraeteabnahme.md).

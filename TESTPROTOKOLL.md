@@ -211,3 +211,11 @@ Automatische App-öffnen-Tasten entstehen für freigegebene Apps mit bekannter M
 | T25h und B1–B4 | WLAN-Shortcut als bestehende Regression, Elternzugangs-Route und gesperrte App-Pfade im Build. Bestehende Android-/JS-/HA-Tests ausgeführt. | PIN, Benachrichtigungen/WLAN, Device Owner, Sperren, Audio und MQTT auf Hardware offen. |
 
 [Praktische Gerätecheckliste](docs/hoerwelt-c-geraeteabnahme.md)
+
+### T27 · nächste Entwicklung nach C (09.12.2026)
+
+**Nutzerentscheidung 09.12.2026:** HW-022 / Phase D (zentrale Hörspielübertragung) vorerst zurückgestellt, nicht gestrichen. Nächste Entwicklung ist Phase E / HW-025 (Durchsagen und Lautsprecher), danach Familienkalender und Familienkommunikation. Die vollständige B1–C-Geräteabnahme bleibt vor produktiver Freigabe erforderlich. Keine zusätzlichen Simulationen oder ungefragten Geräte-/HA-Eingriffe.
+
+Quellbefund Code 61: `MqttModule.kt` enthält `speakText`, `playAudio`, `stopAudio` und `playBeep`; `KioskMqttClient.kt` bildet `tts`, `audio_play`, `audio_stop`, `audio_beep` ab. `HoerweltFeedback.kt` verwendet für lokale Warnungen eine Offline-Stimme, Audio-Fokus und TTS-Callbacks. Die Legacy-Audio-URL-Funktion unterstützt Loop und hat in `playAudio` keine sichtbare B3/B4-Policy-Abfrage; sichere Budgetanbindung sämtlicher Audio-Eingänge sowie begrenzte, autorisierte Elterndurchsage, Fokus/Resume und Status sind Gegenstand von E. Keine praktische E-Prüfung in dieser Runde.
+
+Für E gezielt prüfen: Ziel 1/2/beide, Text und HA-Spracheingabe, offline/fehlende TTS-Stimme, abgelaufene/retained/doppelte Befehle, autorisierte begrenzte Durchsage trotz erschöpfter Hörzeit, gewöhnliche Audio-URL ohne Limit-Bypass, Pegel/Fokus/Stop/Fehler/Timeout, Resume nur der zuvor unterbrochenen und weiterhin erlaubten Session; Bluetooth, Display aus, parallele Bildschirmnutzung, WLAN-Verlust und beide Geräte. HA-Status unterscheidet Empfang, Wiedergabe, Abschluss und Fehler. Tests weiterhin offen.

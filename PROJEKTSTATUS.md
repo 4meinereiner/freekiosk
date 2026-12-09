@@ -1,5 +1,11 @@
 # Hörwelt – Projektstatus und Checkpoint
 
+## Nächster Entwicklungsschritt · E
+
+**Nutzerentscheidung 09.12.2026:** HW-022 / Phase D (zentrale Hörspielübertragung) vorerst zurückgestellt, nicht gestrichen. Nächste Entwicklung ist Phase E / HW-025 (Durchsagen und Lautsprecher), danach Familienkalender und Familienkommunikation. Die vollständige B1–C-Geräteabnahme bleibt vor produktiver Freigabe erforderlich. Keine zusätzlichen Simulationen oder ungefragten Geräte-/HA-Eingriffe.
+
+Quellbefund Code 61: `MqttModule.kt` enthält `speakText`, `playAudio`, `stopAudio` und `playBeep`; `KioskMqttClient.kt` bildet `tts`, `audio_play`, `audio_stop`, `audio_beep` ab. `HoerweltFeedback.kt` verwendet für lokale Warnungen eine Offline-Stimme, Audio-Fokus und TTS-Callbacks. Die Legacy-Audio-URL-Funktion unterstützt Loop und hat in `playAudio` keine sichtbare B3/B4-Policy-Abfrage; sichere Budgetanbindung sämtlicher Audio-Eingänge sowie begrenzte, autorisierte Elterndurchsage, Fokus/Resume und Status sind Gegenstand von E. Keine praktische E-Prüfung in dieser Runde.
+
 ## Phase C · Kinderoberfläche und Design
 
 - **Teststand:** `2.0.0-hoerwelt.8-c`, VersionCode 61, ARM64, Produktivpaket `com.freekiosk.hoerwelt.v03`. [Quellstand `4296ad5`](https://github.com/4meinereiner/freekiosk/commit/4296ad547a46067f1e37cca3725398bdec45d352).

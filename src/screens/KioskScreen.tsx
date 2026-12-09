@@ -1310,7 +1310,7 @@ const KioskScreen: React.FC<KioskScreenProps> = ({ navigation }) => {
       OverlayServiceModule.hideDimOverlay?.().catch(() => {});
     } else if (wasExternalAppScreensaverRef.current) {
       wasExternalAppScreensaverRef.current = false;
-      if (externalAppPackage) {
+      if (externalAppModeRef.current === 'single' && externalAppPackage) {
         launchExternalApp(externalAppPackage);
       }
     }
@@ -2304,23 +2304,7 @@ const KioskScreen: React.FC<KioskScreenProps> = ({ navigation }) => {
             console.warn('[KioskScreen] Failed to sync overlay settings for multi-app:', e);
           }
 
-          // If only one app is visible on the home screen, skip the grid and automatically launch it
-          const homeScreenApps = savedManagedApps.filter(app => app.showOnHomeScreen);
-          if (homeScreenApps.length === 1) {
-            const soleApp = homeScreenApps[0];
-            console.log('[KioskScreen] Multi-app mode with single home screen app - launching:', soleApp.packageName);
-            const blockBeforeLaunch = await KioskModule.shouldBlockAutoRelaunch();
-            if (blockBeforeLaunch || isNavigatingToPinRef.current) {
-              console.log('[KioskScreen] Skipping auto-launch (blockAutoRelaunch=' + blockBeforeLaunch + ', navigatingToPin=' + isNavigatingToPinRef.current + ')');
-              if (blockBeforeLaunch) {
-                await KioskModule.clearBlockAutoRelaunch();
-              }
-              return;
-            }
-            await launchExternalApp(soleApp.packageName, savedReturnTapCount, savedReturnTapTimeout, savedReturnMode, savedReturnButtonPosition);
-          } else {
-            console.log('[KioskScreen] Multi-app mode: showing app grid (' + homeScreenApps.length + ' apps)');
-          }
+          setIsAppLaunched(false);
         }
       } else {
         console.log('[KioskScreen] NOT launching external app - displayMode:', savedDisplayMode, 'package:', savedExternalAppPackage);
@@ -2932,14 +2916,7 @@ const KioskScreen: React.FC<KioskScreenProps> = ({ navigation }) => {
   const handleReturnToExternalApp = async (): Promise<void> => {
     // Read fresh mode from ref (most up-to-date)
     if (externalAppModeRef.current === 'multi') {
-      // Multi-app mode: if only one home screen app, re-launch it directly
-      const homeScreenApps = managedApps.filter(app => app.showOnHomeScreen);
-      if (homeScreenApps.length === 1) {
-        await launchExternalApp(homeScreenApps[0].packageName);
-      } else {
-        // Multiple apps: return to the app grid
-        setIsAppLaunched(false);
-      }
+      setIsAppLaunched(false);
     } else {
       // Single-app mode: read current package from storage (avoid stale state)
       const currentPkg = await StorageService.getExternalAppPackage();
@@ -3108,6 +3085,7 @@ const KioskScreen: React.FC<KioskScreenProps> = ({ navigation }) => {
         <ExternalAppOverlay
           externalAppPackage={externalAppPackage}
           managedApps={managedApps}
+          focused={isFocused}
           externalAppMode={externalAppMode}
           isAppLaunched={isAppLaunched}
           backButtonMode={backButtonMode}

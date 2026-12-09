@@ -10,11 +10,8 @@ import {
   SettingsButton,
   SettingsInfoBox,
   SettingsInput,
-  BackupRestoreSection,
 } from '../../../components/settings';
 import { ApiSettingsSection } from '../../../components/ApiSettingsSection';
-import { MqttSettingsSection } from '../../../components/MqttSettingsSection';
-import HoerweltParentsSection from '../../../components/HoerweltParentsSection';
 import { CertificateInfo } from '../../../utils/CertificateModule';
 import AccessibilityModule from '../../../utils/AccessibilityModule';
 import { CloudSyncService } from '../../../utils/CloudSyncService';
@@ -58,8 +55,6 @@ interface AdvancedTabProps {
   onRemoveDeviceOwner: () => void;
   kioskEnabled: boolean;
   
-  // Backup/Restore
-  onRestoreComplete?: () => void;
 }
 
 const AdvancedTab: React.FC<AdvancedTabProps> = ({
@@ -81,7 +76,6 @@ const AdvancedTab: React.FC<AdvancedTabProps> = ({
   onExitKioskMode,
   onRemoveDeviceOwner,
   kioskEnabled,
-  onRestoreComplete,
 }) => {
   const { t } = useTranslation();
   const [accessibilityEnabled, setAccessibilityEnabled] = useState(false);
@@ -436,10 +430,6 @@ const AdvancedTab: React.FC<AdvancedTabProps> = ({
       {/* REST API - Home Assistant Integration */}
       <ApiSettingsSection />
 
-      {/* MQTT - Home Assistant Integration */}
-      <HoerweltParentsSection />
-      <MqttSettingsSection />
-
       {/* Accessibility Service - Hidden in Play Store builds (BIND_ACCESSIBILITY_SERVICE policy) */}
       {enableSelfUpdate && (
       <SettingsSection title={t('advanced.accessibility.title')} icon="keyboard-outline">
@@ -503,9 +493,6 @@ const AdvancedTab: React.FC<AdvancedTabProps> = ({
         )}
       </SettingsSection>
       )}
-
-      {/* Backup & Restore */}
-      <BackupRestoreSection onRestoreComplete={onRestoreComplete} />
 
       {/* Android System Settings */}
       <SettingsSection title={t('advanced.androidSettings.title')} icon="android">

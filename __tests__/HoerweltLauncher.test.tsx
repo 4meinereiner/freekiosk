@@ -1,0 +1,59 @@
+import React from 'react';
+import ReactTestRenderer, {act} from 'react-test-renderer';
+import {Alert, NativeModules} from 'react-native';
+import HoerweltLauncher from '../src/components/HoerweltLauncher';
+import {createManagedApp} from '../src/types/managedApps';
+
+jest.mock('../src/components/Icon', () => 'Icon');
+jest.mock('../src/utils/AppLauncherModule', () => ({
+  getAppIcon: jest.fn().mockRejectedValue(new Error('no icon')),
+}));
+
+test('one app remains on the launcher; child sees the limit; opening a card sends no Play', async () => {
+  const pkg = 'de.ph1b.audiobook';
+  const launch = jest.fn();
+  const play = jest.fn();
+  NativeModules.MqttModule = {
+    hoerweltLauncherState: jest.fn().mockResolvedValue(JSON.stringify({
+      status_bar_visible: true, device: {remaining_seconds: null}, screen: {remaining_seconds: 180},
+      apps: [{package: pkg, app: 'Voice mit einem sehr langen Namen', combined_remaining_seconds: 300}],
+      player: {package: pkg, app: 'Voice', title: 'Mein Hörbuch', transport: 'play'},
+    })),
+    hoerweltLauncherTransport: play,
+  };
+  NativeModules.SystemInfoModule = {getSystemInfo: jest.fn().mockResolvedValue({battery: {level: 75}})};
+  const wifi = jest.fn();
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  await act(async () => {renderer = ReactTestRenderer.create(<HoerweltLauncher
+    apps={[createManagedApp(pkg, 'Voice')]} onLaunch={launch} onWifi={wifi} onParents={jest.fn()}/>);});
+  const press = (label: string) => renderer.root.findAllByProps({accessibilityLabel: label})
+    .find(node => typeof node.props.onPress === 'function')?.props.onPress();
+  expect(renderer.root.findAllByProps({accessibilityLabel: 'Voice mit einem sehr langen Namen, Noch 5 Min.'}).length).toBeGreaterThan(0);
+  expect(launch).not.toHaveBeenCalled();
+  await act(async () => press('Voice öffnen'));
+  expect(launch).toHaveBeenCalledWith(pkg);
+  expect(play).not.toHaveBeenCalled();
+  await act(async () => press('WLAN'));
+  expect(wifi).toHaveBeenCalledTimes(1);
+  await act(async () => {renderer.unmount();});
+});
+
+test('blocked tile gives a reason without launching an app', async () => {
+  const pkg = 'org.hoerwelt.game';
+  const launch = jest.fn();
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  NativeModules.MqttModule = {hoerweltLauncherState: jest.fn().mockResolvedValue(JSON.stringify({
+    apps: [{package: pkg, app: 'Spiel', combined_remaining_seconds: 0, combined_block_reasons: ['app_manual']}],
+  }))};
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  await act(async () => {renderer = ReactTestRenderer.create(<HoerweltLauncher apps={[createManagedApp(pkg, 'Spiel')]}
+    onLaunch={launch} onWifi={jest.fn()} onParents={jest.fn()}/>);});
+  const tile = renderer.root.findAllByProps({accessibilityLabel: 'Spiel, Gesperrt'})
+    .find(node => typeof node.props.onPress === 'function');
+  expect(tile).toBeDefined();
+  await act(async () => tile?.props.onPress());
+  expect(alert).toHaveBeenCalledWith('Diese App ist gerade nicht verfügbar', 'Gesperrt');
+  expect(launch).not.toHaveBeenCalled();
+  await act(async () => {renderer.unmount();});
+  alert.mockRestore();
+});

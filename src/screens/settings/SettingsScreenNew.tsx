@@ -3,7 +3,7 @@
  * Material Design tabs with organized sections
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -53,6 +53,11 @@ import { ScreenScheduleRule } from '../../types/screenScheduler';
 import { ManagedApp } from '../../types/managedApps';
 import { MediaItem, MediaFitMode, generateMediaItemId, detectMediaType } from '../../types/mediaPlayer';
 import FilePickerModule from '../../utils/FilePickerModule';
+import HoerweltDesignEditor from '../../components/HoerweltDesignEditor';
+import HoerweltParentsSection, {type ParentsView} from '../../components/HoerweltParentsSection';
+import ManagedAppsSection from '../../components/settings/ManagedAppsSection';
+import BackupRestoreSection from '../../components/settings/BackupRestoreSection';
+import {MqttSettingsSection} from '../../components/MqttSettingsSection';
 
 const { KioskModule, RotationControlModule, AudioControlModule } = NativeModules;
 
@@ -75,12 +80,23 @@ const TABS: { id: string; label: string; icon: IconName }[] = [
   { id: 'advanced', label: 'Advanced', icon: 'cog' },
 ];
 
+const PARENT_AREAS = [
+  ['today', 'Tagesübersicht'], ['limits', 'Hörzeit und Bildschirmzeit'], ['apps', 'Apps und Freigaben'],
+  ['bonus', 'Zusatzzeit und Sperren'], ['schedule', 'Wochenzeitpläne'], ['design', 'Design und App-Anordnung'],
+  ['feedback', 'Sprachwarnungen und Overlay'], ['mqtt', 'Home Assistant und MQTT'],
+  ['diagnosis', 'Gerätediagnose'], ['backup', 'Sicherung und Wiederherstellung'],
+  ['system', 'System und Wartung'], ['general', 'Erweiterte technische Einstellungen'],
+] as const;
+const TIME_AREAS = ['today', 'limits', 'bonus', 'schedule', 'feedback', 'diagnosis'];
+
 const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route }) => {
   const { t } = useTranslation();
+  const pinSession = useRef(hasSettingsAccess());
+  const canEdit = () => pinSession.current;
   // Active tab: the welcome screen can open Settings straight on a given tab
   const [activeTab, setActiveTab] = useState(() => {
     const requested = route?.params?.initialTab;
-    return TABS.some((tab) => tab.id === requested) ? (requested as string) : 'general';
+    return TABS.some((tab) => tab.id === requested) ? (requested as string) : 'parents';
   });
   
   // All state from original SettingsScreen
@@ -1404,13 +1420,6 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
           Alert.alert(t('screens.settingsMain.error'), t('screens.settingsMain.unableToVerifyApp', { error }));
           return;
         }
-      } else {
-        // Multi mode: require at least one managed app with showOnHomeScreen
-        const homeScreenApps = managedApps.filter(a => a.showOnHomeScreen);
-        if (homeScreenApps.length === 0) {
-          Alert.alert(t('screens.settingsMain.error'), t('screens.settingsMain.multiAppNeedsHomeScreen'));
-          return;
-        }
       }
     }
 
@@ -1969,7 +1978,35 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
   // ============ RENDER ============
 
   const renderTab = () => {
+    if (!canEdit()) return null;
+    if (TIME_AREAS.includes(activeTab)) return <HoerweltParentsSection key={activeTab} view={activeTab as ParentsView} isAuthorized={canEdit}/>;
     switch (activeTab) {
+      case 'parents':
+        return <View style={{gap: 8}}>
+          {PARENT_AREAS.map(([id, label]) => (
+            <TouchableOpacity key={id} accessibilityRole="button" onPress={() => setActiveTab(id)}
+              style={{minHeight: 48, borderRadius: 10, paddingHorizontal: 13, justifyContent: 'center', backgroundColor: '#E8EDF4'}}>
+              <Text style={{color:'#233349', fontSize: 16, fontWeight:'600'}}>{label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>;
+      case 'apps':
+        return <ManagedAppsSection managedApps={managedApps} onManagedAppsChange={setManagedApps}
+          isDeviceOwner={isDeviceOwner} showHomeScreenToggle/>;
+      case 'design': return <HoerweltDesignEditor apps={managedApps} isAuthorized={canEdit}/>;
+      case 'mqtt': return <MqttSettingsSection/>;
+      case 'backup': return <BackupRestoreSection onRestoreComplete={loadSettings}/>;
+      case 'system':
+        return <View style={{gap: 10}}>
+          <Text style={{color: '#233349'}}>Hörwelt {currentVersion}</Text>
+          <TouchableOpacity accessibilityRole="button" style={styles.saveButtonRow}
+            onPress={() => { if (canEdit()) KioskModule.openAndroidSettings(null); }}>
+            <Text style={{color: '#244878', padding: 14}}>Android-Einstellungen öffnen</Text>
+          </TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" style={styles.saveButtonRow} onPress={() => setActiveTab('advanced')}>
+            <Text style={{color: '#244878', padding: 14}}>Wartung und Updates</Text>
+          </TouchableOpacity>
+        </View>;
       case 'general':
         return (
           <GeneralTab
@@ -2338,7 +2375,6 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
             onExitKioskMode={handleExitKioskMode}
             onRemoveDeviceOwner={handleRemoveDeviceOwner}
             kioskEnabled={kioskEnabled}
-            onRestoreComplete={loadSettings}
           />
         );
       
@@ -2373,7 +2409,15 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
 
       {/* Header */}
       <View style={settingsStyles.header}>
-        <Text style={settingsStyles.headerTitle}>{t('screens.settingsMain.title')}</Text>
+        <Text style={settingsStyles.headerTitle}>Hörwelt · Elternmodus</Text>
+        <View style={{flexDirection: 'row', justifyContent: 'space-between'}}>
+          {activeTab !== 'parents' && <TouchableOpacity accessibilityRole="button" onPress={() => setActiveTab('parents')}
+            style={{minHeight: 48, justifyContent: 'center', paddingHorizontal: 8}}><Text style={{color:'#22416A'}}>Übersicht</Text></TouchableOpacity>}
+          <TouchableOpacity accessibilityRole="button" style={{minHeight: 48, justifyContent: 'center', paddingHorizontal: 8}}
+            onPress={() => { revokeSettingsAccess(); navigation.reset({index: 0, routes: [{name: 'Kiosk'}]}); }}>
+            <Text style={{color:'#22416A'}}>Zur Hörwelt</Text>
+          </TouchableOpacity>
+        </View>
         
         {/* Device Owner Badge */}
         <View style={[
@@ -2396,7 +2440,7 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
         </View>
         
         {/* Tab Bar */}
-        <View style={settingsStyles.tabBar}>
+        {TABS.some(tab => tab.id === activeTab) && <View style={settingsStyles.tabBar}>
           {TABS.map((tab) => (
             <TouchableOpacity
               key={tab.id}
@@ -2418,11 +2462,11 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
               </View>
             </TouchableOpacity>
           ))}
-        </View>
+        </View>}
       </View>
 
       {/* Cloud banner: hidden once the tablet is enrolled or the banner is closed */}
-      <CloudPromoBanner onConnect={() => setActiveTab('advanced')} refreshKey={activeTab} />
+      {TABS.some(tab => tab.id === activeTab) && <CloudPromoBanner onConnect={() => setActiveTab('advanced')} refreshKey={activeTab} />}
 
       {/* Tab Content */}
       <ScrollView 
@@ -2433,7 +2477,7 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
         {renderTab()}
         
         {/* Save Button - Always visible */}
-        {activeTab !== 'advanced' && (
+        {(activeTab === 'apps' || TABS.some(tab => tab.id === activeTab && tab.id !== 'advanced')) && (
           <TouchableOpacity style={[styles.saveButton, styles.saveButtonRow]} onPress={handleSave}>
             <Icon name="content-save" size={20} color={Colors.textOnPrimary} style={styles.saveButtonIcon} />
             <Text style={styles.saveButtonText}>{t('screens.settingsMain.save')}</Text>

@@ -1,50 +1,172 @@
-import React,{useEffect,useState,useRef} from 'react';
-import {Alert,AppState,Button,NativeModules,StyleSheet,Text,TextInput,View,Switch} from 'react-native';
-import {hasSecurePin,verifySecurePin} from '../utils/secureStorage';
+import React, {useEffect, useState} from 'react';
+import {Alert, AppState, Button, NativeModules, StyleSheet, Switch, Text, TextInput, View} from 'react-native';
+import {hasSecurePin} from '../utils/secureStorage';
+import {timeStatus, type TimeScope} from '../hoerwelt/launcherModel';
+
+export type ParentsView = 'today' | 'limits' | 'bonus' | 'schedule' | 'feedback' | 'diagnosis';
 const categories = {hearing: 'Hörzeit', screen: 'Bildschirmzeit', exempt: 'Ausgenommen'} as const;
-type Category = keyof typeof categories;
-type Scope={used_seconds:number;category?:Category;combined_remaining_seconds?:number|null;combined_block_reasons?:string[];grant_seconds:number;playback_seconds:number|null;package:string;app:string;limit_minutes:number;listened_seconds:number;remaining_seconds:number|null;blocked:boolean;schedule:string;travel_until:string;bonus_minutes:number;effective_limit_minutes:number;block_reasons:string[];revision:number};
-type Snapshot={mqtt_topic:string;last_command:string;gap_seconds:number;device:Scope & {limits_enabled:boolean};screen:Scope;apps:Scope[];foreground:{package:string|null;last_confirmed_app:string|null;last_exit_reason:string|null;fallback_failed:string[];source:string;reliable:boolean;interactive:boolean;locked:boolean;accessibility:boolean;usage_access:boolean;category:Category|null;block_reasons:string[]};day:string;permission:boolean;mqtt_connected:boolean;monitor_running:boolean;overlay:boolean;speech:boolean;thresholds:string;overlay_permission:boolean};
-const native=NativeModules.MqttModule;
-export default function HoerweltParentsSection(){
- const [pin,setPin]=useState(''),[open,setOpen]=useState(false),[busy,setBusy]=useState(false),[data,setData]=useState<Snapshot|null>(null),[selected,setSelected]=useState(''),[limit,setLimit]=useState(''),[schedule,setSchedule]=useState('off'),[travel,setTravel]=useState('off');
- const epoch=useRef(0);
- const scope=data?(selected==='@screen'?data.screen:selected?data.apps.find(a=>a.package===selected):data.device):undefined;
- const read=async()=>{const e=epoch.current;const next=JSON.parse(await native.hoerweltSnapshot()) as Snapshot;if(e===epoch.current)setData(next);return next;};
- const lock=()=>{epoch.current++;setOpen(false);setPin('');setData(null);};
- useEffect(()=>{const sub=AppState.addEventListener('change',s=>{if(s!=='active')lock();});return()=>{epoch.current++;sub.remove();};},[]);
- useEffect(()=>{if(!open)return;const timer=setInterval(()=>{read().catch(()=>{});},5000);return()=>clearInterval(timer);},[open]);
- useEffect(()=>{if(scope){setLimit(String(scope.limit_minutes));setSchedule(scope.schedule);setTravel(scope.travel_until);}},[selected,scope?.package,scope?.revision]);
- const unlock=async()=>{if(busy)return;setBusy(true);const e=epoch.current;try{
-  if(!await hasSecurePin()){Alert.alert('Eltern-PIN','Bitte zuerst in General einen eigenen PIN speichern.');return;}
-  const result=await verifySecurePin(pin);if(!result.success){Alert.alert('PIN nicht gültig',result.message||'Erneut versuchen.');return;}
-  await read();if(e===epoch.current)setOpen(true);
- }catch{Alert.alert('Hörwelt','Elternmodus konnte nicht geöffnet werden.');}finally{setPin('');setBusy(false);}};
- const change=async(action:string,value:string)=>{if(!scope||!open||busy)return;setBusy(true);try{
-  const result=JSON.parse(await native.hoerweltLocalPolicy(JSON.stringify({scope:selected==='@screen'?'screen':selected?'app':'device',package:selected,action,value,revision:scope.revision})));await read();if(!result.executed)Alert.alert('Regel nicht geändert',String(result.error||'Unbekannter Fehler'));
- }catch{Alert.alert('Hörwelt','Änderung konnte nicht bestätigt werden.');}finally{setBusy(false);}};
- const feedback=async(params:object)=>{if(!open||busy)return;setBusy(true);try{const r=JSON.parse(await native.hoerweltLocalFeedback(JSON.stringify(params)));await read();if(!r.executed)Alert.alert('Änderung fehlgeschlagen');}catch{Alert.alert('Änderung fehlgeschlagen');}finally{setBusy(false);}};
- return <View style={styles.box}><Text style={styles.title}>Hörwelt – Elternmodus</Text>
- {!open?<><Text style={styles.text}>Zeitregeln und Zusatzzeit auch ohne WLAN.</Text><TextInput style={styles.input} secureTextEntry value={pin} onChangeText={setPin} placeholder="Eltern-PIN" placeholderTextColor="#999" autoCapitalize="none"/><Button title="Elternmodus öffnen" onPress={unlock} disabled={busy||!pin}/></>:<>
- <Text style={styles.text}>{data?.day} · MQTT {data?.mqtt_connected?'verbunden':'offline'} · Medienzugriff {data?.permission?'aktiv':'FEHLT'} · Monitor {data?.monitor_running?'aktiv':'aus'}</Text>
- {data&&<Text style={styles.text}>Vordergrund {data.foreground.package||'–'} · {data.foreground.source} ({data.foreground.reliable?'bestätigt':'unbestätigt'}) · Display {data.foreground.interactive?'an':'aus'}, {data.foreground.locked?'gesperrt':'entsperrt'} · Accessibility {data.foreground.accessibility?'aktiv':'fehlt'} · Nutzungszugriff {data.foreground.usage_access?'aktiv':'fehlt'} · Kategorie {data.foreground.category?categories[data.foreground.category]:'–'} · {data.foreground.block_reasons.join(', ')} · Zuletzt bestätigt {data.foreground.last_confirmed_app||'–'} · Letzte Rückkehr {data.foreground.last_exit_reason||'–'}{data.foreground.fallback_failed.length>0?' · Android-Sperre fehlgeschlagen: '+data.foreground.fallback_failed.join(', '):''}</Text>}
- <Text style={styles.text}>MQTT-Pfad: {data?.mqtt_topic||'–'} · Letzter Befehl: {data?.last_command||'–'} · Unbestätigte Wiedergabe heute: {data?.gap_seconds??0} s</Text>
- <View style={styles.buttons}><Button title="Hörzeit" onPress={()=>setSelected('')} disabled={busy||!selected}/><Button title="Bildschirmzeit" onPress={()=>setSelected('@screen')} disabled={busy||selected==='@screen'}/>{data?.apps.map(a=><Button key={a.package} title={a.app+' · '+(a.category?categories[a.category]:'–')+' · '+(a.limit_minutes||'∞')+(a.blocked?' · Gesperrt':'')} disabled={busy||a.package===selected} onPress={()=>setSelected(a.package)}/>)}</View>
- {data&&<View style={styles.row}><Text style={styles.text}>Tageslimits aktiv</Text><Switch disabled={busy} value={data.device.limits_enabled} onValueChange={v=>change('limits_enabled',v?'ON':'OFF')}/></View>}
- {scope&&<><Text style={styles.title}>{scope.app}</Text><Text style={styles.text}>Heute genutzt: {Math.floor(scope.used_seconds/60)} min {scope.used_seconds%60} s</Text>
- <Text style={styles.text}>Restbudget dieser Regel: {scope.remaining_seconds===null?'unbegrenzt':Math.ceil(scope.remaining_seconds/60)+' min'} · Zusatz: {scope.bonus_minutes} min</Text>{scope.category&&<View style={styles.buttons}>{Object.entries(categories).map(([id,label])=><Button key={id} title={label} disabled={busy||scope.category===id} onPress={()=>change('category',id)}/>)}</View>}
- <Text style={styles.text}>Sperrgründe: {(scope.combined_block_reasons??scope.block_reasons).join(', ')||'keine'} · Geräte- und App-Regeln gelten gleichzeitig.</Text>
- <Text style={styles.text}>Verbleibende Schnellfreigabe: {Math.ceil(scope.grant_seconds/60)} min{scope.category?' · Wirksame Restzeit: '+(scope.playback_seconds===null?'unbegrenzt':Math.ceil(scope.playback_seconds/60)+' min'):''}</Text>
- <Text style={styles.text}>Reguläres Tageslimit (0 = unbegrenzt)</Text><TextInput style={styles.input} value={limit} onChangeText={setLimit} keyboardType="number-pad"/><Button title="Tageslimit speichern" onPress={()=>change('limit_minutes',limit)} disabled={busy}/>
- <Text style={styles.text}>Zusatzzeit nur heute</Text><View style={styles.buttons}>{[15,30,60,120].map(n=><Button key={n} title={'+'+n+' min'} onPress={()=>change('bonus_add',String(n))} disabled={busy}/>)}</View><Button title="Zusatzzeit zurücksetzen" onPress={()=>change('bonus_minutes','0')} disabled={busy}/>
- {selected!=='@screen'&&<><Text style={styles.text}>Wochenplan: 1=Mo … 7=So. Erlaubte Fenster mit Semikolon trennen, off=aus. Nicht aufgeführte Zeiten gesperrt. Über Mitternacht aufteilen.</Text><TextInput style={styles.input} value={schedule} onChangeText={setSchedule} autoCapitalize="none" multiline placeholder="1@07:00-20:00;2@07:00-20:00" placeholderTextColor="#999"/><Button title="Wochenplan speichern" onPress={()=>change('schedule',schedule)} disabled={busy}/>
- <Text style={styles.text}>Reisemodus setzt Zeitplan und Limit dieser Regel aus, nicht manuelle Sperren. Bis einschließlich JJJJ-MM-TT, off=aus.</Text><TextInput style={styles.input} value={travel} onChangeText={setTravel} autoCapitalize="none"/><View style={styles.buttons}><Button title="Datum speichern" onPress={()=>change('travel_until',travel)} disabled={busy}/><Button title="Nur heute" onPress={()=>change('travel_until',data?.day||'off')} disabled={busy}/><Button title="Beenden" onPress={()=>change('travel_until','off')} disabled={busy}/></View>
- <Button title={scope.blocked?'Manuelle Sperre aufheben':'Manuell sperren'} onPress={()=>change('blocked',scope.blocked?'OFF':'ON')} disabled={busy}/></>}</>}
- <Text style={styles.title}>Restzeitleiste und Sprache</Text><View style={styles.row}><Text style={styles.text}>Restzeitleiste</Text><Switch value={data?.overlay??false} disabled={busy} onValueChange={v=>feedback({overlay:v})}/></View>
- {!data?.overlay_permission&&<Button title="Overlay-Berechtigung erteilen" onPress={()=>native.hoerweltOverlayPermission().catch(()=>Alert.alert('Berechtigung nicht verfügbar'))}/>}
- <View style={styles.row}><Text style={styles.text}>Sprachwarnungen</Text><Switch value={data?.speech??false} disabled={busy} onValueChange={v=>feedback({speech:v})}/></View>
- {data?.speech&&[15,10,5,2,1,0].map(n=>{const values=data.thresholds.split(',').filter(Boolean);return <View key={n} style={styles.row}><Text style={styles.text}>{n===0?'Hörzeit beendet':n+' min'}</Text><Switch value={values.includes(String(n))} disabled={busy} onValueChange={v=>feedback({thresholds:(v?[...values,String(n)]:values.filter(x=>x!==String(n))).join(',')})}/></View>;})}
- <Button title="Elternmodus schließen" onPress={lock}/></>}
- </View>;
+type Scope = TimeScope & {package: string; app: string; limit_minutes: number; used_seconds: number;
+  bonus_minutes: number; grant_seconds: number; blocked: boolean; schedule: string; travel_until: string; revision: number};
+type Snapshot = {device: Scope & {limits_enabled: boolean}; screen: Scope; apps: Scope[];
+  foreground: {package: string | null; source: string; reliable: boolean; interactive: boolean; locked: boolean;
+    accessibility: boolean; usage_access: boolean; last_confirmed_app: string | null;
+    last_exit_reason: string | null; fallback_failed: string[]};
+  day: string; permission: boolean; monitor_running: boolean; mqtt_connected: boolean; mqtt_topic: string;
+  last_command: string; gap_seconds: number; overlay: boolean; overlay_permission: boolean; speech: boolean; thresholds: string};
+
+export default function HoerweltParentsSection({view, isAuthorized}: {view: ParentsView; isAuthorized: () => boolean}) {
+  const [permitted, setPermitted] = useState<boolean | null>(null);
+  const [data, setData] = useState<Snapshot | null>(null);
+  const [selected, setSelected] = useState('');
+  const [limit, setLimit] = useState('');
+  const [schedule, setSchedule] = useState('off');
+  const [travel, setTravel] = useState('off');
+  const [busy, setBusy] = useState(false);
+  const native = NativeModules.MqttModule;
+  const scope = selected === '@screen' ? data?.screen : selected ? data?.apps.find(app => app.package === selected) : data?.device;
+  const active = permitted === true && isAuthorized();
+  useEffect(() => {
+    let alive = true;
+    const poll = async () => {
+      if (!alive || !isAuthorized() || AppState.currentState === 'background') return;
+      try {
+        const pin = await hasSecurePin();
+        if (!alive) return;
+        setPermitted(pin);
+        if (!pin) return;
+        const result = JSON.parse(await native.hoerweltSnapshot()) as Snapshot;
+        if (alive && isAuthorized()) setData(result);
+      } catch {
+        if (alive) setData(null);
+      }
+    };
+    poll();
+    const timer = setInterval(poll, 3500);
+    return () => {alive = false; clearInterval(timer);};
+  }, [native]);
+  useEffect(() => {
+    if (!scope) return;
+    setLimit(String(scope.limit_minutes));
+    setSchedule(scope.schedule);
+    setTravel(scope.travel_until);
+  }, [selected, scope?.revision, scope?.limit_minutes, scope?.schedule, scope?.travel_until]);
+
+  const refresh = async () => {
+    const next = JSON.parse(await native.hoerweltSnapshot()) as Snapshot;
+    if (isAuthorized()) setData(next);
+  };
+  const change = async (action: string, value: string) => {
+    const target = action === 'limits_enabled' ? data?.device : scope;
+    if (!active || !target || busy) return;
+    const targetId = action === 'limits_enabled' ? '' : selected;
+    setBusy(true);
+    try {
+      const result = JSON.parse(await native.hoerweltLocalPolicy(JSON.stringify({
+        action, value, revision: target.revision,
+        scope: targetId === '@screen' ? 'screen' : targetId ? 'app' : 'device',
+        package: targetId,
+      })));
+      await refresh();
+      if (!result.executed) {
+        const message = result.error === 'media_support_unconfirmed'
+          ? 'Spiele zuerst etwas in dieser App ab, damit Hörwelt die Mediensitzung erkennen kann.' : String(result.error);
+        Alert.alert('Regel nicht geändert', message);
+      }
+    } catch { Alert.alert('Hörwelt', 'Änderung konnte nicht bestätigt werden.'); }
+    finally { setBusy(false); }
+  };
+  const feedback = async (params: object) => {
+    if (!active || busy) return;
+    setBusy(true);
+    try {
+      const result = JSON.parse(await native.hoerweltLocalFeedback(JSON.stringify(params)));
+      await refresh();
+      if (!result.executed) Alert.alert('Änderung fehlgeschlagen');
+    } catch { Alert.alert('Änderung fehlgeschlagen'); }
+    finally { setBusy(false); }
+  };
+  if (!active) return <Text>{permitted === false ? 'Bitte zuerst einen Eltern-PIN einrichten.' : 'Zeitregeln werden geladen …'}</Text>;
+  if (!data) return <Text>Die native Zeitverwaltung antwortet gerade nicht.</Text>;
+  if (view === 'today') return <View style={styles.box}>
+    <Text style={styles.title}>{data.day}</Text>
+    {[data.device, data.screen, ...data.apps].map((s, i) => <Text style={styles.text} key={s.package || s.app}>
+      {s.app} · {Math.floor(s.used_seconds / 60)} Min. {s.used_seconds % 60} Sek. · {timeStatus(s, i >= 2).label}
+    </Text>)}
+  </View>;
+  if (view === 'diagnosis') return <View style={styles.box}>
+    <Text style={styles.text}>Zeitmonitor {data.monitor_running ? 'aktiv' : 'aus'} · Medienzugriff {data.permission ? 'aktiv' : 'fehlt'}</Text>
+    <Text style={styles.text}>Vordergrund {data.foreground.package ?? '–'} · {data.foreground.source} · {data.foreground.reliable ? 'bestätigt' : 'unbestätigt'}</Text>
+    <Text style={styles.text}>Display {data.foreground.interactive ? 'an' : 'aus'} · {data.foreground.locked ? 'gesperrt' : 'entsperrt'} · Accessibility {data.foreground.accessibility ? 'aktiv' : 'fehlt'} · Nutzungszugriff {data.foreground.usage_access ? 'aktiv' : 'fehlt'}</Text>
+    <Text style={styles.text}>Letzte bestätigte App {data.foreground.last_confirmed_app ?? '–'} · Letzte Rückkehr {data.foreground.last_exit_reason ?? '–'}</Text>
+    {data.foreground.fallback_failed.length > 0 && <Text style={styles.text}>Android-Sperre fehlgeschlagen für {data.foreground.fallback_failed.join(', ')}</Text>}
+    <Text style={styles.text}>MQTT {data.mqtt_connected ? 'verbunden' : 'offline'} · {data.mqtt_topic || '–'} · Letzter Befehl {data.last_command || '–'}</Text>
+    <Text style={styles.text}>Unbestätigte Wiedergabe heute {data.gap_seconds} s</Text>
+  </View>;
+  if (view === 'feedback') return <View style={styles.box}>
+    <View style={styles.toggle}><Text style={styles.text}>Restzeitleiste</Text><Switch disabled={busy} value={data.overlay} onValueChange={overlay => feedback({overlay})}/></View>
+    {!data.overlay_permission && <Button title="Overlay-Berechtigung erteilen" onPress={() => {
+      if (isAuthorized()) native.hoerweltOverlayPermission().catch(() => Alert.alert('Berechtigung nicht verfügbar'));
+    }}/>}
+    <View style={styles.toggle}><Text style={styles.text}>Sprachwarnungen</Text><Switch disabled={busy} value={data.speech} onValueChange={speech => feedback({speech})}/></View>
+    {data.speech && [15,10,5,2,1,0].map(minute => {
+      const key = String(minute);
+      const values = data.thresholds.split(',').filter(Boolean);
+      return <View key={key} style={styles.toggle}>
+        <Text style={styles.text}>{minute ? minute + ' Min.' : 'Hörzeit beendet'}</Text>
+        <Switch disabled={busy} value={values.includes(key)} onValueChange={value => feedback({
+          thresholds: (value ? [...values, key] : values.filter(v => v !== key)).join(','),
+        })}/>
+      </View>;
+    })}
+  </View>;
+
+  const choices = [{id: '', label: 'Hörzeit'}, {id: '@screen', label: 'Bildschirmzeit'},
+    ...data.apps.map(app => ({id: app.package, label: app.app}))];
+  return <View style={styles.box}>
+    <View style={styles.buttons}>{choices.map(choice =>
+      <Button key={choice.id} disabled={busy || selected === choice.id} title={choice.label} onPress={() => setSelected(choice.id)}/>)}</View>
+    {view === 'limits' && <View style={styles.toggle}>
+      <Text style={styles.text}>Tageslimits aktiv</Text>
+      <Switch disabled={busy} value={data.device.limits_enabled} onValueChange={v => change('limits_enabled', v ? 'ON' : 'OFF')}/>
+    </View>}
+    {scope && <>
+      <Text style={styles.title}>{scope.app}</Text>
+      <Text style={styles.text}>{timeStatus(scope, !!scope.category).label}</Text>
+      {view === 'limits' && <>
+        {scope.category && <View style={styles.buttons}>{Object.entries(categories).map(([id, label]) =>
+          <Button key={id} title={label} disabled={busy || scope.category === id} onPress={() => change('category', id)}/>)}</View>}
+        <Text style={styles.text}>Tageslimit in Minuten (0 = unbegrenzt)</Text>
+        <TextInput style={styles.input} value={limit} onChangeText={setLimit} keyboardType="number-pad"/>
+        <Button title="Tageslimit speichern" onPress={() => change('limit_minutes', limit)} disabled={busy}/>
+      </>}
+      {view === 'bonus' && <>
+        <Text style={styles.text}>Zusatz heute {scope.bonus_minutes} Min. · Schnellfreigabe {Math.ceil(scope.grant_seconds / 60)} Min.</Text>
+        <View style={styles.buttons}>{[15,30,60,120].map(n => <Button key={n} title={'+' + n + ' Min.'} onPress={() => change('bonus_add', String(n))} disabled={busy}/>)}</View>
+        <Button title="Zusatzzeit zurücksetzen" onPress={() => change('bonus_minutes', '0')} disabled={busy}/>
+        {selected !== '@screen' && <Button title={scope.blocked ? 'Manuelle Sperre aufheben' : 'Manuell sperren'}
+          onPress={() => change('blocked', scope.blocked ? 'OFF' : 'ON')} disabled={busy}/>}
+      </>}
+      {view === 'schedule' && (selected === '@screen' ? <Text style={styles.text}>Wochenfenster für Bildschirm-Apps werden pro App eingestellt.</Text> : <>
+        <Text style={styles.text}>Wochenplan mit 1=Mo bis 7=So. Erlaubte Fenster mit Semikolon trennen. Über Mitternacht aufteilen. off = aus.</Text>
+        <TextInput style={styles.input} value={schedule} onChangeText={setSchedule} autoCapitalize="none" multiline placeholder="1@07:00-20:00"/>
+        <Button title="Wochenplan speichern" onPress={() => change('schedule', schedule)} disabled={busy}/>
+        <Text style={styles.text}>Reisemodus bis einschließlich JJJJ-MM-TT, off = aus</Text>
+        <TextInput style={styles.input} value={travel} onChangeText={setTravel} autoCapitalize="none"/>
+        <View style={styles.buttons}>
+          <Button title="Datum speichern" onPress={() => change('travel_until', travel)} disabled={busy}/>
+          <Button title="Nur heute" onPress={() => change('travel_until', data.day)} disabled={busy}/>
+          <Button title="Beenden" onPress={() => change('travel_until', 'off')} disabled={busy}/>
+        </View>
+      </>)}
+    </>}
+  </View>;
 }
-const styles=StyleSheet.create({box:{padding:12,marginVertical:10,borderWidth:1,borderColor:'#62758b',borderRadius:10,gap:8,backgroundColor:'#182536'},title:{fontSize:18,fontWeight:'bold',color:'#fff'},text:{fontSize:14,color:'#e5edf5'},input:{borderWidth:1,borderColor:'#8293a6',borderRadius:6,color:'#fff',padding:8},buttons:{flexDirection:'row',flexWrap:'wrap',gap:6},row:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}});
+
+const styles = StyleSheet.create({
+  box: {padding: 12, marginVertical: 8, borderRadius: 10, gap: 8, backgroundColor: '#182536'},
+  title: {fontSize: 18, fontWeight: '700', color: '#fff'},
+  text: {fontSize: 14, color: '#E5EDF5'},
+  input: {borderWidth: 1, borderColor: '#8293A6', borderRadius: 6, color: '#fff', padding: 8},
+  buttons: {flexDirection: 'row', flexWrap: 'wrap', gap: 6},
+  toggle: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8},
+});

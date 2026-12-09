@@ -23,6 +23,7 @@ const LOCAL_MQTT_KEYS = new Set([
 
 // All storage keys to backup
 const BACKUP_KEYS = [
+  '@hoerwelt_launcher_design_v1',
   '@kiosk_url',
   '@kiosk_auto_reload',
   '@kiosk_enabled',

@@ -82,6 +82,10 @@ const PinScreen: React.FC<PinScreenProps> = ({ navigation, route }) => {
     // If in external app mode, relaunch the external app with overlay service
     if (displayMode === 'external_app' && externalAppPackage) {
       try {
+        if (await StorageService.getExternalAppMode() === 'multi') {
+          navigation.navigate('Kiosk');
+          return;
+        }
         // Load return settings
         const returnTapCount = await StorageService.getReturnTapCount();
         const returnTapTimeout = await StorageService.getReturnTapTimeout();

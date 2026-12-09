@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Image, ScrollView, FlatList, useWindowDimensions } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Image, ScrollView } from 'react-native';
 import StatusBar from './StatusBar';
 import WifiDialog from './WifiDialog';
 import Icon from './Icon';
-import AppLauncherModule, { AppInfo } from '../utils/AppLauncherModule';
+import HoerweltLauncher from './HoerweltLauncher';
+import AppLauncherModule from '../utils/AppLauncherModule';
 import { ManagedApp } from '../types/managedApps';
 import { useTranslation } from 'react-i18next';
 
@@ -12,6 +13,7 @@ interface ExternalAppOverlayProps {
   externalAppPackage: string | null;
   /** Managed apps list for multi-app home screen */
   managedApps?: ManagedApp[];
+  focused?: boolean;
   /** External app sub-mode: single (classic) or multi (grid) */
   externalAppMode?: 'single' | 'multi';
   isAppLaunched: boolean;
@@ -42,6 +44,7 @@ interface ExternalAppOverlayProps {
 const ExternalAppOverlay: React.FC<ExternalAppOverlayProps> = ({
   externalAppPackage,
   managedApps = [],
+  focused = true,
   externalAppMode = 'single',
   isAppLaunched,
   backButtonMode,
@@ -62,18 +65,7 @@ const ExternalAppOverlay: React.FC<ExternalAppOverlayProps> = ({
   onLaunchApp,
 }) => {
   const { t } = useTranslation();
-  // Window dimensions must be reactive — `Dimensions.get('window')` is evaluated once
-  // at module load, so tile widths captured in landscape stay wrong after rotation to portrait.
-  const { width: windowWidth } = useWindowDimensions();
-  const APP_GRID_NUM_COLUMNS = 4;
-  const APP_GRID_HORIZONTAL_PADDING = 16;
-  const APP_GRID_GAP = 8;
-  const appTileWidth =
-    (windowWidth - APP_GRID_HORIZONTAL_PADDING * 2 - APP_GRID_GAP * (APP_GRID_NUM_COLUMNS - 1)) /
-    APP_GRID_NUM_COLUMNS;
-
-  const [appLabels, setAppLabels] = useState<Record<string, string>>({});
-  const [appIcons, setAppIcons] = useState<Record<string, string>>({});
+  const [appLabel, setAppLabel] = useState('');
   const [wifiDialogVisible, setWifiDialogVisible] = useState(false);
   
   // Return to settings — same mechanism as WebView (tap_anywhere / button)
@@ -150,149 +142,39 @@ const ExternalAppOverlay: React.FC<ExternalAppOverlayProps> = ({
     }
   }, [returnButtonPosition]);
   
-  // Only show multi-app grid when explicitly in multi mode
-  const homeScreenApps = externalAppMode === 'multi' ? managedApps.filter(app => app.showOnHomeScreen) : [];
-  const isMultiAppMode = externalAppMode === 'multi' && homeScreenApps.length > 0;
-  
-  // Resolve app labels and icons for display
+  const isMultiAppMode = externalAppMode === 'multi';
   useEffect(() => {
-    const resolveLabelsAndIcons = async () => {
-      const labels: Record<string, string> = {};
-      const icons: Record<string, string> = {};
-      const appsToResolve = isMultiAppMode ? homeScreenApps : 
-        (externalAppPackage ? [{ packageName: externalAppPackage, displayName: '' }] : []);
-      
-      await Promise.all(appsToResolve.map(async (app) => {
-        try {
-          const label = await AppLauncherModule.getPackageLabel(app.packageName);
-          labels[app.packageName] = label;
-        } catch {
-          labels[app.packageName] = ('displayName' in app && app.displayName) || app.packageName;
-        }
-        try {
-          const icon = await AppLauncherModule.getAppIcon(app.packageName, 128);
-          icons[app.packageName] = icon;
-        } catch {
-          // No icon available — fallback to initials
-        }
-      }));
-      setAppLabels(labels);
-      setAppIcons(icons);
-    };
-    resolveLabelsAndIcons();
-  }, [homeScreenApps.length, externalAppPackage]);
-
-  const handleAppPress = (packageName: string) => {
-    if (onLaunchApp) {
-      onLaunchApp(packageName);
+    let alive = true;
+    if (!isMultiAppMode && externalAppPackage) {
+      AppLauncherModule.getPackageLabel(externalAppPackage)
+        .then(label => { if (alive) setAppLabel(label); })
+        .catch(() => { if (alive) setAppLabel(externalAppPackage); });
     }
-  };
+    return () => { alive = false; };
+  }, [isMultiAppMode, externalAppPackage]);
 
-  const renderAppIcon = ({ item }: { item: ManagedApp }) => {
-    const label = appLabels[item.packageName] || item.displayName || item.packageName.split('.').pop() || '?';
-    const initials = label.substring(0, 2).toUpperCase();
-    const iconUri = appIcons[item.packageName];
-    
-    return (
-      <TouchableOpacity
-        style={[styles.appIconContainer, { width: appTileWidth }]}
-        onPress={() => handleAppPress(item.packageName)}
-        activeOpacity={0.7}
-      >
-        {iconUri ? (
-          <Image
-            source={{ uri: iconUri }}
-            style={styles.appIconImage}
-            resizeMode="contain"
-          />
-        ) : (
-          <View style={styles.appIconCircle}>
-            <Text style={styles.appIconText}>{initials}</Text>
-          </View>
-        )}
-        <Text style={styles.appIconLabel} numberOfLines={2}>
-          {label}
-        </Text>
-      </TouchableOpacity>
-    );
-  };
+  useEffect(() => () => {
+    if (gridTapTimerRef.current) clearTimeout(gridTapTimerRef.current);
+  }, []);
 
-  // Multi-app mode: app is currently running — show empty view (Android shows the app)
-  if (isMultiAppMode && isAppLaunched) {
-    return <View style={styles.container} />;
+  if (isMultiAppMode && isAppLaunched) return <View style={styles.container} />;
+  if (isMultiAppMode) {
+    return <View style={styles.container} onTouchStart={handleGridTouch}>
+      <HoerweltLauncher apps={managedApps} focused={focused} onLaunch={pkg => onLaunchApp?.(pkg)}
+        onWifi={() => setWifiDialogVisible(true)} onParents={onGoToSettings} />
+      {wifiDialogVisible && <WifiDialog visible toggleOnly onClose={() => setWifiDialogVisible(false)} />}
+      {backButtonMode === 'test' && <View style={styles.testModeBar}>
+        <Text style={styles.testModeText}>{t('components.externalAppOverlay.testModeWarning')}</Text>
+      </View>}
+      {returnMode === 'button' && returnButtonVisible && <TouchableOpacity
+        style={[styles.floatingReturnButton, buttonPositionStyle, {backgroundColor: '#2b7fff'}]}
+        activeOpacity={1} accessibilityLabel="Elternzugang per Mehrfachtipp" onPress={handleGridButtonTap}>
+        <Icon name="arrow-u-left-top" size={28} color="#fff" />
+      </TouchableOpacity>}
+    </View>;
   }
 
-  // Multi-app mode: show app grid (home screen)
-  if (isMultiAppMode && !isAppLaunched) {
-    return (
-      <View style={styles.container} onTouchStart={handleGridTouch}>
-        {showStatusBar && (
-          <StatusBar
-            showBattery={showBattery}
-            showWifi={showWifi}
-            showBluetooth={showBluetooth}
-            showVolume={showVolume}
-            showTime={showTime}
-            theme={statusBarTheme}
-          />
-        )}
-        <View style={styles.multiAppHeader}>
-          <Image
-            source={require('../assets/images/logo_circle.png')}
-            style={styles.miniLogo}
-            resizeMode="contain"
-          />
-          <Text style={styles.multiAppTitle}>FreeKiosk</Text>
-          <TouchableOpacity
-            accessibilityRole="button"
-            style={styles.wifiShortcut}
-            onPress={() => setWifiDialogVisible(true)}
-          >
-            <Icon name="wifi" size={20} color="#fff" />
-            <Text style={styles.wifiShortcutLabel}>{t('components.wifiDialog.title')}</Text>
-          </TouchableOpacity>
-        </View>
-        {wifiDialogVisible && (
-          <WifiDialog visible toggleOnly onClose={() => setWifiDialogVisible(false)} />
-        )}
-        <FlatList
-          data={homeScreenApps}
-          renderItem={renderAppIcon}
-          keyExtractor={item => item.packageName}
-          numColumns={APP_GRID_NUM_COLUMNS}
-          contentContainerStyle={styles.appGrid}
-          columnWrapperStyle={styles.appGridRow}
-        />
-        
-        {/* Test mode warning */}
-        {backButtonMode === 'test' && (
-          <View style={styles.testModeBar}>
-            <Text style={styles.testModeText}>{t('components.externalAppOverlay.testModeWarning')}</Text>
-          </View>
-        )}
-
-        {/* Fixed button mode: floating return button (same as WebView) */}
-        {returnMode === 'button' && (
-          <TouchableOpacity
-            style={[
-              styles.floatingReturnButton,
-              buttonPositionStyle,
-              {
-                opacity: returnButtonVisible ? 1 : 0,
-                backgroundColor: returnButtonVisible ? '#2b7fff' : 'transparent',
-              },
-            ]}
-            activeOpacity={1}
-            onPress={handleGridButtonTap}
-          >
-            <Icon name="arrow-u-left-top" size={28} color="#fff" style={{ opacity: returnButtonVisible ? 1 : 0 }} />
-          </TouchableOpacity>
-        )}
-      </View>
-    );
-  }
-
-  // Single-app mode or app is running: show original overlay
+  // Explicit single-app mode keeps its return screen.
   return (
     <View style={styles.container}>
       {showStatusBar && (
@@ -322,7 +204,7 @@ const ExternalAppOverlay: React.FC<ExternalAppOverlayProps> = ({
           </View>
 
           {/* Title */}
-          <Text style={styles.title}>FreeKiosk</Text>
+          <Text style={styles.title}>Hörwelt</Text>
           <Text style={styles.subtitle}>{t('components.externalAppOverlay.subtitle')}</Text>
 
           {/* Status Message */}
@@ -340,7 +222,7 @@ const ExternalAppOverlay: React.FC<ExternalAppOverlayProps> = ({
                   : t('components.externalAppOverlay.waiting')}
               </Text>
               {externalAppPackage && (
-                <Text style={styles.packageName}>{appLabels[externalAppPackage] || externalAppPackage}</Text>
+                <Text style={styles.packageName}>{appLabel || externalAppPackage}</Text>
               )}
             </View>
           </View>
@@ -545,75 +427,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 18,
   },
-  // Multi-app home screen styles
-  multiAppHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    gap: 10,
-  },
-  miniLogo: {
-    width: 32,
-    height: 32,
-  },
-  multiAppTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#fff',
-  },
-  wifiShortcut: {
-    marginLeft: 'auto',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    minHeight: 44,
-    paddingHorizontal: 8,
-  },
-  wifiShortcutLabel: {
-    color: '#fff',
-  },
-  appGrid: {
-    paddingHorizontal: 16,
-    paddingTop: 20,
-  },
-  appGridRow: {
-    justifyContent: 'flex-start',
-    gap: 8,
-    marginBottom: 16,
-  },
-  appIconContainer: {
-    alignItems: 'center',
-    paddingVertical: 8,
-  },
-  appIconImage: {
-    width: 60,
-    height: 60,
-    borderRadius: 14,
-    marginBottom: 6,
-  },
-  appIconCircle: {
-    width: 60,
-    height: 60,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.3)',
-    marginBottom: 6,
-  },
-  appIconText: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: '#fff',
-  },
-  appIconLabel: {
-    fontSize: 11,
-    color: 'rgba(255, 255, 255, 0.9)',
-    textAlign: 'center',
-    lineHeight: 14,
-  },
   testModeBar: {
     backgroundColor: '#FFA726',
     paddingVertical: 8,
@@ -638,11 +451,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.25,
     shadowRadius: 4,
     zIndex: 1000,
-  },
-  floatingReturnButtonText: {
-    color: '#FFFFFF',
-    fontSize: 20,
-    fontWeight: 'bold',
   },
 });
 

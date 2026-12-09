@@ -268,33 +268,11 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
             client.commandHandler = handle@{ command, params ->
                 monitor.recordCommand(command)
                 if (command == "setBrightness") {
-                    val configured = runCatching {
-                        readHoerweltSettings(reactContext, "@brightness_management_enabled")["@brightness_management_enabled"] != "false"
-                    }.getOrDefault(false)
-                    val percent = params?.optInt("value", -1) ?: -1
-                    lastBrightnessCommand = when {
-                        !configured -> "management_disabled_or_unavailable"
-                        percent !in 0..100 -> "invalid_value"
-                        !BrightnessPrefs.writeSystem(reactContext, percent / 100f) -> "system_write_failed"
-                        else -> {
-                            BrightnessPrefs.storeMqtt(reactContext, percent / 100f)
-                            val activity = reactContext.currentActivity as? MainActivity
-                            val power = reactContext.getSystemService(PowerManager::class.java)
-                            if (activity?.hasWindowFocus() == true && power?.isInteractive == true && !jsScreensaverActive) {
-                                BrightnessPrefs.applyToWindow(reactContext, activity.window)
-                            }
-                            "system_write_accepted"
-                        }
-                    }
+                    setBrightnessPercent(params?.optInt("value", -1) ?: -1)
                     return@handle
                 }
                 if (command == "setVolume") {
-                    val percent = params?.optInt("value", -1) ?: -1
-                    if (percent in 0..100) {
-                        val audio = reactContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-                        val maximum = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                        audio.setStreamVolume(AudioManager.STREAM_MUSIC, (percent * maximum + 50) / 100, 0)
-                    }
+                    setMediaVolumePercent(params?.optInt("value", -1) ?: -1)
                     return@handle
                 }
                 // Native media dispatch: never queue these commands on the backgrounded JS bridge.
@@ -475,8 +453,73 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
                     reactContext.currentActivity?.window?.decorView?.rootWindowInsets
                         ?.isVisible(android.view.WindowInsets.Type.statusBars()) else null
                 state.put("status_bar_visible", statusBarVisible ?: JSONObject.NULL)
+                state.put("screen_interactive", reactContext.getSystemService(PowerManager::class.java)?.isInteractive ?: JSONObject.NULL)
+                val activityManager = reactContext.getSystemService(android.app.ActivityManager::class.java)
+                state.put("lock_task_active", activityManager?.let {
+                    it.lockTaskModeState == android.app.ActivityManager.LOCK_TASK_MODE_LOCKED
+                } ?: JSONObject.NULL)
+                val dpm = reactContext.getSystemService(android.app.admin.DevicePolicyManager::class.java)
+                state.put("device_owner", dpm?.isDeviceOwnerApp(reactContext.packageName) ?: JSONObject.NULL)
                 promise.resolve(state.toString())
             } catch (e: Exception) { promise.reject("LAUNCHER_STATE", e) }
+        }
+    }
+
+    private fun setBrightnessPercent(percent: Int) {
+        val configured = runCatching {
+            readHoerweltSettings(reactContext, "@brightness_management_enabled")["@brightness_management_enabled"] != "false"
+        }.getOrDefault(false)
+        lastBrightnessCommand = when {
+            !configured -> "management_disabled_or_unavailable"
+            percent !in 0..100 -> "invalid_value"
+            !BrightnessPrefs.writeSystem(reactContext, percent / 100f) -> "system_write_failed"
+            else -> {
+                BrightnessPrefs.storeMqtt(reactContext, percent / 100f)
+                val activity = reactContext.currentActivity as? MainActivity
+                val power = reactContext.getSystemService(PowerManager::class.java)
+                if (activity?.hasWindowFocus() == true && power?.isInteractive == true && !jsScreensaverActive) {
+                    BrightnessPrefs.applyToWindow(reactContext, activity.window)
+                }
+                "system_write_accepted"
+            }
+        }
+    }
+
+    private fun setMediaVolumePercent(percent: Int) {
+        if (percent !in 0..100) return
+        val audio = reactContext.getSystemService(AudioManager::class.java) ?: return
+        val maximum = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        audio.setStreamVolume(AudioManager.STREAM_MUSIC, (percent * maximum + 50) / 100, 0)
+    }
+
+    @ReactMethod
+    fun hoerweltDeviceName(promise: Promise) {
+        promise.resolve(mqttClient?.displayName ?: Build.DEVICE)
+    }
+
+    @ReactMethod
+    fun hoerweltQuickLevels(control: String, percent: Int, promise: Promise) {
+        Handler(Looper.getMainLooper()).post {
+            try {
+                val write = percent in 0..100
+                val error = when (control) {
+                    "brightness" -> {
+                        if (write) setBrightnessPercent(percent)
+                        if (write && lastBrightnessCommand != "system_write_accepted") lastBrightnessCommand else null
+                    }
+                    "volume" -> {
+                        if (write) setMediaVolumePercent(percent)
+                        null
+                    }
+                    "read" -> null
+                    else -> "unsupported_control"
+                }
+                val status = getDeviceStatus()
+                if (write && error == null) runCatching { mqttClient?.publishStatus(status) }
+                promise.resolve(JSONObject().put("brightness", status.optJSONObject("screen")?.opt("brightness") ?: JSONObject.NULL)
+                    .put("volume", status.optJSONObject("audio")?.opt("volume") ?: JSONObject.NULL)
+                    .put("error", error ?: JSONObject.NULL).toString())
+            } catch (e: Exception) { promise.reject("QUICK_LEVELS", e) }
         }
     }
 
@@ -721,7 +764,7 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
                 val audioManager = reactContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
                 val currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
                 val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                val volumePercent = (currentVolume * 100) / maxVolume
+                val volumePercent = if (maxVolume > 0) (currentVolume * 100) / maxVolume else 0
                 put("volume", volumePercent)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to get volume for status: ${e.message}")

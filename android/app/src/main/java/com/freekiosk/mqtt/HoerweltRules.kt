@@ -166,6 +166,7 @@ internal class HoerweltRules(private val prefs: SharedPreferences) {
         return data.put("schedule", plan(scope)).put("travel_until", travel(scope)).put("bonus_minutes", bonus(scope, today))
             .put("grant_seconds", grant).put("limits_enabled", limitsEnabled())
             .put("effective_limit_minutes", effective(scope, today))
+            .put("effective_budget_seconds", if (budget(scope, today, count) == null) JSONObject.NULL else (threshold(scope, today) + 999L) / 1000L)
             .put("remaining_seconds", (if (own.blocked) 0L else budget(scope, today, count)) ?: JSONObject.NULL)
             .put("block_reasons", JSONArray(own.reasons)).put("revision", revision(scope))
             .put("last_change_source", prefs.getString("source:${key(scope)}", "initial"))

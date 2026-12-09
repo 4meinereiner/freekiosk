@@ -218,9 +218,12 @@ internal class HoerweltMonitor(
                 .put("transport", if (transport && (active || !decision(packageName, today, sessions != null).blocked))
                     if (active) "pause" else "play" else JSONObject.NULL)
                 .put("cover", selected?.let(::launcherCover) ?: JSONObject.NULL)
+                .put("subtitle", selected?.metadata?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)
+                    ?.takeIf { it.isNotBlank() && it != state.optString("title") } ?: JSONObject.NULL)
         } else JSONObject.NULL
         return JSONObject().put("device", scopeState(null, today)).put("screen", scopeState(SCREEN_SCOPE, today))
             .put("apps", JSONArray(states)).put("player", player)
+            .put("playing_packages", JSONArray(playing.map { it.packageName }.distinct()))
     }
 
     private fun launcherCover(controller: MediaController): String? = runCatching {

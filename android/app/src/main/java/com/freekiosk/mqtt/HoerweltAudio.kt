@@ -39,7 +39,7 @@ internal class HoerweltAudio private constructor(private val context: Context) {
         val deadline: Long, val startBy: Long = deadline, val locale: Locale? = null, val voice: String? = null,
         val result: (String, String?) -> Unit = { _, _ -> },
     )
-    private data class Paused(val controller: MediaController, val oldUpdate: Long, var confirmedAt: Long? = null)
+    private data class Paused(val controller: MediaController, val oldUpdate: Long, val requestAt: Long, var confirmedAt: Long? = null)
     private val handler = Handler(Looper.getMainLooper())
     private val prefs = context.getSharedPreferences("hoerwelt_announcements", Context.MODE_PRIVATE)
     private val audio = context.getSystemService(AudioManager::class.java)
@@ -288,7 +288,7 @@ internal class HoerweltAudio private constructor(private val context: Context) {
         val actions = PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY
         if ((state.actions and actions) != actions) return
         if (!HoerweltMonitor.get(context).mayResume(controller.packageName)) return
-        paused = Paused(controller, state.lastPositionUpdateTime)
+        paused = Paused(controller, state.lastPositionUpdateTime, SystemClock.elapsedRealtime())
         controller.transportControls.pause()
     }
 
@@ -296,7 +296,8 @@ internal class HoerweltAudio private constructor(private val context: Context) {
         val prior = paused ?: return
         val state = prior.controller.playbackState ?: return
         if (prior.confirmedAt == null && state.state == PlaybackState.STATE_PAUSED &&
-            state.lastPositionUpdateTime > prior.oldUpdate) prior.confirmedAt = state.lastPositionUpdateTime
+            state.lastPositionUpdateTime > prior.oldUpdate &&
+            state.lastPositionUpdateTime in prior.requestAt..(prior.requestAt + 1_000L)) prior.confirmedAt = state.lastPositionUpdateTime
     }
 
     private fun releaseTone() {
@@ -306,6 +307,7 @@ internal class HoerweltAudio private constructor(private val context: Context) {
 
     private fun finish(status: String, reason: String?, resume: Boolean) {
         val task = current ?: return
+        confirmPause()
         current = null
         outputStarted = false
         networkStart?.let {

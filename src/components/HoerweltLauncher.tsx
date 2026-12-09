@@ -198,7 +198,7 @@ function LauncherContent({apps, focused = true, onLaunch, onWifi, onParents}: Pr
           </Pressable>}
         </View>}
       </View>
-      <Text style={[styles.heading, {color: colors.text}]}>{selected === 0 ? 'Meine Apps' : current.name}</Text>
+      <Text style={[styles.heading, {color: colors.text, backgroundColor: colors.background}]}>{selected === 0 ? 'Meine Apps' : current.name}</Text>
       <View {...swipe.panHandlers} style={[styles.grid, {gap: metrics.gap}]}>
         {current.apps.map(app => {
           const label = appStates.get(app.packageName)?.app || app.displayName || app.packageName;
@@ -212,7 +212,7 @@ function LauncherContent({apps, focused = true, onLaunch, onWifi, onParents}: Pr
           </Pressable>;
         })}
       </View>
-      {!visible.length && <Text style={[styles.empty, {color: colors.muted}]}>Hier erscheinen freigegebene Apps.</Text>}
+      {!visible.length && <Text style={[styles.empty, {color: colors.muted, backgroundColor: colors.background}]}>Hier erscheinen freigegebene Apps.</Text>}
     </ScrollView>
     {pages.length > 1 && <View style={[styles.navigation, {backgroundColor: colors.card}]}>
       <Pressable style={styles.navButton} onPress={() => setPage(0)} accessibilityRole="button"
@@ -247,14 +247,14 @@ const styles = StyleSheet.create({
   openCard: {flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 9},
   play: {width: 48, height: 48, borderRadius: 12, justifyContent: 'center', alignItems: 'center'},
   playText: {color: '#111827', fontWeight: '900', fontSize: 18},
-  heading: {fontWeight: '800', fontSize: 18, marginVertical: 7},
+  heading: {fontWeight: '800', fontSize: 18, marginVertical: 7, alignSelf: 'flex-start', borderRadius: 8, paddingHorizontal: 6},
   grid: {flexDirection: 'row', flexWrap: 'wrap'},
   tile: {borderRadius: 14, paddingVertical: 6, paddingHorizontal: 3, alignItems: 'center', justifyContent: 'center', gap: 2},
   tileLabel: {textAlign: 'center', fontSize: 13, fontWeight: '700'},
   tileTime: {textAlign: 'center', fontSize: 11},
   appImage: {width: 38, height: 38, borderRadius: 9},
   iconFallback: {width: 38, height: 38, borderRadius: 9, alignItems: 'center', justifyContent: 'center'},
-  empty: {paddingVertical: 20},
+  empty: {padding: 12, borderRadius: 8},
   navigation: {marginHorizontal: 16, marginBottom: 5, borderRadius: 14, flexDirection: 'row',
     alignItems: 'center', justifyContent: 'space-evenly', flexWrap: 'wrap'},
   navButton: {paddingHorizontal: 8, minHeight: 48, justifyContent: 'center'},

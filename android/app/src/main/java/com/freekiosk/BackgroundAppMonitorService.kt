@@ -223,6 +223,7 @@ class BackgroundAppMonitorService : Service() {
      * short (300ms) to reduce the visible flash.
      */
     private fun relaunchApp(packageName: String) {
+        if (com.freekiosk.mqtt.HoerweltMonitor.get(this).launchError(packageName) != null) return
         try {
             val pm = packageManager
             val launchIntent = pm.getLaunchIntentForPackage(packageName)

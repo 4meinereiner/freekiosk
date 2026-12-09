@@ -51,6 +51,9 @@ internal class HoerweltMonitor(
     private val observationGuard = HoerweltObservationGuard(context, prefs)
     private val unconfirmedSince = mutableMapOf<String, Long>()
     private val unreliableMediaHeld = mutableSetOf<String>()
+    private val blockedPlayingSince = mutableMapOf<String, Long>()
+    private val ineffectiveTransport = mutableSetOf<String>()
+    private var lastAllowed = emptySet<String>()
     private var sample: Sample? = null
     private var lastExit = -5_000L
     private var lastExitReason: String? = null
@@ -60,7 +63,7 @@ internal class HoerweltMonitor(
     private var permissionAvailable = false
     private val remoteApps = HoerweltRemoteApps(context)
     private val openAdvertised = mutableSetOf<String>()
-    private var lastPlayingPackage: String? = null
+    @Volatile private var lastPlayingPackage: String? = null
     private val known = prefs.getStringSet("packages", emptySet())!!.filter { HoerweltMediaControl.validPackage(it) }.toMutableSet()
     private val advertised = mutableSetOf<String>()
     private val registrations = mutableMapOf<MediaSession.Token, Pair<MediaController, MediaController.Callback>>()
@@ -430,7 +433,8 @@ internal class HoerweltMonitor(
         permissionAvailable = sessions != null
         syncCallbacks(sessions.orEmpty())
         val configured = remoteApps.readAllowedPackages()
-        val allowed = configured.orEmpty().filterTo(mutableSetOf(), remoteApps::installed)
+        if (configured != null) lastAllowed = configured
+        val allowed = lastAllowed.filterTo(mutableSetOf(), remoteApps::installed)
         val byApp = sessions.orEmpty().filter { it.packageName in allowed }.groupBy { it.packageName }
         val verifiedMedia = byApp.filterValues { group -> group.any { it.playbackState != null } }.keys
         if (known.addAll(verifiedMedia)) prefs.edit().putStringSet("packages", known.toSet()).apply()
@@ -450,7 +454,7 @@ internal class HoerweltMonitor(
             }.toMap()
         }.filterValues { it.isNotEmpty() }
         recordUsage(Sample(time, hearing, visible, visible?.let(rules::category)), today)
-        if (configured != null) {
+        run {
             enforceForeground(allowed, today, time.elapsed)
             val restricted = allowed.filter { rules.needsObservation(it, today) }
             val unknownMedia = restricted.filterTo(mutableSetOf()) { pkg ->
@@ -471,7 +475,20 @@ internal class HoerweltMonitor(
                     else -> !observation.accessibility
                 }
             } else emptySet()
-            observationGuard.reconcile(fallbackPackages)
+            // Escalate only if the blocked app keeps playing despite session-scoped pause/stop.
+            val blocked = allowed.filterTo(mutableSetOf()) { rules.decision(it, today).blocked }
+            val blockedPlaying = byApp.filterKeys { it in blocked }.filterValues { group ->
+                group.any { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+            }.keys
+            blockedPlayingSince.keys.retainAll(blockedPlaying)
+            if (!observation.kiosk) ineffectiveTransport.clear()
+            ineffectiveTransport.retainAll(blocked)
+            if (observation.kiosk) for (pkg in blockedPlaying) {
+                if (time.elapsed - blockedPlayingSince.getOrPut(pkg) { time.elapsed } >= 4_000L)
+                    ineffectiveTransport.add(pkg)
+            }
+            if (configured != null || lastAllowed.isNotEmpty())
+                observationGuard.reconcile(fallbackPackages + ineffectiveTransport)
         }
 
         // Keep the 5 s MQTT cadence, even though foreground enforcement samples more often.
@@ -542,7 +559,9 @@ internal class HoerweltMonitor(
                 else rules.reasons(globalScope, today, rules.used(globalScope, today))
             data.put("active", matching.isNotEmpty()).put("playing", active.isNotEmpty())
                 .put("sessions", matching.size).put("day", today).put("effective_block", result.blocked)
-                .put("device_block", globalReasons.isNotEmpty()).put("device_block_reasons", JSONArray(globalReasons))
+                .put("device_block", rules.reasons(null, today, rules.used(null, today)).isNotEmpty())
+                .put("device_block_reasons", JSONArray(rules.reasons(null, today, rules.used(null, today))))
+                .put("time_global_block_reasons", JSONArray(globalReasons))
                 .put("app_block", rules.reasons(pkg, today, rules.used(pkg, today)).isNotEmpty())
                 .put("enforcement", enforcement).put("permission", sessions != null)
             client.publish("${client.deviceTopicPrefix}/media/app/$pkg/state", data.toString(), qos = 0, retained = false)

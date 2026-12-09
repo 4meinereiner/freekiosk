@@ -2,7 +2,6 @@ package com.freekiosk
 
 import android.content.ComponentName
 import android.content.Context
-import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaSessionManager
 import android.media.session.MediaController
@@ -69,17 +68,9 @@ object HoerweltMediaControl {
     }
 
     fun dispatch(context: Context, code: Int): JSONObject {
-        if (!isMediaKey(code)) return failure("unsupported_media_key")
-        return try {
-            val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            val now = SystemClock.uptimeMillis()
-            audio.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0))
-            audio.dispatchMediaKeyEvent(KeyEvent(now, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, code, 0))
-            JSONObject().put("executed", true).put("route", "audio_manager")
-                .put("keyCode", code).put("confirmed", false)
-        } catch (e: Exception) {
-            failure(e.javaClass.simpleName)
-        }
+        val action = keys.entries.firstOrNull { it.value == code }?.key ?: return failure("unsupported_media_key")
+        return com.freekiosk.mqtt.HoerweltMonitor.get(context).global(JSONObject().put("action", action))
+            .put("keyCode", code)
     }
 
     // Notification access must be granted manually by the administrator.

@@ -248,6 +248,7 @@ class BootLockActivity : Activity() {
                 val app = arr.getJSONObject(i)
                 if (!app.optBoolean("launchOnBoot", false)) continue
                 val pkg = app.getString("packageName")
+                if (com.freekiosk.mqtt.HoerweltMonitor.get(this).launchError(pkg) != null) continue
                 try {
                     pm.getPackageInfo(pkg, 0)
                     val launchIntent = pm.getLaunchIntentForPackage(pkg) ?: continue

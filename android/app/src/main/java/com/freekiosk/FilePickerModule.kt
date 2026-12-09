@@ -3,6 +3,9 @@ package com.freekiosk
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import java.io.ByteArrayOutputStream
 import android.provider.OpenableColumns
 import android.util.Log
 import android.webkit.MimeTypeMap
@@ -25,7 +28,80 @@ class FilePickerModule(reactContext: ReactApplicationContext) :
         private const val PICK_MEDIA_REQUEST = 9001
         private const val PICK_JSON_REQUEST = 9002
         private const val SAVE_JSON_REQUEST = 9003
+        private const val DESIGN_REQUEST = 9004
         private const val MEDIA_DIR = "media_player"
+    }
+
+    private var designImage = false
+    private val designIo = java.util.concurrent.Executors.newSingleThreadExecutor()
+
+    @ReactMethod
+    fun pickLauncherAsset(kind: String, promise: Promise) {
+        val activity = reactApplicationContext.currentActivity
+        if (activity == null || pickPromise != null || kind !in setOf("image", "json")) {
+            promise.reject("DESIGN_PICKER", "Dateiauswahl derzeit nicht verfügbar")
+            return
+        }
+        designImage = kind == "image"
+        pickPromise = promise
+        try {
+            activity.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = if (designImage) "image/*" else "*/*"
+                if (!designImage) putExtra(Intent.EXTRA_MIME_TYPES,
+                    arrayOf("application/json", "text/plain", "application/octet-stream"))
+            }, DESIGN_REQUEST)
+        } catch (e: Exception) {
+            pickPromise = null
+            promise.reject("DESIGN_PICKER", e)
+        }
+    }
+
+    private fun readLauncherAsset(uri: Uri, image: Boolean): WritableMap {
+        require(uri.scheme == "content") { "Nur Dokumente vom Android-Dateipicker" }
+        val cap = if (image) 8 * 1024 * 1024 else 65_536
+        val bytes = reactApplicationContext.contentResolver.openInputStream(uri)?.use { input ->
+            ByteArrayOutputStream().use { output ->
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    require(output.size() + read <= cap) { "Die Datei ist zu groß" }
+                    output.write(buffer, 0, read)
+                }
+                output.toByteArray()
+            }
+        } ?: error("Datei kann nicht gelesen werden")
+        if (!image) return Arguments.createMap().apply { putString("content", bytes.toString(Charsets.UTF_8)) }
+
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+        require(options.outMimeType in setOf("image/jpeg", "image/png", "image/webp") &&
+            options.outWidth in 1..8192 && options.outHeight in 1..8192 &&
+            options.outWidth.toLong() * options.outHeight <= 32_000_000L) { "Ungültiges Bildformat oder Bildmaß" }
+        val dir = File(reactApplicationContext.filesDir, "hoerwelt_design").apply { mkdirs() }
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+        val id = "bild-" + digest.take(16).joinToString("") { "%02x".format(it.toInt() and 255) }
+        val file = File(dir, "$id.jpg")
+        fun asset() = Arguments.createMap().apply {
+            putString("uri", Uri.fromFile(file).toString())
+            putString("id", id)
+        }
+        if (file.isFile && file.length() > 0) return asset()
+        require((dir.listFiles()?.size ?: 0) < 24) { "Maximal 24 eigene Hintergrundbilder" }
+        val sample = BitmapFactory.Options()
+        while (maxOf(options.outWidth, options.outHeight) / sample.inSampleSize.coerceAtLeast(1) > 1600)
+            sample.inSampleSize = sample.inSampleSize.coerceAtLeast(1) * 2
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, sample) ?: error("Bild beschädigt")
+        val pending = File.createTempFile("design-", ".tmp", dir)
+        try {
+            pending.outputStream().use { require(bitmap.compress(Bitmap.CompressFormat.JPEG, 86, it)) }
+            check(pending.renameTo(file)) { "Bild konnte nicht gespeichert werden" }
+        } finally {
+            pending.delete()
+            bitmap.recycle()
+        }
+        return asset()
     }
 
     private var pickPromise: Promise? = null
@@ -263,7 +339,7 @@ class FilePickerModule(reactContext: ReactApplicationContext) :
     // ==================== Activity Result Handling ====================
 
     override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
-        if (requestCode != PICK_MEDIA_REQUEST && requestCode != PICK_JSON_REQUEST && requestCode != SAVE_JSON_REQUEST) return
+        if (requestCode != PICK_MEDIA_REQUEST && requestCode != PICK_JSON_REQUEST && requestCode != SAVE_JSON_REQUEST && requestCode != DESIGN_REQUEST) return
 
         val promise = pickPromise ?: return
         pickPromise = null
@@ -275,6 +351,15 @@ class FilePickerModule(reactContext: ReactApplicationContext) :
         }
 
         try {
+            if (requestCode == DESIGN_REQUEST) {
+                val uri = data.data ?: error("Keine Datei gewählt")
+                val image = designImage
+                designIo.execute {
+                    try { promise.resolve(readLauncherAsset(uri, image)) }
+                    catch (e: Exception) { promise.reject("DESIGN_READ", e.message, e) }
+                }
+                return
+            }
             // Handle JSON file save - write content to the URI chosen by the user
             if (requestCode == SAVE_JSON_REQUEST) {
                 val uri = data.data

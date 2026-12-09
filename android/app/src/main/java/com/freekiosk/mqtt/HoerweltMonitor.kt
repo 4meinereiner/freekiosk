@@ -3,6 +3,9 @@ package com.freekiosk.mqtt
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.util.Base64
+import java.io.ByteArrayOutputStream
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSession
@@ -181,6 +184,52 @@ internal class HoerweltMonitor(
         }
         return rules.fields(state, scope, today, rules.used(scope, today))
     }
+
+    fun launcherSnapshot(): JSONObject {
+        val today = day()
+        val allowed = remoteApps.readAllowedPackages() ?: error("App list unavailable")
+        val installed = allowed.filter(remoteApps::installed).toSet()
+        val states = installed.map { pkg ->
+            // Use PackageManager's update stamp to invalidate the visual icon cache.
+            val stamp = runCatching { context.packageManager.getPackageInfo(pkg, 0).lastUpdateTime.toString() }.getOrNull()
+            scopeState(pkg, today).put("version_stamp", stamp ?: JSONObject.NULL)
+        }
+        val sessions = runCatching { HoerweltMediaControl.sessions(context) }.getOrNull()
+        val last = prefs.getString("launcher_last_media", null)?.takeIf { it in installed }
+        val playing = sessions.orEmpty().filter {
+            it.packageName in installed && it.playbackState?.state == PlaybackState.STATE_PLAYING
+        }
+        val packageName = playing.singleOrNull()?.packageName ?: last
+        val player = if (packageName != null) {
+            val candidates = sessions.orEmpty().filter { it.packageName == packageName }
+            val selected = if (playing.size > 1) null else HoerweltMediaControl.select(candidates)
+            val state = selected?.let(HoerweltMediaControl::snapshot) ?: JSONObject()
+            val active = selected?.playbackState?.state == PlaybackState.STATE_PLAYING
+            val capability = if (active) PlaybackState.ACTION_PAUSE else PlaybackState.ACTION_PLAY
+            val transport = ((selected?.playbackState?.actions ?: 0L) and capability) != 0L
+            state.put("package", packageName).put("app", label(packageName))
+                .put("transport", if (transport && (active || !decision(packageName, today, sessions != null).blocked))
+                    if (active) "pause" else "play" else JSONObject.NULL)
+                .put("cover", selected?.let(::launcherCover) ?: JSONObject.NULL)
+        } else JSONObject.NULL
+        return JSONObject().put("device", scopeState(null, today)).put("screen", scopeState(SCREEN_SCOPE, today))
+            .put("apps", JSONArray(states)).put("player", player)
+    }
+
+    private fun launcherCover(controller: MediaController): String? = runCatching {
+        val meta = controller.metadata ?: return null
+        val bitmap = meta.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+            ?: meta.getBitmap(MediaMetadata.METADATA_KEY_ART)
+            ?: meta.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: return null
+        val ratio = 128.0 / maxOf(bitmap.width, bitmap.height)
+        val thumb = if (ratio < 1) Bitmap.createScaledBitmap(bitmap, (bitmap.width * ratio).toInt().coerceAtLeast(1),
+            (bitmap.height * ratio).toInt().coerceAtLeast(1), true) else bitmap
+        val bytes = ByteArrayOutputStream().use { out ->
+            if (!thumb.compress(Bitmap.CompressFormat.JPEG, 74, out)) return null
+            out.toByteArray()
+        }
+        "data:image/jpeg;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+    }.getOrNull()
 
     fun localSnapshot(): JSONObject {
         val today = day()
@@ -436,6 +485,12 @@ internal class HoerweltMonitor(
         if (configured != null) lastAllowed = configured
         val allowed = lastAllowed.filterTo(mutableSetOf(), remoteApps::installed)
         val byApp = sessions.orEmpty().filter { it.packageName in allowed }.groupBy { it.packageName }
+        val uniquelyPlaying = byApp.filterValues { group ->
+            group.any { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+        }.keys.singleOrNull()
+        if (uniquelyPlaying != null && prefs.getString("launcher_last_media", null) != uniquelyPlaying) {
+            prefs.edit().putString("launcher_last_media", uniquelyPlaying).apply()
+        }
         val verifiedMedia = byApp.filterValues { group -> group.any { it.playbackState != null } }.keys
         if (known.addAll(verifiedMedia)) prefs.edit().putStringSet("packages", known.toSet()).apply()
         observation = foreground.read()

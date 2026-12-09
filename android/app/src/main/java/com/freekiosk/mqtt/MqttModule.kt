@@ -546,6 +546,32 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
      * Check whether the MQTT client is currently connected.
      */
     @ReactMethod
+    fun hoerweltLauncherState(promise: Promise) {
+        Handler(Looper.getMainLooper()).post {
+            try {
+                val state = mediaMonitor.launcherSnapshot()
+                val statusBarVisible = if (android.os.Build.VERSION.SDK_INT >= 30)
+                    reactContext.currentActivity?.window?.decorView?.rootWindowInsets
+                        ?.isVisible(android.view.WindowInsets.Type.statusBars()) else null
+                state.put("status_bar_visible", statusBarVisible ?: JSONObject.NULL)
+                promise.resolve(state.toString())
+            } catch (e: Exception) { promise.reject("LAUNCHER_STATE", e) }
+        }
+    }
+
+    @ReactMethod
+    fun hoerweltLauncherTransport(pkg: String, action: String, promise: Promise) {
+        Handler(Looper.getMainLooper()).post {
+            try {
+                val result = if (action == "play" || action == "pause")
+                    mediaMonitor.targeted(JSONObject().put("package", pkg).put("action", action))
+                else JSONObject().put("executed", false).put("error", "unsupported_action")
+                promise.resolve(result.toString())
+            } catch (e: Exception) { promise.reject("LAUNCHER_TRANSPORT", e) }
+        }
+    }
+
+    @ReactMethod
     fun hoerweltSnapshot(promise:Promise) {
         Handler(Looper.getMainLooper()).post {try{promise.resolve(mediaMonitor.localSnapshot().toString())}catch(e:Exception){promise.reject("LOCAL_STATE",e)}}
     }

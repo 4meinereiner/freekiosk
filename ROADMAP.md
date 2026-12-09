@@ -11,6 +11,10 @@ Phasen sind vorgeschlagene Release-Gates, keine zugesagten Termine. Kleine Commi
 | F / V0.9b | F1 HW-027 Teams Free: Konto/Bezug, Kontaktgrenzen, Kiosk und Klingeln. F2 HW-028 lesender Familienkalender und HA-Snapshot je Ziel. F3 HW-026 lokale Kommunikation mit SIP/WebRTC/Server und Android-Hintergrund, Kontaktfreigabe, Prototyp, Klingeln/Display aus/Fokus/Ruhezeit und optionale Walkie-Talkie/Sprachnachrichten. | T28/30/31, zwei A15, HA-/Offline-Nachweise und Datenschutz. Blocker dokumentieren. |
 | G / V1.0 | Vollständige Abnahme aller verbindlichen IDs, insbesondere Offline, Zeitpläne (Nutzer hatte zurückgestellt), Tageswechsel, Mehrgerätebetrieb, Updates, Kindersicherheit und Gerätesicherheit. Doku/Installations- und Wiederherstellungshilfe. | Keine bekannten kritischen Fehler, alle verbindlichen Anforderungen nachweislich geprüft; verbleibende optionale Ideen transparent ausweisen. |
 
+## C2 · Teststand Code 63
+
+C2 folgt auf E (Code 62). Der signierte Teststand ist automatisiert geprüft. Die praktische Abnahme beginnt mit Update, PIN, Benachrichtigungen und Kiosk-Grenzen auf Hörwelt 1. Danach folgen Darstellung und Bedienbarkeit, Zeit-, Medien- und Durchsage-Regressionen sowie die Prüfungen auf Hörwelt 2. [Projektstatus](PROJEKTSTATUS.md) · [C2-Gerätecheckliste](docs/hoerwelt-c2-geraeteabnahme.md)
+
 ## Einstieg in B1
 
 1. Am GitHub-Stand aus dem [Checkpoint](PROJEKTSTATUS.md) in `MainActivity.kt`, `KioskModule.kt`, `BootLockActivity.kt`, `AppLauncherModule.kt` und dem Manifest nachvollziehen, welche Lock-Task-Features im Kindermodus beim regulären Start, App-Wechsel und Boot gesetzt werden.

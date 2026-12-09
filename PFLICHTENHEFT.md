@@ -1,6 +1,15 @@
 # Konsolidiertes Pflichtenheft – HW-001 bis HW-029
 Stand 01.12.2026. Ziel: Hörwelt V1.0. Dieses Dokument enthält Sollanforderungen, keine Implementierungsbehauptungen. Status in [PROJEKTSTATUS.md](PROJEKTSTATUS.md), Abnahme in [TESTPROTOKOLL.md](TESTPROTOKOLL.md). Priorität P0 = zwingend/sicherheitskritisch, P1 = hoch, P2 = Komfort. Zielphasen siehe [ROADMAP.md](ROADMAP.md); neue Komfortideen sind ausdrücklich als Vorschlag gekennzeichnet. Bei Zielkonflikten zuerst Sicherheit und Nutzeranforderungen sichern; technische Machbarkeit nachweisen.
 
+## Präzisierung HW-024, HW-016 und HW-011 · Phase C2
+
+- **Kinderwelt:** Kompakter Kopfbereich mit PIN-Zugang, mittiger Uhr und Datum. Bei sichtbarer nativer Statusleiste Uhr und Akku einmal anzeigen. Bestehenden Benachrichtigungszugang und Sperre der Android-Schnelleinstellungen erhalten. Hörwelt bietet WLAN, Helligkeit und Medienlautstärke im eigenen Schnellmenü.
+- **Zeit und Medien:** Zwei Kreise für native Restzeit und wirksames Tagesbudget einschließlich Zusatzzeit. 100/50/0 %, unbegrenzt, unbekannt, Sekundenrest und Sperrgründe unterscheiden. Medienkarte mit nativen Metadaten und verbleibender Dauer der gemeldeten Medieneinheit. App öffnen und Play/Pause getrennt ausführen.
+- **Apps:** Bei normaler Schrift auf dem A15 möglichst neun frei stehende Original-Icons, drei Spalten als Standard, vier optional und zwei als Ausweichlayout. App-Seiten sind per Wischen und Tasten erreichbar. Nur bestätigte Wiedergabe hebt das Originalsymbol hervor. Gesperrte Apps behalten Platz, Schloss und Sperrgrund.
+- **Elternwelt und Design:** Vorhandene Verwaltung PIN-geschützt gruppieren, Tages- und Gerätestatus anzeigen. Gemeinsame Live- und Vollbildvorschau ohne Ausführen realer Geräte-/App-Befehle. Lokale Motive und bestehende JSON-Importe. Vorlage, Palette, Bild, Ausschnitt, Abdunklung, Akzent, Deckkraft, Symbolgröße, Raster und Anordnung unabhängig konfigurieren und ausdrücklich speichern oder verwerfen.
+
+[Designvorgaben](docs/hoerwelt-c2-designvorgaben.md) · [Geräteabnahme](docs/hoerwelt-c2-geraeteabnahme.md)
+
 ## Plattform, Identität, Hörzeit
 | ID | Priorität / Phase | Soll / Abnahmekriterien |
 |---|---|---|

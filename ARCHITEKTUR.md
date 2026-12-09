@@ -1,6 +1,16 @@
 # Technische Referenz / gezielte Einstiegspunkte
 Stand Baseline `04dca383c87afb242598c7c01b2b3382150dfc9c`. Codepfade aus früheren Live-Repo-Prüfungen; bei Weiterarbeit tatsächlichen HEAD lesen. Keine vollständige Quellcodekopie im Paket, Git ist maßgeblich.
 
+## C2 · Launcher und Elternwelt
+
+| Bereich | Umsetzung |
+|---|---|
+| `HoerweltLauncher.tsx` | `LauncherView` zeichnet Kinderwelt, eingebettete Vorschau und Vollbildvorschau. Nur die Kinderwelt erhält echte Start-, Transport- und Schnellmenü-Callbacks. |
+| `HoerweltDesignEditor.tsx`, `launcherModel.ts`, `launcherStorage.ts` | Entwurf im Elternmodus, explizite Übernahme und Verwerfen. Optionale, begrenzte Designparameter ergänzen die bestehende V1-Speicherung. Lokale JPEGs und Bildimporte verwenden denselben Zuschnitt in Vorschau und Launcher. |
+| `HoerweltRules.kt`, `HoerweltMonitor.kt` | Native Regeln liefern das wirksame Budget samt Zusatzzeit. Der Launcher-Snapshot ergänzt bestätigte Wiedergabepakete und verfügbare Untertitel. Der UI-Ring visualisiert den nativen Restanteil. |
+| `HoerweltQuickMenu.tsx`, `MqttModule.kt` | Schnellmenü im Launcher-Fenster, bereits vorhandener WLAN-Pfad, gemeinsame native Setter für MQTT und lokale Helligkeit/Medienlautstärke. Bei schnellen Änderungen bleiben nur noch ausstehende aktuelle Werte erhalten. |
+| `HoerweltParentOverview.tsx`, `SettingsScreenNew.tsx` | Zusätzliche Übersicht mit Geräte- und Regelstatus. Bestehende PIN-, Zeit-, Kiosk-, MQTT- und Durchsagepfade bleiben für die Bedienung zuständig. |
+
 ## Repository und APK
 - https://github.com/4meinereiner/freekiosk/tree/hoerwelt-instandsetzung
 - https://github.com/4meinereiner/freekiosk/commit/04dca383c87afb242598c7c01b2b3382150dfc9c

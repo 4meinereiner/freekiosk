@@ -1,5 +1,12 @@
 # Hörwelt – Projektstatus und Checkpoint
 
+## Phase C2 · Kinder- und Elternoberfläche
+
+- **Teststand:** `2.0.0-hoerwelt.10-c2`, VersionCode 63, ARM64, Paket `com.freekiosk.hoerwelt.v03`. [Build-Quellstand `0efb9b5`](https://github.com/4meinereiner/freekiosk/commit/0efb9b5e4bfa44954c6b50db6a0ac2774261d9e9).
+- **Umgesetzt:** A15-Kinderlauncher mit Zeitkreisen aus den nativen Budgets, Weiterhören, freien Originalsymbolen und eigenem Schnellmenü für WLAN, Helligkeit und Medienlautstärke. Elternübersicht mit Gerätestatus und gemeinsamer Darstellung für den Launcher, die Live- und die Vollbildvorschau. Zehn lokale Motive, unabhängige Gestaltungseinstellungen und bestehender V1-Import.
+- **Verifiziert:** TypeScript und 52 JavaScript-Tests in zwölf Suiten lokal erfolgreich. [GitHub Actions](https://github.com/4meinereiner/freekiosk/actions/runs/48424425753) hat die JavaScript- und nativen Android-Tests, die HA-Vertragstests sowie APK-Paket, Code 63, ARM64 und das bestehende Signaturzertifikat geprüft. [Signierte Test-APK als ZIP mit SHA-256](https://github.com/4meinereiner/freekiosk/actions/runs/48424425753/artifacts/16345101967).
+- **Geräteabnahme offen:** Auf Hörwelt 1 zuerst als Update ohne Deinstallation testen. Danach Kiosk/Benachrichtigungen und Design, Zeitregeln, Medien und Durchsagen prüfen. Auf Hörwelt 2 wiederholen. [Gerätecheckliste](docs/hoerwelt-c2-geraeteabnahme.md)
+
 ## Phase E · Netzwerklautsprecher und Eltern-Durchsagen
 
 - **Teststand:** `2.0.0-hoerwelt.9-e`, VersionCode 62, ARM64, Paket `com.freekiosk.hoerwelt.v03`. [Quellstand `3732113`](https://github.com/4meinereiner/freekiosk/commit/373211365fb0b6b9114d5798247198dd87c881ec).

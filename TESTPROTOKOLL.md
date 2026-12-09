@@ -234,3 +234,18 @@ Für E gezielt prüfen: Ziel 1/2/beide, Text und HA-Spracheingabe, offline/fehle
 | B1–C | Bestehende Android-/JS-/HA-Regressionen im CI-Lauf. | Erhalt Gerätedaten und Designs, Hardwareprüfung auf beiden A15 bleibt offen. |
 
 [Praktische Checkliste](docs/hoerwelt-e-geraeteabnahme.md)
+
+## Phase C2 · Code 63
+
+**Nutzerbericht zu Code 61 auf Hörwelt 1:** Kinderoberfläche, Weiterhören/Pause, Wechsel zwischen Medien-Apps, native Benachrichtigungsleiste, Deaktivieren des Testmodus, grundlegender Vorlagenwechsel und Ausschalten mit Seiten- und Leiser-Taste bestätigt. Einstellungen und Zeitbudgets waren nach dem Einschalten erhalten.
+
+**Automatisiert für C2:** TypeScript sowie 52 JavaScript-Tests in zwölf Suiten lokal erfolgreich. JavaScript, HA-MQTT-Vertragstests, native Release-Unit-Tests und APK-Prüfung in [GitHub Actions](https://github.com/4meinereiner/freekiosk/actions/runs/48424425753) erfolgreich. Der Build bestätigt Paket, VersionCode 63, ARM64 und unverändertes Signaturzertifikat.
+
+| Prüfbereich | Code 63 auf Hörwelt 1 und 2 |
+|---|---|
+| T25a–h · Launcher und Elternwelt | Offen. Insets, neun App-Plätze, Schrift, Zeitkreise, Restlänge, Sperre, Vorschau, Zuschnitt und Theme-Persistenz. |
+| B1 · Sicherheit und Update | Offen. Update ohne Deinstallation, Systemgrenzen, PIN, WLAN, Benachrichtigungen, Ausschalten und Neustart. |
+| B2–B4 · Medien und Zeit | Offen. Schnellmenü und MQTT-Zustand, App-Start/Pause, Budget- und Bonusgrenzen, Offline-Verhalten. |
+| E · T27 | Offen. Durchsagen, Fokus, Abbruch und zulässige Wiederaufnahme. |
+
+[Praktische C2-Gerätecheckliste](docs/hoerwelt-c2-geraeteabnahme.md)

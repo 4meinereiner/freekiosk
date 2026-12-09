@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Hörwelt C2 · Code 63
+
+- Neue Kinderstartseite mit nativen Zeitkreisen, Weiterhören, freien Originalsymbolen und bestätigtem Wiedergabeindikator.
+- Eigenes Schnellmenü für WLAN, Helligkeit und Medienlautstärke sowie Elternübersicht mit Geräte- und Budgetsicht.
+- Zehn lokale Motive in 1080 × 2340 Pixeln, unabhängige Designparameter, App-Anordnung und gemeinsame Live- und Vollbildvorschau.
+
 ### Hörwelt E · Code 62
 
 - Gerätespezifische Eltern-Durchsagen mit HMAC, kurzer Gültigkeit, persistenter Duplikatsperre, lokalem TTS, Signalton, individuellem Pegel und Geräte-Status.

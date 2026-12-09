@@ -126,7 +126,7 @@ export default function HoerweltDesignEditor({apps, isAuthorized}: {apps: Manage
       return <Pressable key={item.id} accessibilityRole="button" accessibilityState={{selected: design.theme === item.id}}
         style={[styles.swatch, design.theme === item.id && styles.chosen]} onPress={() => select({theme: item.id})}>
         <View style={[styles.swatchImage, {backgroundColor: sample.colors.background}]}>
-          {image && <Image source={image} resizeMode="cover" style={StyleSheet.absoluteFill} accessible={false}/>}
+          {image && <Image source={image} resizeMode="cover" resizeMethod="resize" style={StyleSheet.absoluteFill} accessible={false}/>}
           <View style={[styles.swatchAccent, {backgroundColor: sample.colors.accent}]}/>
         </View>
         <Text style={styles.chipText}>{item.name}</Text>

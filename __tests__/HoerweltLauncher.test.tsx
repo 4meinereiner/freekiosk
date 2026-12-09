@@ -25,10 +25,9 @@ test('one app remains on the launcher; child sees the limit; opening a card send
     hoerweltLauncherTransport: play,
   };
   NativeModules.SystemInfoModule = {getSystemInfo: jest.fn().mockResolvedValue({battery: {level: 75}})};
-  const wifi = jest.fn();
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await act(async () => {renderer = ReactTestRenderer.create(<HoerweltLauncher
-    apps={[createManagedApp(pkg, 'Voice')]} onLaunch={launch} onWifi={wifi} onParents={jest.fn()}/>);});
+    apps={[createManagedApp(pkg, 'Voice')]} onLaunch={launch} onParents={jest.fn()}/>);});
   const press = (label: string) => renderer.root.findAllByProps({accessibilityLabel: label})
     .find(node => typeof node.props.onPress === 'function')?.props.onPress();
   expect(renderer.root.findAllByProps({accessibilityLabel: 'Voice mit einem sehr langen Namen, Noch 5 Min.'}).length).toBeGreaterThan(0);
@@ -37,7 +36,6 @@ test('one app remains on the launcher; child sees the limit; opening a card send
   expect(launch).toHaveBeenCalledWith(pkg);
   expect(play).not.toHaveBeenCalled();
   await act(async () => press('WLAN'));
-  expect(wifi).not.toHaveBeenCalled();
   expect(renderer.root.findAllByType('HoerweltQuickMenu' as any)).toHaveLength(1);
   await act(async () => {renderer.unmount();});
 });

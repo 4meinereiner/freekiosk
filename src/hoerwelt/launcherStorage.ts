@@ -42,14 +42,14 @@ export function saveLauncherDesign(settings: LauncherSettings) {
 }
 
 export const BUILTIN_PICTURES: Record<keyof typeof BUILTIN_THEMES, number> = {
-  space: require('../assets/hoerwelt/space-c2.png'),
-  adventure: require('../assets/hoerwelt/adventure-c2.png'),
-  neon: require('../assets/hoerwelt/neon-c2.png'),
-  comic: require('../assets/hoerwelt/comic-c2.png'),
-  ocean: require('../assets/hoerwelt/ocean-c2.png'),
-  huehner: require('../assets/hoerwelt/huehner-c2.png'),
-  insekten: require('../assets/hoerwelt/insekten-c2.png'),
-  lava: require('../assets/hoerwelt/lava-c2.png'),
-  hippie: require('../assets/hoerwelt/hippie-c2.png'),
-  modern: require('../assets/hoerwelt/modern-c2.png'),
+  space: require('../assets/hoerwelt/space-c2.jpg'),
+  adventure: require('../assets/hoerwelt/adventure-c2.jpg'),
+  neon: require('../assets/hoerwelt/neon-c2.jpg'),
+  comic: require('../assets/hoerwelt/comic-c2.jpg'),
+  ocean: require('../assets/hoerwelt/ocean-c2.jpg'),
+  huehner: require('../assets/hoerwelt/huehner-c2.jpg'),
+  insekten: require('../assets/hoerwelt/insekten-c2.jpg'),
+  lava: require('../assets/hoerwelt/lava-c2.jpg'),
+  hippie: require('../assets/hoerwelt/hippie-c2.jpg'),
+  modern: require('../assets/hoerwelt/modern-c2.jpg'),
 };

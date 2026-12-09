@@ -16,7 +16,7 @@ type LauncherState = {device: TimeScope; screen: TimeScope; apps: TimeScope[]; p
   player?: Player | null; status_bar_visible?: boolean | null; screen_interactive?: boolean;
   lock_task_active?: boolean; device_owner?: boolean};
 type DeviceInfo = {battery?: {level: number; isCharging: boolean}; wifi?: {isConnected: boolean}};
-type Actions = {onLaunch: (pkg: string) => void; onWifi: () => void; onParents: () => void};
+type Actions = {onLaunch: (pkg: string) => void; onParents: () => void};
 type Props = Actions & {apps: ManagedApp[]; focused?: boolean};
 const dateFormat = new Intl.DateTimeFormat('de-DE', {weekday: 'long', day: 'numeric', month: 'long'});
 const timeFormat = new Intl.DateTimeFormat('de-DE', {hour: '2-digit', minute: '2-digit', hour12: false});
@@ -229,7 +229,7 @@ export function LauncherView({data, design, onLaunch, onParents, onQuick, onTran
     const next = nativeEvent.layout;
     setDimensions(previous => previous.width === next.width && previous.height === next.height ? previous : next);
   }}>
-    {wallpaper && <Image source={wallpaper} accessible={false} resizeMode="cover"
+    {wallpaper && <Image source={wallpaper} accessible={false} resizeMode="cover" resizeMethod="resize"
       style={{position: 'absolute', width: imageWidth, height: imageHeight,
         left: (width - imageWidth) * (appearance.x + 1) / 2, top: (height - imageHeight) * (appearance.y + 1) / 2}}
       onLoad={({nativeEvent}) => {
@@ -302,7 +302,7 @@ export function LauncherView({data, design, onLaunch, onParents, onQuick, onTran
             </Pressable>}
           </View>
           {progress.fraction !== null && <View style={[styles.progress, {backgroundColor: opacity(colors.muted, 0.25)}]}>
-            <View style={{width: (progress.fraction * 100) + '%', height: '100%', backgroundColor: colors.accent, borderRadius: 3}}/>
+            <View style={{width: `${progress.fraction * 100}%` as const, height: '100%', backgroundColor: colors.accent, borderRadius: 3}}/>
           </View>}
           {(progress.current !== null || progress.total !== null) && <View style={styles.cardHeader}>
             <Text style={{color: colors.muted, fontSize: 11}}>{progress.current === null ? '' : elapsedLabel(progress.current)}</Text>

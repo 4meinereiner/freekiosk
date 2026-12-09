@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Image, ScrollView } from 'react-native';
 import StatusBar from './StatusBar';
-import WifiDialog from './WifiDialog';
 import Icon from './Icon';
 import HoerweltLauncher from './HoerweltLauncher';
 import AppLauncherModule from '../utils/AppLauncherModule';
@@ -66,7 +65,6 @@ const ExternalAppOverlay: React.FC<ExternalAppOverlayProps> = ({
 }) => {
   const { t } = useTranslation();
   const [appLabel, setAppLabel] = useState('');
-  const [wifiDialogVisible, setWifiDialogVisible] = useState(false);
   
   // Return to settings — same mechanism as WebView (tap_anywhere / button)
   const gridTapCountRef = useRef<number>(0);
@@ -161,8 +159,7 @@ const ExternalAppOverlay: React.FC<ExternalAppOverlayProps> = ({
   if (isMultiAppMode) {
     return <View style={styles.container} onTouchStart={handleGridTouch}>
       <HoerweltLauncher apps={managedApps} focused={focused} onLaunch={pkg => onLaunchApp?.(pkg)}
-        onWifi={() => setWifiDialogVisible(true)} onParents={onGoToSettings} />
-      {wifiDialogVisible && <WifiDialog visible toggleOnly onClose={() => setWifiDialogVisible(false)} />}
+        onParents={onGoToSettings} />
       {backButtonMode === 'test' && <View style={styles.testModeBar}>
         <Text style={styles.testModeText}>{t('components.externalAppOverlay.testModeWarning')}</Text>
       </View>}

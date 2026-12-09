@@ -59,3 +59,8 @@ Native Helligkeit, MQTT-Mehrgerätepfad, globale MediaSession-Steuerung, App-Sta
 ## B3/B4 · Teststand Code 60
 
 Die gemeinsame native Erfassung und Regelberechnung sowie Elternmodus und MQTT-Erweiterung sind umgesetzt. Der signierte ARM64-Build und die automatisierten Tests sind bestanden. Gemeinsame [Abnahme auf beiden Samsung](docs/hoerwelt-b34-geraeteabnahme.md) vor Gerätefreigabe. T18 praktisch zurückgestellt, die Wochenregeln bleiben Teil des automatisierten Regressionstests. Phase C behält die vollständige Kinderoberfläche.
+
+
+## C · Teststand Code 61
+
+Kinder-Launcher und Design-System nach dem freigegebenen A15-Entwurf umgesetzt. Der signierte ARM64-Build und die automatisierten Tests sind bestanden. Für die praktische Freigabe [T25 und B1–B4 gemeinsam prüfen](docs/hoerwelt-c-geraeteabnahme.md). D/E/F liefern weiterhin Medienübertragung, Durchsagen, Kommunikation und Kalender-Daten. C zeigt vorhandene freigegebene Android-Apps im allgemeinen Kachelmodell.

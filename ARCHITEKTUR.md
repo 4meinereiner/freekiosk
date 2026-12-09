@@ -106,3 +106,14 @@ Diese Links sind Einstiegspunkte, kein Machbarkeitsnachweis; aktuelle API/Androi
 - **MQTT.** Additiv `media/screen/state`, `set/screen/{limit_minutes,bonus_minutes}` und `set/app/<package>/category`. App-Zustand ergänzt Kategorie, App-Verbrauch, Aktivität und kombinierte Regelgründe. Die bestehenden Geräte-IDs und Hörzeitfelder bleiben erhalten. Nur die vier neuen App-Zeit-Discovery-Einträge des betroffenen Pakets werden bei Widerruf bzw. Deinstallation entfernt. Bereits vorhandene Medien-Entitäten bleiben erhalten und ihre Aktionen prüfen die aktuelle Freigabe.
 
 [Android-Referenz zur Paketsuspendierung](https://developer.android.com/work/dpc/security#disable-access-to-apps) · [Accessibility-Fenster](https://developer.android.com/reference/android/view/accessibility/AccessibilityWindowInfo).
+
+
+## C · Kinder-Launcher und deklaratives Design
+
+Die neue Mehrfach-App-Oberfläche verwendet `ExternalAppOverlay` als Einstieg. Paketnamen verbinden freigegebene Android-Apps, das separate Seitenlayout und die B3/B4-Snapshots. Die Kachel ruft den vorhandenen geprüften Start auf. Weiterhören verwendet das zuletzt eindeutig spielende Paket oder eine eindeutig aktive Sitzung, liest vorhandene Metadaten direkt von Android und prüft Play/Pause im nativen paketbezogenen Steuerpfad. Cover werden nur lokal aus MediaMetadata gerendert. Ein Startauftrag sendet keinen Transportbefehl.
+
+Das Raster nutzt die gemessene Containerfläche innerhalb der Safe Area und die Geräteschrift. Der Mehrfach-App-Modus erhält den Launcher auch bei einer oder null Apps. Die ausdrücklich konfigurierte Einzel-App-Betriebsart bleibt verfügbar. Die eigene Uhr erscheint, wenn Android für das Hörwelt-Fenster eine ausgeblendete Statusleiste meldet. Bei sichtbarer oder nicht zuverlässig erkennbarer Systemleiste übernimmt Android die Uhr. Die bestehende Kiosk-/Benachrichtigungslogik bleibt maßgeblich; die Umschaltung und Leistenreichweite sind Geräteprüfpunkte.
+
+Theme- und Layoutwerte liegen getrennt von App-Freigaben im lokalen versionierten AsyncStorage-Eintrag. Paletten wählen semantische, kontrastgeprüfte Farben. Grafiken aus Androids Dateiauswahl werden als größenbegrenzte, dekomprimierte JPEG-Kopie im privaten App-Verzeichnis abgelegt. Der Dateiauswahldialog läuft über den bestehenden Eltern-Wartungsweg mit zeitweiliger Aufhebung von Lock Task und Wiedereintritt beim Rückkehrfokus. Die Konfigurationssicherung enthält Designauswahl und Layout. Eigene Bilddateien bleiben lokal und können aus derselben Originaldatei unter derselben Inhalts-ID erneut importiert werden. Fehlende Dateien fallen auf die Palettenfläche zurück.
+
+[Design und Format der Imports](docs/hoerwelt-c-kinderoberflaeche.md)

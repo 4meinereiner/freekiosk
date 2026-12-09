@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Hörwelt C · Code 61
+
+- Kinder-Launcher mit adaptivem Raster, wischbaren App-Seiten, Android-Icons, nativen Restzeiten und getrennten Funktionen für App-Start und Mediensteuerung.
+- Sechs Designvorlagen mit getrennt wählbaren Paletten, Bildern und App-Anordnungen, lokalem Import und Vorschau.
+- PIN-Elternoberfläche mit thematisch sortierten Bereichen. Einheitliche Android-App-Bezeichnung und Hörwelt-Symbol.
+
 ### Hörwelt B3/B4 · Code 60
 
 - App-Kategorien Hörzeit, Bildschirmzeit und Ausgenommen, getrennte Gerätebudgets und ein individueller Tageszähler je Paket. Bestätigte parallele Hör-Sitzungen zählen global einmal.

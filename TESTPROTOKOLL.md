@@ -196,3 +196,18 @@ Automatische App-öffnen-Tasten entstehen für freigegebene Apps mit bekannter M
 | B1/B2 | Bestehende Android-, JS- und HA-Fixtures im CI-Lauf. APK-Manifest und Signatur geprüft. | Bisher gemeldete Gerätebefunde gelten für ihre jeweiligen Builds. Gemeinsame Regression auf Code 60 offen. |
 
 [Praktische Checkliste und erwartete Ergebnisse](docs/hoerwelt-b34-geraeteabnahme.md).
+
+
+## Phase C · Testkandidat Code 61
+
+[GitHub-CI 48300279686](https://github.com/4meinereiner/freekiosk/actions/runs/48300279686) erfolgreich. 47 JavaScript-Tests in elf Suiten, drei HA-Fixtures und die Android-Release-Unit-Suite bestanden. ARM64, Code 61, Produktivpaket, Kiosk-Komponenten und bisheriges Signaturzertifikat bestätigt.
+
+| Abnahme | Automatisiert in Code 61 | Praxis |
+|---|---|---|
+| T25a/b | A15-Modellgröße, Drei-/Vierspalten-Raster, Ausweichraster bei großer Schrift/kleiner Fläche, null/eine/viele Apps und Seitenwechsel im Layoutmodell. | Nutzbare Fläche, Systemleisten, Wisch- und Touch-Ziele, lange Namen, Font-Scale und Navigation auf beiden Samsung offen. |
+| T25c/d | Wechsel bei gleicher App-Anzahl, Original-Icon-Fallback im UI-Test, native Zeitwerte/Sperrgründe und blockierter Kachelstart. | Original-Icons, App-Update/Deinstallation/Wiederfreigabe, Kamera/Galerie und reale native Zeitwerte offen. Eigener Kalender folgt F. |
+| T25e | Öffnen der Weiterhören-Karte ohne Transportbefehl. | Richtiges Paket, tatsächliche Mediensitzung, Cover, Position/Dauer und konkurrierende Sessions offen. |
+| T25f/g | Unabhängige Theme-Wahl, Datenvalidierung, Kontrast, Ablehnung externer Verweise und Speicherung/Fallback. | Eigener Import mit SAF, Rückkehr in Lock Task, Neustart/Update und getrennte Einstellungen auf zwei Geräten offen. |
+| T25h und B1–B4 | WLAN-Shortcut als bestehende Regression, Elternzugangs-Route und gesperrte App-Pfade im Build. Bestehende Android-/JS-/HA-Tests ausgeführt. | PIN, Benachrichtigungen/WLAN, Device Owner, Sperren, Audio und MQTT auf Hardware offen. |
+
+[Praktische Gerätecheckliste](docs/hoerwelt-c-geraeteabnahme.md)

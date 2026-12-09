@@ -85,3 +85,20 @@ WLAN bleibt über den Hörwelt-Kurzweg und die dafür vorgesehenen B1-Regeln err
 | C3 · Eltern und Geräteabnahme | Layout/Theme im PIN-Bereich, Diagnose und Backup gemäß Roadmap. T25a–h auf beiden A15 und B1-Kioskregression im betroffenen Umfang. Nachweis der realen Bildschirmmaße, der Bedienung und des Neustarts gesondert erfassen. |
 
 **Nächster konkreter Schritt bei Gerätezugang:** Nach B1-Abnahme auf dem echten A15 nutzbare Fenstergröße, Insets, Anzeige-/Schriftgröße und Navigationsmodus aufnehmen. Standardraster mit sechs Apps, weiterer Seite und einem langen Namen testen. Dann die Umbruchgrenze und den Platzbedarf bei großer Schrift festlegen. [Abnahme T25](../TESTPROTOKOLL.md#t25--kinderoberfläche-und-themes-hw-024)
+
+
+## Implementierter Stand · Code 61
+
+Die sechs eingebauten Vorlagen verwenden die freigegebene Raster-/Kartenstruktur. Die Space-Fläche folgt dem A15-Entwurf. Android-Icons und native Zeitwerte ersetzen die Platzhalter. Als Datum und eigene Uhr gilt die deutsche lokale Darstellung. Uhr, Kalendertermin und weitere Karten sind getrennte Layoutbereiche. Phase C hat noch keine Kalender-Datenquelle und blendet dafür keine Kachel ein.
+
+**Theme-Import:** Zuerst im PIN-Elternmodus unter „Design und App-Anordnung“ optional eine JPEG-, PNG- oder WebP-Datei importieren (bis 8 MiB, Bildmaße bis 8192 Pixel pro Seite und 32 Megapixel, lokale JPEG-Kopie). Die eigene Bildkennung erscheint neben dem Namen. Darauf kann ein importiertes Theme verweisen. Die JSON-Datei beginnt mit Version 1 und verwendet einen der beiden folgenden Datensätze. Nach Import Vorschau wählen und speichern.
+
+```json
+{"version":1,"kind":"theme","id":"mein-ocean","name":"Mein Ocean","palette":"neon","background":"ocean"}
+```
+
+```json
+{"version":1,"kind":"palette","id":"nachtblau","name":"Nachtblau","colors":{"background":"#11182D","card":"#222C45","text":"#F8FAFC","muted":"#C0CCE4","accent":"#94E2CC","hearing":"#94E2CC","screen":"#FFC69A","blocked":"#FFB7BF"}}
+```
+
+Integrierte Kennungen sind `space`, `adventure`, `neon`, `comic`, `ocean` und `modern`. `none` bedeutet beim Hintergrund bewusst ohne Bild. Eigene Kennungen bestehen aus Kleinbuchstaben, Zahlen und Bindestrichen. Der Import akzeptiert lokale Kennungen, begrenzte Dateigrößen und bekannte Felder des Formats. Ein Bild, eine Palette und ein Theme können unabhängig gespeichert und kombiniert werden. Der Standarddesign-Knopf lässt die App-Anordnung bestehen.

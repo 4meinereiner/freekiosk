@@ -1,5 +1,12 @@
 # Hörwelt – Projektstatus und Checkpoint
 
+## Phase C · Kinderoberfläche und Design
+
+- **Teststand:** `2.0.0-hoerwelt.8-c`, VersionCode 61, ARM64, Produktivpaket `com.freekiosk.hoerwelt.v03`. [Quellstand `4296ad5`](https://github.com/4meinereiner/freekiosk/commit/4296ad547a46067f1e37cca3725398bdec45d352).
+- **Umgesetzt:** Mehrseitiger Kinder-Launcher nach dem A15-Entwurf mit Original-Icons, nativen Restzeiten, Weiterhören und sicherem WLAN-Kurzweg. Sechs unabhängige Vorlagen, Paletten, Bilder, eigene lokale Dateien, Vorschau und App-Anordnung. Der Elternmodus bündelt die Bedienelemente in zwölf Bereichen.
+- **Automatisierung und Build:** [GitHub-CI 48300279686](https://github.com/4meinereiner/freekiosk/actions/runs/48300279686) erfolgreich. 47 JavaScript-Tests in elf Suiten, drei HA-Fixtures und die Android-Release-Unit-Suite bestanden. ARM64, Code 61, Produktivpaket, Kiosk-Komponenten und bisheriges Signaturzertifikat bestätigt. [Test-APK als ZIP mit SHA-256](https://github.com/4meinereiner/freekiosk/actions/runs/48300279686/artifacts/16285125584).
+- **Geräteabnahme steht aus:** Zuerst Update-Erhalt und B1-Funktionen prüfen. Anschließend T25 auf beiden Samsung, besonders Systemuhr/Benachrichtigungsleiste, Insets bei großer Schrift, Dateiauswahl mit Rückkehr in Lock Task sowie native Sperren und Weiterhören. B3/B4 bleibt praktisch offen. [Checkliste](docs/hoerwelt-c-geraeteabnahme.md)
+
 ## Phase B3/B4 · App-Zeit und gemeinsame Zeitregeln
 
 - **Teststand:** `2.0.0-hoerwelt.7-b34`, VersionCode 60, ARM64, Paket `com.freekiosk.hoerwelt.v03`. [Quellstand `72d6d6d`](https://github.com/4meinereiner/freekiosk/commit/72d6d6d0c91224bbf4a2d8db52b20115e6990a81).

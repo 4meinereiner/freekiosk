@@ -29,6 +29,12 @@ class AnnouncementContractTest {
         }
     }
 
+    @Test fun replayJournalRejectsSameIdAfterRecreation() {
+        val persisted = setOf("${job.id}:5000:speak").toList().toSet()
+        assertTrue(AnnouncementContract.wasSeen(persisted, job.id))
+        assertFalse(AnnouncementContract.wasSeen(persisted, "a".repeat(32)))
+    }
+
     @Test fun resumeNeedsExactPausedSessionAndCurrentPermission() {
         assertTrue(AnnouncementContract.resumeAllowed(true, true, true, true, false))
         assertFalse(AnnouncementContract.resumeAllowed(false, true, true, true, false))

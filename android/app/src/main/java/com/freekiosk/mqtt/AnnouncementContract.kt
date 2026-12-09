@@ -35,6 +35,8 @@ internal object AnnouncementContract {
         return MessageDigest.isEqual(mac.doFinal(data.toByteArray(Charsets.UTF_8)), hex(signature))
     }
 
+    fun wasSeen(journal: Set<String>, id: String) = journal.any { it.substringBefore(':') == id }
+
     fun resumeAllowed(sameToken: Boolean, confirmedPause: Boolean, stillPaused: Boolean, policyAllows: Boolean,
         interrupted: Boolean): Boolean = sameToken && confirmedPause && stillPaused && policyAllows && !interrupted
 

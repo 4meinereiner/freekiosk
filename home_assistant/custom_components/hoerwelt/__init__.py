@@ -1,5 +1,7 @@
 """Connect Hörwelt players through the existing Home Assistant MQTT client."""
 
+import voluptuous as vol
+
 from homeassistant.components import mqtt
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
@@ -9,6 +11,8 @@ from homeassistant.exceptions import ConfigEntryNotReady
 from .announcement import KEY
 
 DOMAIN = "hoerwelt"
+CONFIG_SCHEMA = vol.Schema({vol.Optional(DOMAIN): {vol.Optional("announcement_keys", default={}):
+                            {str: vol.Match(r"^[0-9a-f]{64}$")}}}, extra=vol.ALLOW_EXTRA)
 
 
 async def async_setup(hass, config):

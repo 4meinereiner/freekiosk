@@ -125,7 +125,8 @@ class HoerweltPlayer(MediaPlayerEntity):
         for suffix, handler in (("availability", self._availability), ("state", self._device_state),
                                 ("media/player/state", self._player_state),
                                 ("announcement/status", self._announcement_status), ("audio_result", self._audio_status)):
-            self.async_on_remove(await mqtt.async_subscribe(self.hass, f"{self._prefix}/{suffix}", handler))
+            qos = 1 if suffix == "announcement/status" else 0
+            self.async_on_remove(await mqtt.async_subscribe(self.hass, f"{self._prefix}/{suffix}", handler, qos=qos))
         self.async_on_remove(self._clear_snapshot)
         self.async_on_remove(self._clear_job_timer)
         self.async_on_remove(mqtt.async_subscribe_connection_status(self.hass, self._broker_connection))
@@ -266,7 +267,7 @@ class HoerweltPlayer(MediaPlayerEntity):
     def _announcement_status(self, message):
         data = decode(message.payload)
         status = data.get("status")
-        if not self._job or data.get("id") != self._job["id"] or status not in ANNOUNCEMENT_STATES:
+        if not self._job or data.get("id") != self._job["id"] or not isinstance(status, str) or status not in ANNOUNCEMENT_STATES:
             return
         if self._job["status"] in {"completed", "cancelled", "failed"}:
             return

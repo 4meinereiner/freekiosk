@@ -52,7 +52,7 @@ class Broker:
         self.sent = []
         self.timers = []
 
-    async def subscribe(self, hass, topic, handler):
+    async def subscribe(self, hass, topic, handler, **kwargs):
         self.subscribers[topic].append(handler)
         return lambda: self.subscribers[topic].remove(handler)
 

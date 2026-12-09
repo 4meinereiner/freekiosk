@@ -79,9 +79,9 @@ internal class HoerweltAudio private constructor(private val context: Context) {
         val now = System.currentTimeMillis()
         AnnouncementContract.reject(job, action, now)?.let { report(id, "failed", it); return }
         val journal = prefs.getStringSet("seen", emptySet()).orEmpty()
-        if (journal.any { it.substringBefore(':') == id }) return
+        if (AnnouncementContract.wasSeen(journal, id)) return
         val recent = journal.filter { it.split(':').getOrNull(1)?.toLongOrNull()?.let { timestamp -> timestamp >= now - 60_000L } == true }
-        if (action == "speak" && recent.count { it.endsWith(":speak") } >= 3) {
+        if (recent.size >= 18 || (action == "speak" && recent.count { it.endsWith(":speak") } >= 3)) {
             report(id, "failed", "rate_limited")
             return
         }
@@ -141,7 +141,7 @@ internal class HoerweltAudio private constructor(private val context: Context) {
     }
 
     fun disconnected() {
-        if (current?.source == "mqtt") finish("failed", "connection_lost", false)
+        if (current?.source == "mqtt") finish("failed", "connection_lost", true)
     }
 
     fun warning(text: String) {

@@ -42,8 +42,8 @@ export default function HoerweltDesignEditor({apps, isAuthorized}: {apps: Manage
   const group = activeApp ? layout.apps[activeApp.packageName]?.page ?? 0 : layout.start;
   const select = (patch: Partial<LauncherSettings>) => setDesign({...design, ...patch});
   const updateLayout = (patch: Partial<LauncherSettings['layout']>) => select({layout: {...layout, ...patch}});
-  const action = (label: string, handler: () => void, chosen = false) => (
-    <Pressable key={label} accessibilityRole="button" accessibilityState={{selected: chosen, disabled: saving}}
+  const action = (label: string, handler: () => void, chosen = false, key = label) => (
+    <Pressable key={key} accessibilityRole="button" accessibilityState={{selected: chosen, disabled: saving}}
       disabled={saving} onPress={handler} style={[styles.chip, chosen && styles.chosen]}>
       <Text style={styles.chipText}>{label}</Text>
     </Pressable>
@@ -124,7 +124,7 @@ export default function HoerweltDesignEditor({apps, isAuthorized}: {apps: Manage
     {pages.map(page => <View key={page.key}>
       <Text style={styles.label}>{page.name}</Text>
       <View style={styles.row}>{page.apps.map(app =>
-        action(app.displayName || app.packageName, () => setSelectedApp(app.packageName), selectedApp === app.packageName))}</View>
+        action(app.displayName || app.packageName, () => setSelectedApp(app.packageName), selectedApp === app.packageName, app.packageName))}</View>
     </View>)}
     {activeApp && <>
       <Text style={styles.label}>{activeApp.displayName} · Seite {group + 1}</Text>

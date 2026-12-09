@@ -4,6 +4,7 @@ import {Alert, NativeModules} from 'react-native';
 import HoerweltLauncher from '../src/components/HoerweltLauncher';
 import {createManagedApp} from '../src/types/managedApps';
 
+jest.mock('react-native-safe-area-context', () => ({SafeAreaProvider: 'SafeAreaProvider', SafeAreaView: 'SafeAreaView'}));
 jest.mock('../src/components/Icon', () => 'Icon');
 jest.mock('../src/utils/AppLauncherModule', () => ({
   getAppIcon: jest.fn().mockRejectedValue(new Error('no icon')),

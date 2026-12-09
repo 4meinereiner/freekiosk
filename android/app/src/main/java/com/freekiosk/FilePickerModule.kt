@@ -37,23 +37,29 @@ class FilePickerModule(reactContext: ReactApplicationContext) :
 
     @ReactMethod
     fun pickLauncherAsset(kind: String, promise: Promise) {
-        val activity = reactApplicationContext.currentActivity
+        val activity = reactApplicationContext.currentActivity as? MainActivity
         if (activity == null || pickPromise != null || kind !in setOf("image", "json")) {
             promise.reject("DESIGN_PICKER", "Dateiauswahl derzeit nicht verfügbar")
             return
         }
         designImage = kind == "image"
         pickPromise = promise
-        try {
-            activity.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                addCategory(Intent.CATEGORY_OPENABLE)
-                type = if (designImage) "image/*" else "*/*"
-                if (!designImage) putExtra(Intent.EXTRA_MIME_TYPES,
-                    arrayOf("application/json", "text/plain", "application/octet-stream"))
-            }, DESIGN_REQUEST)
-        } catch (e: Exception) {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = if (designImage) "image/*" else "*/*"
+            if (!designImage) putExtra(Intent.EXTRA_MIME_TYPES,
+                arrayOf("application/json", "text/plain", "application/octet-stream"))
+        }
+        fun fail(error: Exception) {
             pickPromise = null
-            promise.reject("DESIGN_PICKER", e)
+            promise.reject("DESIGN_PICKER", error)
+        }
+        activity.runOnUiThread {
+            try {
+                activity.openParentAndroidSettings(intent, DESIGN_REQUEST) { error ->
+                    if (error != null) fail(error)
+                }
+            } catch (error: Exception) { fail(error) }
         }
     }
 

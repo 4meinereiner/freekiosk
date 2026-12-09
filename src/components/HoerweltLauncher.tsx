@@ -1,6 +1,7 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Alert, AppState, Image, NativeModules, PanResponder, Pressable, ScrollView, StyleSheet, Text,
   View, useWindowDimensions} from 'react-native';
+import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import Icon from './Icon';
 import AppLauncherModule from '../utils/AppLauncherModule';
 import type {ManagedApp} from '../types/managedApps';
@@ -20,7 +21,13 @@ const position = (ms: number) => {
   return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
 };
 
-export default function HoerweltLauncher({apps, focused = true, onLaunch, onWifi, onParents}: Props) {
+export default function HoerweltLauncher(props: Props) {
+  return <SafeAreaProvider style={styles.root}>
+    <SafeAreaView style={styles.safeArea}><LauncherContent {...props}/></SafeAreaView>
+  </SafeAreaProvider>;
+}
+
+function LauncherContent({apps, focused = true, onLaunch, onWifi, onParents}: Props) {
   const window = useWindowDimensions();
   const [dimensions, setDimensions] = useState({width: 0, height: 0});
   const [headerHeight, setHeaderHeight] = useState(0);
@@ -160,7 +167,7 @@ export default function HoerweltLauncher({apps, focused = true, onLaunch, onWifi
         setHeaderHeight(value => value === h ? value : h);
       } : undefined}>
         <View style={[styles.dateBlock, {backgroundColor: colors.background}]}>
-          {state?.status_bar_visible === false && <Text style={[styles.clock, {color: colors.text}]}>{nowTime(time)}</Text>}
+          {state?.status_bar_visible === false && <Text style={[styles.clock, {color: colors.text}, selected > 0 && styles.compactClock]}>{nowTime(time)}</Text>}
           <Text style={[styles.date, {color: colors.muted}]}>{nowDate(time)}</Text>
         </View>
         <View style={[styles.budgets, {backgroundColor: colors.card}]}>
@@ -221,6 +228,7 @@ export default function HoerweltLauncher({apps, focused = true, onLaunch, onWifi
 
 const styles = StyleSheet.create({
   root: {flex: 1},
+  safeArea: {flex: 1, backgroundColor: '#11182D'},
   shade: {backgroundColor: 'rgba(0,0,0,0.12)'},
   chrome: {marginHorizontal: 16, marginTop: 6, marginBottom: 4, flexDirection: 'row', justifyContent: 'space-between', gap: 5},
   chromeRight: {flexDirection: 'row', flexShrink: 1, alignItems: 'center', gap: 5},
@@ -230,6 +238,7 @@ const styles = StyleSheet.create({
   content: {paddingHorizontal: 16, paddingBottom: 8},
   dateBlock: {alignSelf: 'flex-start', borderRadius: 12, paddingHorizontal: 8, paddingVertical: 3, marginBottom: 6},
   clock: {fontSize: 36, fontWeight: '800', fontVariant: ['tabular-nums']},
+  compactClock: {fontSize: 22},
   date: {fontSize: 14, fontWeight: '500'},
   budgets: {flexDirection: 'row', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 15, gap: 10, marginBottom: 8},
   budget: {flex: 1, gap: 1}, budgetValue: {fontWeight: '800', fontSize: 16},

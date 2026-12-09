@@ -804,7 +804,7 @@ class MainActivity : ReactActivity() {
     checkAndStartLockTask()
   }
 
-  internal fun openParentAndroidSettings(intent: Intent, onResult: (Exception?) -> Unit) {
+  internal fun openParentAndroidSettings(intent: Intent, requestCode: Int? = null, onResult: (Exception?) -> Unit) {
     check(!openingAndroidSettings && hasWindowFocus()) { "The parent settings screen is not ready" }
     val wasLocked = isTaskLocked()
     if (wasLocked) {
@@ -823,7 +823,7 @@ class MainActivity : ReactActivity() {
             androidSettingsHandler.postDelayed(this, 40L)
             return
           }
-          startActivity(intent)
+          if (requestCode == null) startActivity(intent) else startActivityForResult(intent, requestCode)
         } catch (error: Exception) {
           openingAndroidSettings = false
           if (!isFinishing && !isDestroyed && hasWindowFocus()) {

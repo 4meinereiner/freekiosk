@@ -1,10 +1,13 @@
 # Hörwelt – Projektstatus und Checkpoint
 
-## Nächster Entwicklungsschritt · E
+## Phase E · Netzwerklautsprecher und Eltern-Durchsagen
 
-**Nutzerentscheidung 09.12.2026:** HW-022 / Phase D (zentrale Hörspielübertragung) vorerst zurückgestellt, nicht gestrichen. Nächste Entwicklung ist Phase E / HW-025 (Durchsagen und Lautsprecher), danach Familienkalender und Familienkommunikation. Die vollständige B1–C-Geräteabnahme bleibt vor produktiver Freigabe erforderlich. Keine zusätzlichen Simulationen oder ungefragten Geräte-/HA-Eingriffe.
-
-Quellbefund Code 61: `MqttModule.kt` enthält `speakText`, `playAudio`, `stopAudio` und `playBeep`; `KioskMqttClient.kt` bildet `tts`, `audio_play`, `audio_stop`, `audio_beep` ab. `HoerweltFeedback.kt` verwendet für lokale Warnungen eine Offline-Stimme, Audio-Fokus und TTS-Callbacks. Die Legacy-Audio-URL-Funktion unterstützt Loop und hat in `playAudio` keine sichtbare B3/B4-Policy-Abfrage; sichere Budgetanbindung sämtlicher Audio-Eingänge sowie begrenzte, autorisierte Elterndurchsage, Fokus/Resume und Status sind Gegenstand von E. Keine praktische E-Prüfung in dieser Runde.
+- **Teststand:** `2.0.0-hoerwelt.9-e`, VersionCode 62, ARM64, Paket `com.freekiosk.hoerwelt.v03`. [Quellstand `3732113`](https://github.com/4meinereiner/freekiosk/commit/373211365fb0b6b9114d5798247198dd87c881ec).
+- **Umgesetzt:** Nativer MQTT-Auftrag für gekoppelte Elternansagen mit lokaler deutscher Stimme, Signalton, pro Auftrag gesetztem Pegel, Stopp/Stufenstatus und konservativer Wiederaufnahme. Gewöhnliches Audio einschließlich Legacy-Aufrufen aus MQTT und HTTP läuft unter den nativen Hörregeln. MQTT-Geräte- und Entitätskennungen bleiben erhalten.
+- **Home Assistant:** Adapter 0.2.0 liegt als Teststand im separaten [HA-Auslieferungsrepository auf `phase-e`](https://github.com/4meinereiner/hoerwelt-ha/tree/259bfdebc864fec24a57be3cd0657d20b7fcfd5e). Dashboard-, Paket- und Assist-Beispiele liegen dort. Keine Marketplace-Veröffentlichung und kein produktiver HA-Eingriff.
+- **Automatisierung und Build:** [Android-CI 48322907515](https://github.com/4meinereiner/freekiosk/actions/runs/48322907515) erfolgreich. 47 JavaScript-Tests, fünf HA-Fixtures und die Android-Release-Unit-Suite einschließlich fünf neuer Phase-E-Fälle bestanden. Produktivpaket, Code 62, ARM64 und bisheriges Signaturzertifikat bestätigt. [Separater HA-CI-Lauf](https://github.com/4meinereiner/hoerwelt-ha/actions/runs/48322896702) mit fünf Fixtures ebenfalls erfolgreich. [Test-APK als ZIP mit SHA-256](https://github.com/4meinereiner/freekiosk/actions/runs/48322907515/artifacts/16297151421).
+- **Geräteabnahme steht aus:** Zuerst Code 61 → 62 als Update auf einem A15 prüfen. Danach T27 mit isoliertem HA, später mit beiden Geräten. [Gerätecheckliste](docs/hoerwelt-e-geraeteabnahme.md)
+- **Priorität:** HW-022 / Phase D ist seit 09.12.2026 zurückgestellt. Familienkalender und Familienkommunikation bleiben separate Arbeiten. Die praktische B1–C-Abnahme und alle offenen Gerätepunkte bleiben Voraussetzung für eine produktive Freigabe.
 
 ## Phase C · Kinderoberfläche und Design
 

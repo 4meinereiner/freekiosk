@@ -72,3 +72,8 @@ Kinder-Launcher und Design-System nach dem freigegebenen A15-Entwurf umgesetzt. 
 Quellbefund Code 61: `MqttModule.kt` enthält `speakText`, `playAudio`, `stopAudio` und `playBeep`; `KioskMqttClient.kt` bildet `tts`, `audio_play`, `audio_stop`, `audio_beep` ab. `HoerweltFeedback.kt` verwendet für lokale Warnungen eine Offline-Stimme, Audio-Fokus und TTS-Callbacks. Die Legacy-Audio-URL-Funktion unterstützt Loop und hat in `playAudio` keine sichtbare B3/B4-Policy-Abfrage; sichere Budgetanbindung sämtlicher Audio-Eingänge sowie begrenzte, autorisierte Elterndurchsage, Fokus/Resume und Status sind Gegenstand von E. Keine praktische E-Prüfung in dieser Runde.
 
 E zuerst als sicherer Durchsagepfad mit gerätebezogenen Befehlen, Text/Assist-STT, lokalem TTS, Status und Audio-Koordination; gewöhnliche Audio-URL-Wiedergabe nur mit wirksamer Budgetdurchsetzung. Music Assistant/Sendspin optional, keine zusätzliche Infrastruktur als Pflicht. HW-022/T26 bleiben offen, aber vorerst kein Entwicklungsauftrag. Versionsangaben der Roadmap sind Zielbezeichnungen, tatsächliche Builds siehe Projektstatus.
+
+
+## E · Teststand Code 62
+
+Phase E ist implementiert. Signierter ARM64-Testbuild und automatisierte Prüfungen bestanden. Für die praktische Freigabe [T27 mit beiden A15 und isoliertem HA](docs/hoerwelt-e-geraeteabnahme.md) durchführen. HW-022 bleibt zurückgestellt. Familienanrufe, Kalenderhinweise und Prioritäten zwischen diesen Quellen in F gesondert integrieren.

@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Hörwelt E · Code 62
+
+- Gerätespezifische Eltern-Durchsagen mit HMAC, kurzer Gültigkeit, persistenter Duplikatsperre, lokalem TTS, Signalton, individuellem Pegel und Geräte-Status.
+- Gemeinsamer nativer Audiopfad für MQTT, HTTP, die WebView-TTS-Brücke und lokale Warnungen. Gewöhnliche Netzaudio-Ausgabe belastet das Hörbudget und stoppt bei abgelaufenen Regeln.
+- HA-Testadapter 0.2.0 ergänzt Audio-URLs und separate Durchsageaktionen. Dashboard und lokales Assist-Beispiel liegen im Auslieferungsrepository.
+
 ### Hörwelt C · Code 61
 
 - Kinder-Launcher mit adaptivem Raster, wischbaren App-Seiten, Android-Icons, nativen Restzeiten und getrennten Funktionen für App-Start und Mediensteuerung.

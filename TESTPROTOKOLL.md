@@ -219,3 +219,18 @@ Automatische App-öffnen-Tasten entstehen für freigegebene Apps mit bekannter M
 Quellbefund Code 61: `MqttModule.kt` enthält `speakText`, `playAudio`, `stopAudio` und `playBeep`; `KioskMqttClient.kt` bildet `tts`, `audio_play`, `audio_stop`, `audio_beep` ab. `HoerweltFeedback.kt` verwendet für lokale Warnungen eine Offline-Stimme, Audio-Fokus und TTS-Callbacks. Die Legacy-Audio-URL-Funktion unterstützt Loop und hat in `playAudio` keine sichtbare B3/B4-Policy-Abfrage; sichere Budgetanbindung sämtlicher Audio-Eingänge sowie begrenzte, autorisierte Elterndurchsage, Fokus/Resume und Status sind Gegenstand von E. Keine praktische E-Prüfung in dieser Runde.
 
 Für E gezielt prüfen: Ziel 1/2/beide, Text und HA-Spracheingabe, offline/fehlende TTS-Stimme, abgelaufene/retained/doppelte Befehle, autorisierte begrenzte Durchsage trotz erschöpfter Hörzeit, gewöhnliche Audio-URL ohne Limit-Bypass, Pegel/Fokus/Stop/Fehler/Timeout, Resume nur der zuvor unterbrochenen und weiterhin erlaubten Session; Bluetooth, Display aus, parallele Bildschirmnutzung, WLAN-Verlust und beide Geräte. HA-Status unterscheidet Empfang, Wiedergabe, Abschluss und Fehler. Tests weiterhin offen.
+
+
+## Phase E · Code 62 und HA-Adapter 0.2.0
+
+[Android-CI 48322907515](https://github.com/4meinereiner/freekiosk/actions/runs/48322907515) erfolgreich. 47 JavaScript-Tests, fünf HA-Fixtures und die Android-Release-Unit-Suite einschließlich fünf neuer Phase-E-Fälle bestanden. Produktivpaket, Code 62, ARM64 und bisheriges Signaturzertifikat bestätigt. [Separater HA-CI-Lauf](https://github.com/4meinereiner/hoerwelt-ha/actions/runs/48322896702) mit fünf Fixtures ebenfalls erfolgreich.
+
+| Bereich | Automatisiert | Praktisch ausstehend |
+|---|---|---|
+| T27 Auftrag/Ziel | HMAC über Präfix, Verb und Text; Zeitgrenze, persistierter ID-Abgleich, Retain-Filter; getrennte HA-Ziele, Rückmeldungen, Verbindungsfehler und Timeout. | Beide Samsung, tatsächliche Broker-ACLs, QoS-Wiederzustellung/Reboot. |
+| T27 Budget | Globaler Zeit-Union-Fall und beibehaltene Zeit-/Sperrregressionen. | Kurzes endliches Budget, Zeitmessung und URL-Stopp am Gerät. Gültige Ansage bei ausgeschöpfter Hörzeit und Verbrauch vor/nach der Ansage vergleichen. |
+| T27 Audio | Freigabekomponenten des Wiederaufnahmeprädikats separat geprüft. | Echter Fokusverlust, Stoppen, TTS-Fehler, Signalton, Display aus, Bluetooth, Pause/Resume mit Voice/Pocket Casts und ausgeschöpfter Regel. |
+| T27 HA und Assist | HA-Fixtures für Android-/HA-Vertrag und bisherige B2-Mediensteuerung. | Adapter 0.2.0 im isolierten HA, Dashboard, echte URL, lokale freie Spracherkennung und physische Ausgabe. |
+| B1–C | Bestehende Android-/JS-/HA-Regressionen im CI-Lauf. | Erhalt Gerätedaten und Designs, Hardwareprüfung auf beiden A15 bleibt offen. |
+
+[Praktische Checkliste](docs/hoerwelt-e-geraeteabnahme.md)

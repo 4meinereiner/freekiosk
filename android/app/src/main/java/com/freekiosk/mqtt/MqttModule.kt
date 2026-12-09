@@ -11,11 +11,7 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.media.AudioAttributes
-import android.media.AudioFormat
 import android.media.AudioManager
-import android.media.AudioTrack
-import android.media.MediaPlayer
 import android.Manifest
 import android.content.pm.PackageManager
 import android.location.LocationManager
@@ -32,7 +28,6 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.StatFs
 import android.provider.Settings
-import android.speech.tts.TextToSpeech
 import android.util.Log
 import android.widget.Toast
 import com.facebook.react.bridge.*
@@ -136,92 +131,16 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
     private var jsMotionDetected: Boolean = false
     private var jsMotionAlwaysOn: Boolean = false
 
-    // ==================== Audio playback ====================
+    private val hoerweltAudio by lazy { HoerweltAudio.get(reactContext) }
 
-    private var mediaPlayer: MediaPlayer? = null
-
-    // ==================== TTS ====================
-
-    private var tts: TextToSpeech? = null
-    private var ttsReady: Boolean = false
-
-    init {
-        try {
-            // Use the system's preferred TTS engine so installed language packs (e.g. Chinese)
-            // are available — the no-arg constructor may pick a different limited engine.
-            val preferredEngine = Settings.Secure.getString(
-                reactContext.contentResolver,
-                "tts_default_engine"
-            )
-            val listener = TextToSpeech.OnInitListener { status ->
-                if (status == TextToSpeech.SUCCESS) {
-                    ttsReady = true
-                    Log.d(TAG, "TextToSpeech initialized (engine=$preferredEngine)")
-                } else {
-                    Log.e(TAG, "TextToSpeech initialization failed: $status")
-                }
-            }
-            tts = if (!preferredEngine.isNullOrEmpty()) {
-                TextToSpeech(reactContext.applicationContext, listener, preferredEngine)
-            } else {
-                TextToSpeech(reactContext.applicationContext, listener)
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to initialize TTS: ${e.message}")
-        }
+    @ReactMethod
+    fun hoerweltAnnouncementKeyStatus(promise: Promise) {
+        promise.resolve(hoerweltAudio.hasKey())
     }
 
-    private fun speakText(text: String) {
-        try {
-            if (tts != null && ttsReady) {
-                val locale = detectLocaleForText(text)
-                val result = tts?.setLanguage(locale)
-                if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    Log.w(TAG, "TTS language not supported: $locale, falling back to default")
-                    tts?.setLanguage(java.util.Locale.getDefault())
-                }
-                tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "mqtt_tts_${System.currentTimeMillis()}")
-                Log.d(TAG, "TTS speaking: $text (locale: $locale)")
-            } else {
-                Log.w(TAG, "TTS not ready")
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "TTS speak failed: ${e.message}")
-        }
-    }
-
-    private fun detectLocaleForText(text: String): java.util.Locale {
-        var cjkCount = 0; var koreanCount = 0; var japaneseCount = 0
-        var arabicCount = 0; var thaiCount = 0; var devanagariCount = 0; var cyrillicCount = 0
-        var totalLetters = 0
-        for (ch in text) {
-            if (!ch.isLetter()) continue
-            totalLetters++
-            val type = Character.getType(ch)
-            when {
-                ch.code in 0x4E00..0x9FFF || ch.code in 0x3400..0x4DBF -> cjkCount++
-                ch.code in 0xAC00..0xD7AF || ch.code in 0x1100..0x11FF -> koreanCount++
-                ch.code in 0x3040..0x30FF -> japaneseCount++
-                type == Character.OTHER_LETTER.toInt() && ch.code in 0x0600..0x06FF -> arabicCount++
-                ch.code in 0x0E00..0x0E7F -> thaiCount++
-                ch.code in 0x0900..0x097F -> devanagariCount++
-                ch.code in 0x0400..0x04FF -> cyrillicCount++
-            }
-        }
-        if (totalLetters == 0) return java.util.Locale.getDefault()
-        val dominant = mapOf("cjk" to cjkCount, "korean" to koreanCount, "japanese" to japaneseCount,
-            "arabic" to arabicCount, "thai" to thaiCount, "devanagari" to devanagariCount,
-            "cyrillic" to cyrillicCount).maxByOrNull { it.value }
-        return if (dominant != null && dominant.value > 0) when (dominant.key) {
-            "korean" -> java.util.Locale.KOREAN
-            "japanese" -> java.util.Locale.JAPANESE
-            "cjk" -> java.util.Locale.SIMPLIFIED_CHINESE
-            "arabic" -> java.util.Locale("ar")
-            "thai" -> java.util.Locale("th")
-            "devanagari" -> java.util.Locale("hi")
-            "cyrillic" -> java.util.Locale("ru")
-            else -> java.util.Locale.getDefault()
-        } else java.util.Locale.getDefault()
+    @ReactMethod
+    fun hoerweltSetAnnouncementKey(value: String, promise: Promise) {
+        Handler(Looper.getMainLooper()).post { promise.resolve(hoerweltAudio.setKey(value.trim())) }
     }
 
     private fun showToastMessage(text: String) {
@@ -397,26 +316,26 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
                     when (command) {
                         "screenOn" -> ScreenController.turnScreenOn(reactApplicationContext)
                         "screenOff" -> ScreenController.turnScreenOff(reactApplicationContext)
-                        "tts" -> {
-                            val text = params?.optString("text", "") ?: ""
-                            if (text.isNotEmpty()) speakText(text)
+                        "announcement" -> {
+                            hoerweltAudio.announce(params?.optString("action").orEmpty(), client.deviceTopicPrefix, params) { id, status, error ->
+                                client.publish("${client.deviceTopicPrefix}/announcement/status",
+                                    JSONObject().put("id", id).put("status", status).put("error", error ?: JSONObject.NULL)
+                                        .put("at_ms", System.currentTimeMillis()).toString(), qos = 1, retained = false)
+                            }
                         }
                         "toast" -> {
                             val text = params?.optString("text", "") ?: ""
                             if (text.isNotEmpty()) showToastMessage(text)
                         }
-                        "audioPlay" -> {
-                            val url = params?.optString("url", "")
-                            val loop = params?.optBoolean("loop", false) ?: false
-                            val volume = params?.optInt("volume", 50) ?: 50
-                            playAudio(url, loop, volume)
+                        "tts", "audioPlay", "audioBeep" -> {
+                            fun result(status: String, error: String?) {
+                                client.publish("${client.deviceTopicPrefix}/audio_result",
+                                    JSONObject().put("action", command).put("status", status).put("error", error ?: JSONObject.NULL)
+                                        .toString(), qos = 0, retained = false)
+                            }
+                            hoerweltAudio.legacy(command, params, "mqtt", ::result)?.let { result("failed", it) }
                         }
-                        "audioStop" -> {
-                            stopAudio()
-                        }
-                        "audioBeep" -> {
-                            playBeep()
-                        }
+                        "audioStop" -> hoerweltAudio.stopLegacy("mqtt")
                         // Image publishing runs fully natively: captures must work even when the
                         // JS thread is suspended (screen off via lockNow()).
                         "publishScreenshot" -> client.imagePublisher?.publishScreenshot()
@@ -458,6 +377,7 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
             }
 
             client.onConnectionChanged = { connected ->
+                if (!connected && mqttClient === client) hoerweltAudio.disconnected()
                 if (connected) monitor.onConnected()
                 emitConnectionChanged(connected)
             }
@@ -531,6 +451,7 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
     @ReactMethod
     fun stopMqtt(promise: Promise) {
         try {
+            Handler(Looper.getMainLooper()).post { hoerweltAudio.disconnected() }
             mediaMonitor.detach(mqttClient)
             mqttClient?.disconnect()
             mqttClient = null
@@ -807,7 +728,7 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
                 put("volume", 50)
             }
         }
-        status.put("audio", audioStatus)
+        status.put("audio", audioStatus.put("networkPlayback", true))
 
         // WebView
         val webviewStatus = JSONObject().apply {
@@ -1078,96 +999,6 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
         }
     }
 
-    // ==================== Audio Methods ====================
-
-    private fun playAudio(url: String?, loop: Boolean, volume: Int) {
-        try {
-            stopAudio()
-
-            if (url.isNullOrEmpty()) {
-                Log.w(TAG, "No URL provided for audio playback")
-                return
-            }
-
-            mediaPlayer = MediaPlayer().apply {
-                setDataSource(url)
-                isLooping = loop
-                setVolume(volume / 100f, volume / 100f)
-                prepareAsync()
-                setOnPreparedListener { start() }
-                setOnErrorListener { _, what, extra ->
-                    Log.e(TAG, "MediaPlayer error: $what, $extra")
-                    true
-                }
-            }
-            Log.d(TAG, "Playing audio: $url, loop=$loop, volume=$volume")
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to play audio", e)
-        }
-    }
-
-    private fun stopAudio() {
-        try {
-            mediaPlayer?.apply {
-                if (isPlaying) stop()
-                release()
-            }
-            mediaPlayer = null
-            Log.d(TAG, "Audio stopped")
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to stop audio", e)
-        }
-    }
-
-    private fun playBeep() {
-        Thread {
-            try {
-                // Generate a 440Hz beep (note A) for 200ms on MUSIC stream
-                val sampleRate = 44100
-                val durationMs = 200
-                val numSamples = sampleRate * durationMs / 1000
-                val samples = ShortArray(numSamples)
-                val freqHz = 440.0 // Note A4
-
-                // Generate sine wave
-                for (i in 0 until numSamples) {
-                    val angle = 2.0 * Math.PI * i * freqHz / sampleRate
-                    samples[i] = (Math.sin(angle) * Short.MAX_VALUE * 0.3).toInt().toShort() // 30% volume
-                }
-
-                val audioTrack = AudioTrack.Builder()
-                    .setAudioAttributes(
-                        AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_MEDIA)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                            .build()
-                    )
-                    .setAudioFormat(
-                        AudioFormat.Builder()
-                            .setSampleRate(sampleRate)
-                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                            .build()
-                    )
-                    .setBufferSizeInBytes(samples.size * 2)
-                    .setTransferMode(AudioTrack.MODE_STATIC)
-                    .build()
-
-                audioTrack.write(samples, 0, samples.size)
-                audioTrack.play()
-
-                // Wait for playback to finish then release
-                Thread.sleep(durationMs.toLong() + 50)
-                audioTrack.stop()
-                audioTrack.release()
-
-                Log.d(TAG, "Beep played (440Hz tone)")
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to play beep", e)
-            }
-        }.start()
-    }
-
     // ==================== Event emitters ====================
 
     /**
@@ -1256,11 +1087,7 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
             mqttClient = null
             instance = null
             sensorManager?.unregisterListener(this)
-            stopAudio()
-            tts?.stop()
-            tts?.shutdown()
-            tts = null
-            ttsReady = false
+            Handler(Looper.getMainLooper()).post { hoerweltAudio.disconnected() }
             Log.d(TAG, "MqttModule cleaned up")
         } catch (e: Exception) {
             Log.e(TAG, "Error during cleanup: ${e.message}")

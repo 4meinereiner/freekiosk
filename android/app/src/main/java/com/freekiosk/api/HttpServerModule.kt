@@ -10,11 +10,7 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.media.AudioAttributes
-import android.media.AudioFormat
 import android.media.AudioManager
-import android.media.AudioTrack
-import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.media.ToneGenerator
 import android.Manifest
@@ -42,6 +38,7 @@ import android.os.Build
 import com.freekiosk.DeviceAdminReceiver
 import com.freekiosk.MainActivity
 import com.freekiosk.HoerweltMediaControl
+import com.freekiosk.mqtt.HoerweltAudio
 import com.freekiosk.CameraPhotoModule
 import com.freekiosk.camera.CameraStreamManager
 import com.freekiosk.FreeKioskAccessibilityService
@@ -126,7 +123,7 @@ class HttpServerModule(private val reactContext: ReactApplicationContext) :
     private var accelerometerZ: Float = 0f
     
     // Audio playback
-    private var mediaPlayer: MediaPlayer? = null
+    private val hoerweltAudio by lazy { HoerweltAudio.get(reactContext) }
     
     private var toneGenerator: ToneGenerator? = null
     
@@ -757,29 +754,15 @@ class HttpServerModule(private val reactContext: ReactApplicationContext) :
         // Handle audio commands directly (don't need JS)
         when (command) {
             // `playSound` is the name ApiService/the cloud channel use for the same action.
-            "audioPlay", "playSound" -> {
-                val url = params?.optString("url", "")
-                val loop = params?.optBoolean("loop", false) ?: false
-                val volume = params?.optInt("volume", 50) ?: 50
-                playAudio(url, loop, volume)
-                return JSONObject().apply {
-                    put("executed", true)
-                    put("command", command)
-                }
+            "audioPlay", "playSound", "audioBeep", "tts" -> {
+                val route = if (command == "playSound") "audioPlay" else command
+                val error = hoerweltAudio.legacy(route, params, "http")
+                return JSONObject().put("executed", error == null).put("confirmed", false)
+                    .put("command", command).put("error", error ?: JSONObject.NULL)
             }
             "audioStop" -> {
-                stopAudio()
-                return JSONObject().apply {
-                    put("executed", true)
-                    put("command", command)
-                }
-            }
-            "audioBeep" -> {
-                playBeep()
-                return JSONObject().apply {
-                    put("executed", true)
-                    put("command", command)
-                }
+                hoerweltAudio.stopLegacy("http")
+                return JSONObject().put("executed", true).put("command", command)
             }
             "screenOn" -> {
                 turnScreenOn()
@@ -890,24 +873,6 @@ class HttpServerModule(private val reactContext: ReactApplicationContext) :
                         put("executed", false)
                         put("command", command)
                         put("error", "Reboot failed: ${e.message}")
-                    }
-                }
-            }
-            "tts" -> {
-                val text = params?.optString("text", "") ?: ""
-                val language = params?.optString("language", "") ?: ""
-                val voice = params?.optString("voice", "") ?: ""
-                if (text.isNotEmpty()) {
-                    speakText(text, language.ifEmpty { null }, voice.ifEmpty { null })
-                    return JSONObject().apply {
-                        put("executed", true)
-                        put("command", command)
-                    }
-                } else {
-                    return JSONObject().apply {
-                        put("executed", false)
-                        put("command", command)
-                        put("error", "Text is required")
                     }
                 }
             }
@@ -1418,8 +1383,9 @@ class HttpServerModule(private val reactContext: ReactApplicationContext) :
         try {
             val lang = if (language.isNotEmpty()) language else null
             val voice = if (voiceUri.isNotEmpty() && voiceUri != "default") voiceUri else null
-            speakText(text, lang, voice)
-            promise.resolve(true)
+            val error = hoerweltAudio.legacy("tts", JSONObject().put("text", text).put("language", lang)
+                .put("voice", voice).put("volume", 100), "http")
+            if (error == null) promise.resolve(true) else promise.reject("TTS_BLOCKED", error)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to speak text", e)
             promise.reject("TTS_ERROR", e.message)
@@ -1433,7 +1399,7 @@ class HttpServerModule(private val reactContext: ReactApplicationContext) :
     @ReactMethod
     fun stopSpeaking(promise: Promise) {
         try {
-            tts?.stop()
+            hoerweltAudio.stopLegacy("http")
             promise.resolve(true)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to stop speaking", e)
@@ -1498,96 +1464,6 @@ class HttpServerModule(private val reactContext: ReactApplicationContext) :
         }
     }
 
-    // ==================== Audio Methods ====================
-
-    private fun playAudio(url: String?, loop: Boolean, volume: Int) {
-        try {
-            stopAudio()
-            
-            if (url.isNullOrEmpty()) {
-                Log.w(TAG, "No URL provided for audio playback")
-                return
-            }
-            
-            mediaPlayer = MediaPlayer().apply {
-                setDataSource(url)
-                isLooping = loop
-                setVolume(volume / 100f, volume / 100f)
-                prepareAsync()
-                setOnPreparedListener { start() }
-                setOnErrorListener { _, what, extra ->
-                    Log.e(TAG, "MediaPlayer error: $what, $extra")
-                    true
-                }
-            }
-            Log.d(TAG, "Playing audio: $url, loop=$loop, volume=$volume")
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to play audio", e)
-        }
-    }
-
-    private fun stopAudio() {
-        try {
-            mediaPlayer?.apply {
-                if (isPlaying) stop()
-                release()
-            }
-            mediaPlayer = null
-            Log.d(TAG, "Audio stopped")
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to stop audio", e)
-        }
-    }
-
-    private fun playBeep() {
-        Thread {
-            try {
-                // Generate a 440Hz beep (note A) for 200ms on MUSIC stream
-                val sampleRate = 44100
-                val durationMs = 200
-                val numSamples = sampleRate * durationMs / 1000
-                val samples = ShortArray(numSamples)
-                val freqHz = 440.0 // Note A4
-                
-                // Generate sine wave
-                for (i in 0 until numSamples) {
-                    val angle = 2.0 * Math.PI * i * freqHz / sampleRate
-                    samples[i] = (Math.sin(angle) * Short.MAX_VALUE * 0.3).toInt().toShort() // 30% volume
-                }
-                
-                val audioTrack = AudioTrack.Builder()
-                    .setAudioAttributes(
-                        AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_MEDIA)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                            .build()
-                    )
-                    .setAudioFormat(
-                        AudioFormat.Builder()
-                            .setSampleRate(sampleRate)
-                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                            .build()
-                    )
-                    .setBufferSizeInBytes(samples.size * 2)
-                    .setTransferMode(AudioTrack.MODE_STATIC)
-                    .build()
-                
-                audioTrack.write(samples, 0, samples.size)
-                audioTrack.play()
-                
-                // Wait for playback to finish then release
-                Thread.sleep(durationMs.toLong() + 50)
-                audioTrack.stop()
-                audioTrack.release()
-                
-                Log.d(TAG, "Beep played (440Hz tone)")
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to play beep", e)
-            }
-        }.start()
-    }
-
     // ==================== Screen Control Methods ====================
 
     private fun turnScreenOn() = ScreenController.turnScreenOn(reactContext)
@@ -1595,155 +1471,6 @@ class HttpServerModule(private val reactContext: ReactApplicationContext) :
     private fun turnScreenOff() = ScreenController.turnScreenOff(reactContext)
 
     // ==================== Text-to-Speech ====================
-
-    /**
-     * Detect the best locale for the given text based on Unicode script analysis.
-     * Checks the dominant script in the text and returns the appropriate Locale.
-     */
-    private fun detectLocaleForText(text: String): Locale {
-        var cjkCount = 0
-        var koreanCount = 0
-        var japaneseCount = 0
-        var arabicCount = 0
-        var thaiCount = 0
-        var devanagariCount = 0
-        var cyrillicCount = 0
-        var latinCount = 0
-        var totalLetters = 0
-
-        for (char in text) {
-            if (!Character.isLetterOrDigit(char)) continue
-            totalLetters++
-            when {
-                // Korean Hangul
-                char in '\uAC00'..'\uD7AF' || char in '\u1100'..'\u11FF' || char in '\u3130'..'\u318F' -> koreanCount++
-                // Japanese Hiragana + Katakana
-                char in '\u3040'..'\u309F' || char in '\u30A0'..'\u30FF' -> japaneseCount++
-                // CJK Unified Ideographs (Chinese/Japanese Kanji)
-                char in '\u4E00'..'\u9FFF' || char in '\u3400'..'\u4DBF' || char in '\uF900'..'\uFAFF' -> cjkCount++
-                // Arabic
-                char in '\u0600'..'\u06FF' || char in '\u0750'..'\u077F' -> arabicCount++
-                // Thai
-                char in '\u0E00'..'\u0E7F' -> thaiCount++
-                // Devanagari (Hindi)
-                char in '\u0900'..'\u097F' -> devanagariCount++
-                // Cyrillic
-                char in '\u0400'..'\u04FF' -> cyrillicCount++
-                // Latin
-                char in 'A'..'Z' || char in 'a'..'z' || char in '\u00C0'..'\u024F' -> latinCount++
-            }
-        }
-
-        if (totalLetters == 0) return Locale.getDefault()
-
-        // Find the dominant non-Latin script
-        val scriptCounts = mapOf(
-            "korean" to koreanCount,
-            "japanese" to japaneseCount,
-            "cjk" to cjkCount,
-            "arabic" to arabicCount,
-            "thai" to thaiCount,
-            "devanagari" to devanagariCount,
-            "cyrillic" to cyrillicCount
-        )
-        val dominant = scriptCounts.maxByOrNull { it.value }
-
-        // If any non-Latin script is present, use that language
-        if (dominant != null && dominant.value > 0) {
-            return when (dominant.key) {
-                "korean" -> Locale.KOREAN
-                "japanese" -> Locale.JAPANESE
-                "cjk" -> Locale.SIMPLIFIED_CHINESE
-                "arabic" -> Locale("ar")
-                "thai" -> Locale("th")
-                "devanagari" -> Locale("hi")
-                "cyrillic" -> Locale("ru")
-                else -> Locale.getDefault()
-            }
-        }
-
-        // All Latin — use device default locale
-        return Locale.getDefault()
-    }
-
-    /**
-     * Parse a language string (e.g. "zh-CN", "en", "fr-FR") into a Locale.
-     * Uses Locale.forLanguageTag() for proper BCP 47 handling, with a manual
-     * split fallback for older Android versions or non-standard tags.
-     */
-    private fun parseLocale(language: String): Locale {
-        val tag = language.replace("_", "-")
-        return try {
-            val locale = Locale.forLanguageTag(tag)
-            // forLanguageTag returns und (undetermined) for unknown tags — fall back in that case
-            if (locale.language.isNotEmpty() && locale.language != "und") locale
-            else {
-                val parts = tag.split("-")
-                when (parts.size) {
-                    1 -> Locale(parts[0])
-                    2 -> Locale(parts[0], parts[1])
-                    else -> Locale(parts[0], parts[1], parts[2])
-                }
-            }
-        } catch (e: Exception) {
-            val parts = tag.split("-")
-            when (parts.size) {
-                1 -> Locale(parts[0])
-                2 -> Locale(parts[0], parts[1])
-                else -> Locale(parts[0], parts[1], parts[2])
-            }
-        }
-    }
-
-    private fun speakText(text: String, language: String? = null, voiceName: String? = null) {
-        try {
-            if (tts != null && ttsReady) {
-                // If a specific voice name is requested, try to find and set it
-                if (!voiceName.isNullOrEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                    val matchingVoice = tts?.voices?.find { it.name == voiceName }
-                    if (matchingVoice != null) {
-                        val setResult = tts?.setVoice(matchingVoice)
-                        Log.d(TAG, "TTS set voice: $voiceName (result=$setResult)")
-                    } else {
-                        Log.w(TAG, "TTS voice not found: $voiceName, using locale-based selection")
-                        // Fall through to locale-based selection
-                    }
-                }
-
-                // If no voice was set (or pre-Lollipop), use locale-based selection
-                if (voiceName.isNullOrEmpty() || tts?.voice == null) {
-                    val targetLocale = if (!language.isNullOrEmpty()) {
-                        parseLocale(language)
-                    } else {
-                        detectLocaleForText(text)
-                    }
-
-                    val result = tts?.setLanguage(targetLocale)
-                    if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                        Log.w(TAG, "TTS language not supported: $targetLocale, falling back to default")
-                        tts?.setLanguage(Locale.getDefault())
-                    } else {
-                        Log.d(TAG, "TTS language set to: $targetLocale")
-                    }
-                }
-
-                tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "freekiosk_tts_${System.currentTimeMillis()}")
-                Log.d(TAG, "TTS speaking: $text (voice=$voiceName)")
-            } else {
-                // TTS not ready, try to reinitialize
-                Log.w(TAG, "TTS not ready, reinitializing...")
-                initTts()
-                // Retry after a short delay
-                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                    if (ttsReady) {
-                        speakText(text, language, voiceName)
-                    }
-                }, 1000)
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "TTS speak failed: ${e.message}")
-        }
-    }
 
     // ==================== Key Dispatch Helpers ====================
 
@@ -2192,8 +1919,7 @@ class HttpServerModule(private val reactContext: ReactApplicationContext) :
             server?.stop()
             server = null
             releaseServerLocks()
-            mediaPlayer?.release()
-            mediaPlayer = null
+            hoerweltAudio.stopLegacy("http")
             toneGenerator?.release()
             toneGenerator = null
             tts?.stop()

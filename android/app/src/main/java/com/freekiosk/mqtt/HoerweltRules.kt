@@ -86,7 +86,7 @@ internal class HoerweltRules(private val prefs: SharedPreferences) {
     }
 
     fun category(pkg: String): TimeCategory =
-        TimeCategory.fromWire(prefs.getString("category:$pkg", null)) ?: TimeCategory.SCREEN
+        if (pkg == HoerweltAudio.NETWORK_SCOPE) TimeCategory.HEARING else TimeCategory.fromWire(prefs.getString("category:$pkg", null)) ?: TimeCategory.SCREEN
 
     fun migrate(legacyPackages: Set<String>) {
         if (prefs.getBoolean("time_categories_initialized", false)) return

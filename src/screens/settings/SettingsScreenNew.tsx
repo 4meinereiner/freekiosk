@@ -57,6 +57,7 @@ import HoerweltDesignEditor from '../../components/HoerweltDesignEditor';
 import HoerweltParentsSection, {type ParentsView} from '../../components/HoerweltParentsSection';
 import ManagedAppsSection from '../../components/settings/ManagedAppsSection';
 import BackupRestoreSection from '../../components/settings/BackupRestoreSection';
+import HoerweltAnnouncements from '../../components/HoerweltAnnouncements';
 import {MqttSettingsSection} from '../../components/MqttSettingsSection';
 
 const { KioskModule, RotationControlModule, AudioControlModule } = NativeModules;
@@ -1994,7 +1995,7 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
         return <ManagedAppsSection managedApps={managedApps} onManagedAppsChange={setManagedApps}
           isDeviceOwner={isDeviceOwner} showHomeScreenToggle/>;
       case 'design': return <HoerweltDesignEditor apps={managedApps} isAuthorized={canEdit}/>;
-      case 'mqtt': return <MqttSettingsSection/>;
+      case 'mqtt': return <><HoerweltAnnouncements isAuthorized={canEdit}/><MqttSettingsSection/></>;
       case 'backup': return <BackupRestoreSection onRestoreComplete={loadSettings}/>;
       case 'system':
         return <View style={{gap: 10}}>

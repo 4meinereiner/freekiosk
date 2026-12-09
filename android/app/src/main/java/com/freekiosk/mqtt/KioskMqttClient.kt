@@ -668,7 +668,7 @@ class KioskMqttClient(
      * Handle an incoming MQTT message.
      */
     private fun handleIncomingMessage(topic: String, payload: String, retained: Boolean) {
-        Log.d(TAG, "Message received: $topic -> $payload")
+        Log.d(TAG, "Message received on $topic (${payload.length} characters)")
 
         if (!config.allowControl) {
             Log.w(TAG, "Control is disabled, ignoring command on $topic")
@@ -728,6 +728,10 @@ class KioskMqttClient(
      * Map an MQTT entity name (topic suffix) to a command name and optional JSON parameters.
      */
     private fun mapEntityToCommand(entity: String, payload: String): Pair<String?, JSONObject?> {
+        if (entity == "announcement/speak" || entity == "announcement/stop") {
+            if (payload.length > 4096) return null to null
+            return "announcement" to runCatching { JSONObject(payload).put("action", entity.substringAfter('/')) }.getOrNull()
+        }
         if (entity.startsWith("screen/") && entity.substringAfter("/") in setOf("limit_minutes", "bonus_minutes")) {
             return "hoerweltPolicy" to JSONObject().put("action", entity.substringAfter("/")).put("value", payload).put("scope", "screen")
         }
@@ -792,7 +796,7 @@ class KioskMqttClient(
                 val params = try {
                     JSONObject(payload)
                 } catch (e: Exception) {
-                    Log.w(TAG, "Invalid JSON payload for audio_play: $payload")
+                    Log.w(TAG, "Invalid JSON payload for audio_play")
                     JSONObject().put("url", payload)
                 }
                 "audioPlay" to params

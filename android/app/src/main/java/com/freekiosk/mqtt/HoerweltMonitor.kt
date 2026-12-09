@@ -71,7 +71,7 @@ internal class HoerweltMonitor(
     private val advertised = mutableSetOf<String>()
     private val registrations = mutableMapOf<MediaSession.Token, Pair<MediaController, MediaController.Callback>>()
     private val lastPause = mutableMapOf<String, Long>()
-    private var running = false
+    @Volatile private var running = false
     private var eventPending = false
     private var deviceAdvertised = false
     private var listening = false
@@ -144,6 +144,13 @@ internal class HoerweltMonitor(
     private fun deviceMissing(today: String): Long =
         if (prefs.getString("gap_day", prefs.getString("device_day", "")) == today)
             prefs.getLong("device_missing", 0L) else 0L
+
+    fun networkAudioBlock(): String? {
+        if (!running) return "monitor_unavailable"
+        return rules.decision(HoerweltAudio.NETWORK_SCOPE, day()).reasons.firstOrNull()
+    }
+
+    fun mayResume(pkg: String): Boolean = launchError(pkg) == null && pkg in remoteApps.allowedPackages()
 
     private fun decision(pkg: String, today: String, mediaAccess: Boolean = permissionAvailable): TimeDecision {
         val base = rules.decision(pkg, today)
@@ -412,6 +419,12 @@ internal class HoerweltMonitor(
             return split.entries.groupBy { HoerweltBudget.accountingDay(it.key, latest) }
                 .mapValues { (_, entries) -> entries.sumOf { it.value } }
         }
+        val network = HoerweltAudio.get(context).networkCredits(before?.time, current.time).entries
+            .groupBy { HoerweltBudget.accountingDay(it.key, latest) }.mapValues { (_, parts) -> parts.sumOf { it.value } }
+        if (network.isNotEmpty()) {
+            rules.addUsage(edit, HoerweltAudio.NETWORK_SCOPE, network)
+            rules.addUsage(edit, HoerweltAudio.NETWORK_SCOPE, network, hearingOnly = true)
+        }
         if (before != null) {
             var anyHearing = false
             var anyContinuous = false
@@ -424,7 +437,8 @@ internal class HoerweltMonitor(
                 anyHearing = true
                 anyContinuous = anyContinuous || continuous
             }
-            if (anyHearing) rules.addUsage(edit, null, credits(anyContinuous))
+            val charged = AnnouncementContract.unionCredits(if (anyHearing) credits(anyContinuous) else emptyMap(), network)
+            if (charged.isNotEmpty()) rules.addUsage(edit, null, charged)
             if (before.hearing.isNotEmpty() && !anyContinuous &&
                 current.time.elapsed - before.time.elapsed > 15_000L) {
                 edit.putString("gap_day", today)

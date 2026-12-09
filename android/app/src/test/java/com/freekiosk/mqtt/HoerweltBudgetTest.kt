@@ -108,6 +108,18 @@ class HoerweltBudgetTest {
         assertEquals(0L, HoerweltRules(prefs).used(app, today))
     }
 
+    @Test fun onlyConfirmedChildForegroundAndCommonMediaSessionsAreCredited() {
+        assertTrue(HoerweltBudget.countsForeground(true, false, true, true, true))
+        assertFalse(HoerweltBudget.countsForeground(true, true, true, true, true))
+        assertFalse(HoerweltBudget.countsForeground(false, false, true, true, true))
+        assertFalse(HoerweltBudget.countsForeground(true, false, false, true, true))
+        assertFalse(HoerweltBudget.countsForeground(true, false, true, false, true))
+        assertNull(HoerweltBudget.matchingPlayback(mapOf("voice" to 100L), mapOf("pocket" to 100L), 200))
+        assertEquals(false, HoerweltBudget.matchingPlayback(mapOf("voice" to 100L), mapOf("voice" to 210L), 200))
+        assertEquals(true, HoerweltBudget.matchingPlayback(
+            mapOf("voice" to 100L, "pocket" to 200L), mapOf("voice" to 100L, "pocket" to 300L), 200))
+    }
+
     private fun memoryPrefs(): SharedPreferences {
         val saved = mutableMapOf<String, Any>()
         return Proxy.newProxyInstance(javaClass.classLoader, arrayOf(SharedPreferences::class.java)) { _, method, args ->

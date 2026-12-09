@@ -44,6 +44,19 @@ internal object HoerweltBudget {
         return mapOf(before.date to elapsed - afterMidnight, after.date to afterMidnight)
     }
 
+    fun countsForeground(interactive: Boolean, locked: Boolean, kiosk: Boolean, reliable: Boolean, allowed: Boolean) =
+        interactive && !locked && kiosk && reliable && allowed
+
+    // null means no common session, false means a bounded sample without proof of long continuity.
+    fun <T> matchingPlayback(before: Map<T, Long>, after: Map<T, Long>, at: Long): Boolean? {
+        val tokens = before.keys.intersect(after.keys)
+        if (tokens.isEmpty()) return null
+        return tokens.any { token ->
+            val update = after.getValue(token)
+            update in 1L..at && update == before[token]
+        }
+    }
+
     fun accountingDay(localDate: String, latestDay: String) = maxOf(localDate, latestDay)
 }
 

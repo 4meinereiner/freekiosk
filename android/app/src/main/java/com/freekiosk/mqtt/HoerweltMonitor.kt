@@ -48,6 +48,9 @@ internal class HoerweltMonitor(
     private val rules = HoerweltRules(prefs)
     private val feedback = HoerweltFeedback(context)
     private val foreground = HoerweltForeground(context)
+    private val observationGuard = HoerweltObservationGuard(context, prefs)
+    private val unconfirmedSince = mutableMapOf<String, Long>()
+    private val unreliableMediaHeld = mutableSetOf<String>()
     private var sample: Sample? = null
     private var lastExit = -5_000L
     private var lastExitReason: String? = null
@@ -186,6 +189,7 @@ internal class HoerweltMonitor(
             .put("foreground", JSONObject().put("package", pkg ?: JSONObject.NULL).put("source", active.source)
                 .put("reliable", active.reliable).put("interactive", active.interactive).put("locked", active.locked)
                 .put("accessibility", active.accessibility).put("usage_access", active.usageAccess)
+                .put("fallback_failed", JSONArray(observationGuard.failures.sorted()))
                 .put("last_confirmed_app", lastConfirmedPackage ?: JSONObject.NULL)
                 .put("last_exit_reason", lastExitReason ?: JSONObject.NULL)
                 .put("category", pkg?.takeIf { it in allowed }?.let { rules.category(it).wire } ?: JSONObject.NULL)
@@ -302,7 +306,7 @@ internal class HoerweltMonitor(
         val error = when {
             scope != null && scope != SCREEN_SCOPE && scope !in remoteApps.allowedPackages() -> "unknown_app"
             action == "category" && value == TimeCategory.HEARING.wire && scope != null &&
-                scope !in known && !remoteApps.canAdvertise(scope, emptySet()) -> "media_support_unconfirmed"
+                scope !in known -> "media_support_unconfirmed"
             else -> {
                 if (running) refresh()
                 val changed = rules.change(scope, action, value, day(), source,
@@ -361,12 +365,7 @@ internal class HoerweltMonitor(
             var anyContinuous = false
             for ((pkg, tokens) in current.hearing) {
                 val prior = before.hearing[pkg] ?: continue
-                val sameSessions = tokens.keys.intersect(prior.keys)
-                if (sameSessions.isEmpty()) continue
-                val continuous = sameSessions.any { token ->
-                    val timestamp = tokens[token] ?: 0L
-                    timestamp > 0 && timestamp == prior[token] && timestamp <= before.time.elapsed
-                }
+                val continuous = HoerweltBudget.matchingPlayback(prior, tokens, before.time.elapsed) ?: continue
                 val time = credits(continuous)
                 rules.addUsage(edit, pkg, time)
                 rules.addUsage(edit, pkg, time, hearingOnly = true)
@@ -440,7 +439,8 @@ internal class HoerweltMonitor(
         val time = clock()
         val today = HoerweltBudget.accountingDay(time.date, prefs.getString("latest_time_day", "").orEmpty())
         val visible = observation.packageName?.takeIf {
-            observation.reliable && it in allowed && rules.category(it) != TimeCategory.HEARING
+            HoerweltBudget.countsForeground(observation.interactive, observation.locked, observation.kiosk,
+                observation.reliable, it in allowed) && rules.category(it) != TimeCategory.HEARING
         }
         val hearing = byApp.filterKeys { rules.category(it) == TimeCategory.HEARING }.mapValues { (_, group) ->
             group.mapNotNull { controller ->
@@ -450,7 +450,29 @@ internal class HoerweltMonitor(
             }.toMap()
         }.filterValues { it.isNotEmpty() }
         recordUsage(Sample(time, hearing, visible, visible?.let(rules::category)), today)
-        if (configured != null) enforceForeground(allowed, today, time.elapsed)
+        if (configured != null) {
+            enforceForeground(allowed, today, time.elapsed)
+            val restricted = allowed.filter { rules.needsObservation(it, today) }
+            val unknownMedia = restricted.filterTo(mutableSetOf()) { pkg ->
+                rules.category(pkg) == TimeCategory.HEARING &&
+                    (sessions == null || byApp[pkg].orEmpty().any { it.playbackState == null })
+            }
+            // Give controllers time to publish an initial state. Lost permission has no such transient.
+            unconfirmedSince.keys.retainAll(unknownMedia)
+            if (!observation.kiosk) unreliableMediaHeld.clear()
+            unreliableMediaHeld.retainAll(restricted.filter { rules.category(it) == TimeCategory.HEARING }.toSet())
+            for (pkg in unknownMedia) {
+                if (sessions != null && time.elapsed - unconfirmedSince.getOrPut(pkg) { time.elapsed } >= 3_000L)
+                    unreliableMediaHeld.add(pkg)
+            }
+            val fallbackPackages = if (observation.kiosk) restricted.filterTo(mutableSetOf()) { pkg ->
+                when (rules.category(pkg)) {
+                    TimeCategory.HEARING -> sessions == null || pkg in unreliableMediaHeld
+                    else -> !observation.accessibility
+                }
+            } else emptySet()
+            observationGuard.reconcile(fallbackPackages)
+        }
 
         // Keep the 5 s MQTT cadence, even though foreground enforcement samples more often.
         val client = mqtt?.takeIf { it.isConnected() && time.elapsed - lastPublished >= 5_000L }

@@ -6,6 +6,19 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
 
+from .announcement import KEY
+
+DOMAIN = "hoerwelt"
+
+
+async def async_setup(hass, config):
+    entry = config.get(DOMAIN) or {}
+    keys = entry.get("announcement_keys", {}) if isinstance(entry, dict) else {}
+    hass.data[DOMAIN + "_announcement_keys"] = {
+        prefix: key for prefix, key in keys.items() if isinstance(key, str) and KEY.fullmatch(key)
+    } if isinstance(keys, dict) else {}
+    return True
+
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if not await mqtt.async_wait_for_mqtt_client(hass):

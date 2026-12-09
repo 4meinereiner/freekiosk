@@ -82,7 +82,7 @@ jobs:
           chmod 600 android/gradle.properties
           echo "HW_GRADLE_FLAG=-PhoerweltStable" >> "$GITHUB_ENV"
           echo "HW_PACKAGE=com.freekiosk.hoerwelt.v03" >> "$GITHUB_ENV"
-          echo "HW_ARTIFACT=hoerwelt-v08-c-arm64" >> "$GITHUB_ENV"
+          echo "HW_ARTIFACT=hoerwelt-v09-e-arm64" >> "$GITHUB_ENV"
           echo "HW_CERT_SHA=$expected" >> "$GITHUB_ENV"
           echo "Permanent signing certificate and private key access verified."
       - name: Run native time and policy unit tests

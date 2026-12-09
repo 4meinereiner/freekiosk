@@ -4,7 +4,7 @@ import type {ManagedApp} from '../types/managedApps';
 import {elapsedLabel, timeStatus} from '../hoerwelt/launcherModel';
 import {useLauncherData} from './HoerweltLauncher';
 
-const status = (value: boolean | undefined, yes: string, no: string) => value === undefined ? 'Unbekannt' : value ? yes : no;
+const status = (value: boolean | undefined, yes: string, no: string) => typeof value !== 'boolean' ? 'Unbekannt' : value ? yes : no;
 const category = {hearing: 'Hörzeit', screen: 'Bildschirmzeit', exempt: 'Ausgenommen'};
 export default function HoerweltParentOverview({apps, onBonus, appDetails, onEditApp}: {
   apps: ManagedApp[]; onBonus: () => void; appDetails?: boolean; onEditApp?: (pkg: string, area: 'limits' | 'bonus') => void;

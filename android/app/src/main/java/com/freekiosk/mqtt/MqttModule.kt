@@ -497,9 +497,12 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
         promise.resolve(mqttClient?.displayName ?: Build.DEVICE)
     }
 
+    private val quickStatusHandler = Handler(Looper.getMainLooper())
+    private val publishQuickStatus = Runnable { publishStatusNow() }
+
     @ReactMethod
     fun hoerweltQuickLevels(control: String, percent: Int, promise: Promise) {
-        Handler(Looper.getMainLooper()).post {
+        quickStatusHandler.post {
             try {
                 val write = percent in 0..100
                 val error = when (control) {
@@ -514,10 +517,16 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
                     "read" -> null
                     else -> "unsupported_control"
                 }
-                val status = getDeviceStatus()
-                if (write && error == null) runCatching { mqttClient?.publishStatus(status) }
-                promise.resolve(JSONObject().put("brightness", status.optJSONObject("screen")?.opt("brightness") ?: JSONObject.NULL)
-                    .put("volume", status.optJSONObject("audio")?.opt("volume") ?: JSONObject.NULL)
+                val audio = reactContext.getSystemService(AudioManager::class.java)
+                val max = audio?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 0
+                val volume = if (audio != null && max > 0) audio.getStreamVolume(AudioManager.STREAM_MUSIC) * 100 / max else null
+                val level = reportedBrightness().second
+                if (write && error == null) {
+                    quickStatusHandler.removeCallbacks(publishQuickStatus)
+                    quickStatusHandler.postDelayed(publishQuickStatus, 250L)
+                }
+                promise.resolve(JSONObject().put("brightness", if (level in 0f..1f) Math.round(level * 100) else JSONObject.NULL)
+                    .put("volume", volume ?: JSONObject.NULL)
                     .put("error", error ?: JSONObject.NULL).toString())
             } catch (e: Exception) { promise.reject("QUICK_LEVELS", e) }
         }
@@ -736,6 +745,12 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
     /**
      * Build the full device status JSON, identical in structure to HttpServerModule.getDeviceStatus().
      */
+    private fun reportedBrightness(): Pair<Boolean, Float> {
+        val window = (reactContext.currentActivity as? MainActivity)?.takeIf { it.hasWindowFocus() }?.window
+        val windowLevel = window?.attributes?.screenBrightness?.takeIf { it in 0f..1f }
+        return (windowLevel != null) to (windowLevel ?: BrightnessPrefs.systemLevel(reactContext))
+    }
+
     private fun getDeviceStatus(): JSONObject {
         val status = JSONObject()
 
@@ -748,12 +763,10 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
             // Use native PowerManager.isInteractive as source of truth (same as HttpServerModule)
             // This reflects the PHYSICAL screen state regardless of command source
             put("on", powerManager.isInteractive)
-            val window = (reactContext.currentActivity as? MainActivity)?.takeIf { it.hasWindowFocus() }?.window
-            val windowLevel = window?.attributes?.screenBrightness?.takeIf { it in 0f..1f }
-            val level = windowLevel ?: BrightnessPrefs.systemLevel(reactContext)
+            val (hasWindowLevel, level) = reportedBrightness()
             put("brightness", if (level in 0f..1f) Math.round(level * 100) else JSONObject.NULL)
             lastBrightnessCommand?.let { put("brightnessCommand", it) }
-            put("brightnessSource", if (windowLevel != null) "launcher_window" else if (level >= 0f) "system_setting" else "unknown")
+            put("brightnessSource", if (hasWindowLevel) "launcher_window" else if (level >= 0f) "system_setting" else "unknown")
             put("screensaverActive", jsScreensaverActive)
         }
         status.put("screen", screenStatus)

@@ -259,7 +259,14 @@ class AppLauncherModule(reactContext: ReactApplicationContext) : ReactContextBas
     }
 
     @ReactMethod
-    fun getAppIcon(packageName: String, size: Int, promise: Promise) {
+    fun getAppIcon(packageName: String, size: Int, promise: Promise) =
+        renderAppIcon(packageName, size, false, promise)
+
+    @ReactMethod
+    fun getGrayscaleAppIcon(packageName: String, size: Int, promise: Promise) =
+        renderAppIcon(packageName, size, true, promise)
+
+    private fun renderAppIcon(packageName: String, size: Int, muted: Boolean, promise: Promise) {
         executor.execute {
             try {
                 val pm = reactApplicationContext.packageManager
@@ -270,6 +277,9 @@ class AppLauncherModule(reactContext: ReactApplicationContext) : ReactContextBas
                 val bitmap = android.graphics.Bitmap.createBitmap(targetSize, targetSize, android.graphics.Bitmap.Config.ARGB_8888)
                 val canvas = android.graphics.Canvas(bitmap)
                 drawable.setBounds(0, 0, targetSize, targetSize)
+                if (muted) drawable.colorFilter = android.graphics.ColorMatrixColorFilter(
+                    android.graphics.ColorMatrix().apply { setSaturation(0f) }
+                )
                 drawable.draw(canvas)
                 
                 val stream = java.io.ByteArrayOutputStream()

@@ -11,7 +11,7 @@ import {appPages, budgetDial, DEFAULT_DESIGN, elapsedLabel, gridMetrics, mediaPr
 import {BUILTIN_PICTURES, readLauncherDesign} from '../hoerwelt/launcherStorage';
 
 type Player = {package: string; app: string; title?: string | null; subtitle?: string | null; cover?: string | null;
-  playback?: string; position_ms?: number | null; duration_ms?: number | null; transport?: 'play' | 'pause' | null};
+  playback?: string; estimated_position_ms?: number | null; position_ms?: number | null; duration_ms?: number | null; transport?: 'play' | 'pause' | null};
 type LauncherState = {device: TimeScope; screen: TimeScope; apps: TimeScope[]; playing_packages?: string[];
   player?: Player | null; status_bar_visible?: boolean | null; screen_interactive?: boolean;
   lock_task_active?: boolean; device_owner?: boolean};
@@ -21,6 +21,7 @@ type Props = Actions & {apps: ManagedApp[]; focused?: boolean};
 const dateFormat = new Intl.DateTimeFormat('de-DE', {weekday: 'long', day: 'numeric', month: 'long'});
 const timeFormat = new Intl.DateTimeFormat('de-DE', {hour: '2-digit', minute: '2-digit', hour12: false});
 
+let launcherStatusBar: boolean | null | undefined;
 export function useLauncherData(apps: ManagedApp[], focused: boolean, readDesign = false) {
   const [design, setDesign] = useState(DEFAULT_DESIGN);
   const [state, setState] = useState<LauncherState | null>(null);
@@ -47,6 +48,8 @@ export function useLauncherData(apps: ManagedApp[], focused: boolean, readDesign
         if (!alive) return;
         if (snapshot.status === 'fulfilled') {
           const next = JSON.parse(snapshot.value) as LauncherState;
+          if (readDesign) launcherStatusBar = next.status_bar_visible;
+          else if (launcherStatusBar !== undefined) next.status_bar_visible = launcherStatusBar;
           setInstalled(next.apps);
           setState(next);
         } else setState(null);
@@ -79,7 +82,21 @@ export function useLauncherData(apps: ManagedApp[], focused: boolean, readDesign
     }
     return () => {alive = false;};
   }, [focused, identity]);
-  return {design, state, info, time, icons, visible, animate: focused && active && state?.screen_interactive === true};
+  const [mutedIcons, setMutedIcons] = useState<Record<string, string>>({});
+  const blocked = new Set(state?.apps.filter(scope => timeStatus(scope).blocked).map(scope => scope.package));
+  const mutedIdentity = JSON.stringify((JSON.parse(identity) as [string, string][]).filter(([pkg]) => blocked.has(pkg)));
+  useEffect(() => {
+    let alive = true;
+    setMutedIcons({});
+    if (!focused || !AppLauncherModule.getGrayscaleAppIcon) return;
+    for (const [pkg] of JSON.parse(mutedIdentity) as [string, string][]) {
+      AppLauncherModule.getGrayscaleAppIcon(pkg, 144).then(uri => {
+        if (alive && uri) setMutedIcons(previous => ({...previous, [pkg]: uri}));
+      }).catch(() => {});
+    }
+    return () => {alive = false;};
+  }, [focused, mutedIdentity]);
+  return {design, state, info, time, icons, mutedIcons, visible, animate: focused && active && state?.screen_interactive === true};
 }
 
 type Data = ReturnType<typeof useLauncherData>;
@@ -104,8 +121,10 @@ export default function HoerweltLauncher({apps, focused = true, onLaunch, onPare
   };
   return <SafeAreaProvider style={styles.root}>
     <SafeAreaView style={styles.safeArea}>
-      <LauncherView data={data} design={data.design} onLaunch={launch} onParents={onParents} onQuick={() => setQuick(true)}
-        onTransport={transport} sending={sending}/>
+      <View style={styles.root} importantForAccessibility={quick ? 'no-hide-descendants' : 'auto'}>
+        <LauncherView data={data} design={data.design} onLaunch={launch} onParents={onParents} onQuick={() => setQuick(true)}
+          onTransport={transport} sending={sending}/>
+      </View>
       {quick && focused && <HoerweltQuickMenu colors={resolveDesign(data.design).colors} onClose={() => setQuick(false)}/>}
     </SafeAreaView>
   </SafeAreaProvider>;
@@ -175,7 +194,7 @@ export function LauncherView({data, design, onLaunch, onParents, onQuick, onTran
   const [page, setPage] = useState(0);
   const [imageExtent, setImageExtent] = useState<{key: string; ratio: number} | null>(null);
   const [missingBackground, setMissingBackground] = useState<string | null>(null);
-  const {state, info, time, icons, visible} = data;
+  const {state, info, time, icons, mutedIcons, visible} = data;
   const {colors, appearance, background} = resolveDesign(design);
   const width = dimensions.width || window.width;
   const height = dimensions.height || window.height;
@@ -184,7 +203,7 @@ export function LauncherView({data, design, onLaunch, onParents, onQuick, onTran
   const wallpaper = background === 'none' || missingBackground === pictureKey
     ? undefined : asset ? {uri: asset} : BUILTIN_PICTURES[background];
   const player = state?.player && visible.some(app => app.packageName === state.player?.package) ? state.player : null;
-  const progress = mediaProgress(player?.position_ms, player?.duration_ms);
+  const progress = mediaProgress(player?.playback === 'playing' ? player.estimated_position_ms ?? player.position_ms : player?.position_ms, player?.duration_ms);
   const appStates = new Map(state?.apps.map(app => [app.package, app]));
   const playing = new Set(state?.playing_packages);
   const compact = width < 325 || window.fontScale >= 1.25;
@@ -224,23 +243,27 @@ export function LauncherView({data, design, onLaunch, onParents, onQuick, onTran
       <Pressable onPress={onParents} accessibilityRole="button" accessibilityLabel="Hörwelt Elternmodus" style={styles.shortcut}>
         <Text style={[styles.brand, {color: colors.text}]}>Hörwelt</Text>
       </Pressable>
-      <View style={[styles.dateBlock, compact && styles.compactDate]}>
+      {!compact && <View style={styles.dateBlock}>
         {ownStatus && <Text style={[styles.clock, {color: colors.text}]}>{timeFormat.format(time)}</Text>}
         <Text style={[styles.date, {color: colors.muted}]}>{dateFormat.format(time)}</Text>
-      </View>
+      </View>}
       <View style={styles.chromeRight}>
         {ownStatus && <View style={styles.deviceStatus} accessible accessibilityLabel={typeof info?.battery?.level === 'number' && info.battery.level >= 0 ?
           'Akku ' + info.battery.level + ' Prozent' + (info.battery.isCharging ? ', lädt' : '') : 'Akkustand unbekannt'}>
-          <Icon name="battery" size={17} color={colors.muted}/>
+          <Icon name={info?.battery?.isCharging ? 'battery-charging' : 'battery'} size={17} color={colors.muted}/>
           <Text style={[styles.statusText, {color: colors.muted}]}>{typeof info?.battery?.level === 'number' ? info.battery.level + ' %' : '–'}</Text>
         </View>}
         <Pressable onPress={onQuick} accessibilityRole="button" accessibilityLabel="WLAN"
           accessibilityHint={info?.wifi?.isConnected ? 'Verbunden · öffnet Schnelleinstellungen' : 'Öffnet Schnelleinstellungen'}
           style={styles.shortcut}>
           <Icon name="wifi" size={17} color={info?.wifi?.isConnected ? colors.accent : colors.muted}/>
-          <Text style={[styles.settingsIcon, {color: colors.text}]} accessible={false}>☷</Text>
+          <Icon name="tune-variant" size={18} color={colors.text}/>
         </Pressable>
       </View>
+      {compact && <View style={styles.compactDate}>
+        {ownStatus && <Text style={[styles.clock, {color: colors.text}]}>{timeFormat.format(time)}</Text>}
+        <Text style={[styles.date, {color: colors.muted}]}>{dateFormat.format(time)}</Text>
+      </View>}
     </View>
     <ScrollView style={styles.root} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View onLayout={selected === 0 ? ({nativeEvent}) => {
@@ -303,7 +326,7 @@ export function LauncherView({data, design, onLaunch, onParents, onQuick, onTran
             style={[styles.tile, {width: metrics.tileWidth, minHeight: metrics.tileHeight},
               appearance.tiles !== 'free' && {backgroundColor: opacity(colors.card, appearance.tiles === 'soft' ? 0.35 : appearance.opacity)}]}>
             <View style={[styles.iconFrame, {borderColor: active ? colors.accent : 'transparent'}]}>
-              <AppPicture uri={icons[pkg]} label={label} size={appearance.icon} colors={colors} muted={status.blocked}/>
+              <AppPicture uri={status.blocked ? mutedIcons[pkg] || icons[pkg] : icons[pkg]} label={label} size={appearance.icon} colors={colors} muted={status.blocked}/>
               {status.blocked ? <View style={[styles.lock, {backgroundColor: colors.background}]}>
                 <Icon name="lock" size={13} color={colors.muted}/>
               </View> : active && <Equalizer animate={data.animate} color={colors.accent}/>}
@@ -340,13 +363,12 @@ const styles = StyleSheet.create({
   shortcut: {minHeight: 48, minWidth: 48, justifyContent: 'center', alignItems: 'center', flexDirection: 'row', gap: 3},
   brand: {fontSize: 13, fontWeight: '800', ...textShadow},
   dateBlock: {position: 'absolute', left: '22%', right: '22%', alignItems: 'center'},
-  compactDate: {position: 'relative', left: 0, right: 0, width: '100%'},
+  compactDate: {width: '100%', alignItems: 'center'},
   clock: {fontWeight: '700', fontSize: 28, fontVariant: ['tabular-nums'], ...textShadow},
   date: {fontSize: 11, textAlign: 'center', ...textShadow},
   chromeRight: {marginLeft: 'auto', alignItems: 'center', justifyContent: 'flex-end', flexDirection: 'row'},
   deviceStatus: {alignItems: 'center'},
   statusText: {fontSize: 9, ...textShadow},
-  settingsIcon: {fontSize: 17},
   content: {paddingHorizontal: 16, paddingTop: 3, paddingBottom: 4},
   budgets: {flexDirection: 'row', alignItems: 'stretch', borderWidth: 1, borderRadius: 20, paddingVertical: 5, marginBottom: 8},
   budget: {flex: 1, minWidth: 0, alignItems: 'center', gap: 2, paddingHorizontal: 2},

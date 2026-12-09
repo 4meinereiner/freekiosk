@@ -18,6 +18,7 @@ interface IAppLauncherModule {
   getAllInstalledApps(): Promise<AppInfoAll[]>;
   getPackageLabel(packageName: string): Promise<string>;
   getAppIcon(packageName: string, size: number): Promise<string>;
+  getGrayscaleAppIcon(packageName: string, size: number): Promise<string>;
   launchBootApps(): Promise<number>;
   startBackgroundMonitor(): Promise<boolean>;
   stopBackgroundMonitor(): Promise<boolean>;

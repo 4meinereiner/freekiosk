@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Modal, NativeModules, Pressable, StyleSheet, Switch, Text, View} from 'react-native';
+import {BackHandler, NativeModules, Pressable, StyleSheet, Switch, Text, View} from 'react-native';
 import Slider from '@react-native-community/slider';
 import type {Palette} from '../hoerwelt/launcherModel';
 import {latestValueWriter} from '../hoerwelt/quickLevels';
@@ -34,6 +34,11 @@ export default function HoerweltQuickMenu({onClose, colors}: {onClose: () => voi
     }
   })])) as Record<Level, (n: number) => void>).current;
 
+  useEffect(() => {
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {onClose(); return true;});
+    return () => back.remove();
+  }, [onClose]);
+
   const readWifi = async () => {
     try {
       const result = await NativeModules.WifiControlModule.getWifiInfo();
@@ -66,8 +71,7 @@ export default function HoerweltQuickMenu({onClose, colors}: {onClose: () => voi
     finally { if (active.current) setSwitching(false); }
   };
 
-  return <Modal transparent onRequestClose={onClose} animationType="none">
-    <View style={styles.overlay}>
+  return <View style={styles.overlay}>
       <View style={[styles.panel, {backgroundColor: colors.card}]} accessibilityViewIsModal>
         <Text style={[styles.heading, {color: colors.text}]}>Schnelleinstellungen</Text>
         <View style={styles.row}>
@@ -90,11 +94,10 @@ export default function HoerweltQuickMenu({onClose, colors}: {onClose: () => voi
         {!!message && <Text accessibilityLiveRegion="polite" style={{color: colors.text}}>{message}</Text>}
         <Pressable onPress={onClose} accessibilityRole="button" style={styles.close}><Text style={{color: colors.accent}}>Schließen</Text></Pressable>
       </View>
-    </View>
-  </Modal>;
+  </View>;
 }
 const styles = StyleSheet.create({
-  overlay: {flex: 1, backgroundColor: '#0008', justifyContent: 'center', padding: 18},
+  overlay: {...StyleSheet.absoluteFillObject, backgroundColor: '#0008', justifyContent: 'center', padding: 18},
   panel: {padding: 20, borderRadius: 22, gap: 14},
   row: {minHeight: 48, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
   heading: {fontWeight: '700', fontSize: 20},

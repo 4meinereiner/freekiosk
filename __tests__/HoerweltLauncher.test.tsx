@@ -1,7 +1,8 @@
 import React from 'react';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 import {Alert, NativeModules} from 'react-native';
-import HoerweltLauncher from '../src/components/HoerweltLauncher';
+import HoerweltLauncher, {LauncherView} from '../src/components/HoerweltLauncher';
+import {DEFAULT_DESIGN} from '../src/hoerwelt/launcherModel';
 import {createManagedApp} from '../src/types/managedApps';
 
 jest.mock('react-native-safe-area-context', () => ({SafeAreaProvider: 'SafeAreaProvider', SafeAreaView: 'SafeAreaView'}));
@@ -59,4 +60,25 @@ test('blocked tile gives a reason without launching an app', async () => {
   expect(launch).not.toHaveBeenCalled();
   await act(async () => {renderer.unmount();});
   alert.mockRestore();
+});
+
+test('shared renderer shows confirmed media but preview has no launch or transport callback', async () => {
+  const pkg = 'de.ph1b.audiobook';
+  const play = jest.fn();
+  const quick = jest.fn();
+  NativeModules.MqttModule = {hoerweltLauncherTransport: play, hoerweltQuickLevels: quick};
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  await act(async () => {renderer = ReactTestRenderer.create(<LauncherView design={DEFAULT_DESIGN} data={{
+    design: DEFAULT_DESIGN, state: {device: {}, screen: {}, apps: [{package: pkg}], playing_packages: [pkg],
+      player: {package: pkg, app: 'Voice', playback: 'playing', title: 'Hörbuch', transport: 'pause'}},
+    info: null, time: new Date(), icons: {}, mutedIcons: {}, animate: false, visible: [createManagedApp(pkg, 'Voice')],
+  }}/>);});
+  const pressable = (label: string) => renderer.root.findAllByProps({accessibilityLabel: label})
+    .find(node => typeof node.props.onPress === 'function');
+  expect(pressable('Voice öffnen')).toBeDefined();
+  expect(pressable('Pause')?.props.disabled).toBe(true);
+  await act(async () => pressable('Voice öffnen')?.props.onPress());
+  expect(play).not.toHaveBeenCalled();
+  expect(quick).not.toHaveBeenCalled();
+  await act(async () => {renderer.unmount();});
 });

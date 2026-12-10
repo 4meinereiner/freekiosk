@@ -1,5 +1,10 @@
 # Hörwelt – Projektstatus und Checkpoint
 
+## Phase H1.1 · Vereinfachte Home-Assistant-Einrichtung
+
+- [Hörwelt-Integration 0.3.1](https://github.com/4meinereiner/hoerwelt-ha/releases/tag/v0.3.1) veröffentlicht. Marketplace-Installation und grafische Auswahl vorhandener MQTT-Geräte. Neun HA-Ansichten per einmaligem Import. [Kurzanleitung und Testprotokoll](docs/hoerwelt-h11-installation.md)
+- [CI](https://github.com/4meinereiner/hoerwelt-ha/actions/runs/48662957241) für Home Assistant 2026.11.0 und 2026.12.0 bestanden. Die praktische Abnahme im Marketplace und an beiden Hörwelt-Geräten steht aus. Android bleibt bei H1 Code 66.
+
 ## Phase H1 · Home-Assistant-Elternzentrale (Code 66)
 
 - Native lokale Wochentagsbudgets und revisionsgesicherte MQTT-Regelaufträge umgesetzt. Dashboard, Paketerzeugung, Assist und Installation siehe [H1](home_assistant/h1/README.md).

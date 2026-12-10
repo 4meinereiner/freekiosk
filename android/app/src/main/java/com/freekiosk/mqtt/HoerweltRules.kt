@@ -75,6 +75,10 @@ internal class HoerweltRules(private val prefs: SharedPreferences) {
             listened(scope, today) else counter(scope, today, false)
 
     fun addUsage(edit: SharedPreferences.Editor, scope: String?, credits: Map<String, Long>, hearingOnly: Boolean = false) {
+        if (!hearingOnly && credits.isNotEmpty()) {
+            val totalKey = "h1_total:${key(scope)}"
+            edit.putLong(totalKey, prefs.getLong(totalKey, 0) + credits.values.sum())
+        }
         for ((date, millis) in credits.toSortedMap()) {
             if (millis <= 0) continue
             val prior = if (hearingOnly) listened(scope, date) else used(scope, date)
@@ -105,6 +109,12 @@ internal class HoerweltRules(private val prefs: SharedPreferences) {
     }
 
     fun base(scope: String?) = prefs.getInt(if (scope == null) "device_limit" else "limit:$scope", 0)
+    fun weeklyLimits(scope: String?) = prefs.getString("h1_week:${key(scope)}", HoerweltWeek.INHERIT) ?: HoerweltWeek.INHERIT
+    fun activeBase(scope: String?, today: String): Int {
+        val base = base(scope)
+        val week = weeklyLimits(scope)
+        return if (week == HoerweltWeek.INHERIT) base else HoerweltWeek.active(week, HoerweltWeek.weekday(today), base)
+    }
     fun manual(scope: String?) = prefs.getBoolean(if (scope == null) "device_blocked" else "blocked:$scope", false)
     fun bonus(scope: String?, today: String) =
         if (prefs.getString("bonus_day:${key(scope)}", "") == today) prefs.getInt("bonus:${key(scope)}", 0) else 0
@@ -113,7 +123,7 @@ internal class HoerweltRules(private val prefs: SharedPreferences) {
     private fun travelling(scope: String?, today: String) = travel(scope) != "off" && travel(scope) >= today
     fun limitsEnabled() = prefs.getBoolean("limits_enabled", true)
     fun effective(scope: String?, today: String) =
-        if (!limitsEnabled()) 0 else HoerweltSchedule.effective(base(scope), bonus(scope, today), travelling(scope, today))
+        if (!limitsEnabled()) 0 else HoerweltSchedule.effective(activeBase(scope, today), bonus(scope, today), travelling(scope, today))
     fun revision(scope: String?) = prefs.getLong("revision:${key(scope)}", 0L)
 
     private fun grantEnd(scope: String?, today: String): Long =
@@ -123,11 +133,11 @@ internal class HoerweltRules(private val prefs: SharedPreferences) {
     private fun threshold(scope: String?, today: String, grant: Long = grantEnd(scope, today)): Long {
         val k = key(scope)
         val anchor = if (bonus(scope, today) > 0) prefs.getLong("bonus_anchor:$k", 0L) else 0L
-        return HoerweltBudget.cutoff(base(scope), bonus(scope, today), anchor, grant)
+        return HoerweltBudget.cutoff(activeBase(scope, today), bonus(scope, today), anchor, grant)
     }
 
     private fun budget(scope: String?, today: String, count: Long = used(scope, today)) =
-        HoerweltBudget.remaining(limitsEnabled() && base(scope) > 0 && !travelling(scope, today),
+        HoerweltBudget.remaining(limitsEnabled() && activeBase(scope, today) > 0 && !travelling(scope, today),
             threshold(scope, today), count)
 
     fun dailyRemaining(scope: String?, today: String): Long? = budget(scope, today)
@@ -173,6 +183,10 @@ internal class HoerweltRules(private val prefs: SharedPreferences) {
         val grant = ((grantEnd(scope, today) - count).coerceAtLeast(0) + 999) / 1000
         return data.put("schedule", plan(scope)).put("travel_until", travel(scope)).put("bonus_minutes", bonus(scope, today))
             .put("grant_seconds", grant).put("limits_enabled", limitsEnabled())
+            .put("weekly_limits", weeklyLimits(scope)).put("active_base_minutes", activeBase(scope, today))
+            .put("total_used_seconds", prefs.getLong("h1_total:${key(scope)}", 0) / 1000)
+            .put("total_bonus_minutes", prefs.getLong("h1_bonus_total:${key(scope)}", 0))
+            .put("day", today)
             .put("effective_limit_minutes", effective(scope, today))
             .put("effective_budget_seconds", if (budget(scope, today, count) == null) JSONObject.NULL else (threshold(scope, today) + 999L) / 1000L)
             .put("remaining_seconds", (if (own.blocked) 0L else budget(scope, today, count)) ?: JSONObject.NULL)
@@ -200,16 +214,27 @@ internal class HoerweltRules(private val prefs: SharedPreferences) {
             }
             "limit_minutes" -> edit.putInt(if (scope == null) "device_limit" else "limit:$scope",
                 HoerweltTime.parseLimit(value) ?: return "invalid_limit")
+            "week_profile" -> {
+                val parts = value.split('|', limit = 2)
+                if (parts.size != 2 || HoerweltSchedule.parse(parts[1].trim()) == null) return "invalid_schedule"
+                val limits = HoerweltWeek.parse(parts[0]) ?: return "invalid_week"
+                edit.putString("h1_week:$k", limits.joinToString(",") { it?.toString() ?: "-" })
+                    .putString("plan:$k", parts[1].trim())
+            }
             "bonus_add" -> {
-                if (source != "local") return "absolute_bonus_required"
+                if (source !in setOf("local", "ha_h1")) return "absolute_bonus_required"
+                if (source == "ha_h1" && budget(scope, today) == null) return "unlimited_scope"
                 val minutes = HoerweltTime.parseLimit(value)?.takeIf { it > 0 } ?: return "invalid_bonus"
                 val end = maxOf(used(scope, today), threshold(scope, today)) + minutes * 60_000L
                 edit.putString("grant_day:$k", today).putLong("grant_end:$k", end)
+                edit.putLong("h1_bonus_total:$k", prefs.getLong("h1_bonus_total:$k", 0) + minutes)
             }
             "bonus_minutes" -> {
                 val minutes = HoerweltTime.parseLimit(value) ?: return "invalid_bonus"
                 val previous = bonus(scope, today)
                 if (minutes == previous && minutes > 0) return null
+                if (minutes > previous) edit.putLong("h1_bonus_total:$k",
+                    prefs.getLong("h1_bonus_total:$k", 0) + minutes - previous)
                 val anchor = if (previous > 0) prefs.getLong("bonus_anchor:$k", 0L) else used(scope, today)
                 edit.remove("grant_end:$k").putString("bonus_day:$k", today)
                     .putInt("bonus:$k", minutes).putLong("bonus_anchor:$k", if (minutes > 0) anchor else 0)

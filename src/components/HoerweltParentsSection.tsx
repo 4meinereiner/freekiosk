@@ -6,7 +6,7 @@ import {timeStatus, type TimeScope} from '../hoerwelt/launcherModel';
 export type ParentsView = 'today' | 'limits' | 'bonus' | 'schedule' | 'feedback' | 'diagnosis';
 const categories = {hearing: 'Hörzeit', screen: 'Bildschirmzeit', exempt: 'Ausgenommen'} as const;
 type Scope = TimeScope & {package: string; app: string; limit_minutes: number; used_seconds: number;
-  bonus_minutes: number; grant_seconds: number; blocked: boolean; schedule: string; travel_until: string; revision: number};
+  weekly_limits?: string; bonus_minutes: number; grant_seconds: number; blocked: boolean; schedule: string; travel_until: string; revision: number};
 type Snapshot = {device: Scope & {limits_enabled: boolean}; screen: Scope; apps: Scope[];
   foreground: {package: string | null; source: string; reliable: boolean; interactive: boolean; locked: boolean;
     accessibility: boolean; usage_access: boolean; last_confirmed_app: string | null;
@@ -20,6 +20,7 @@ export default function HoerweltParentsSection({view, isAuthorized, initialPacka
   const [selected, setSelected] = useState(initialPackage ?? '');
   const [limit, setLimit] = useState('');
   const [schedule, setSchedule] = useState('off');
+  const [weekly, setWeekly] = useState('-,-,-,-,-,-,-');
   const [travel, setTravel] = useState('off');
   const [busy, setBusy] = useState(false);
   const native = NativeModules.MqttModule;
@@ -48,8 +49,9 @@ export default function HoerweltParentsSection({view, isAuthorized, initialPacka
     if (!scope) return;
     setLimit(String(scope.limit_minutes));
     setSchedule(scope.schedule);
+    setWeekly(scope.weekly_limits ?? '-,-,-,-,-,-,-');
     setTravel(scope.travel_until);
-  }, [selected, scope?.revision, scope?.limit_minutes, scope?.schedule, scope?.travel_until]);
+  }, [selected, scope?.revision, scope?.limit_minutes, scope?.schedule, scope?.weekly_limits, scope?.travel_until]);
 
   const refresh = async () => {
     const next = JSON.parse(await native.hoerweltSnapshot()) as Snapshot;
@@ -146,10 +148,12 @@ export default function HoerweltParentsSection({view, isAuthorized, initialPacka
         {selected !== '@screen' && <Button title={scope.blocked ? 'Manuelle Sperre aufheben' : 'Manuell sperren'}
           onPress={() => change('blocked', scope.blocked ? 'OFF' : 'ON')} disabled={busy}/>}
       </>}
-      {view === 'schedule' && (selected === '@screen' ? <Text style={styles.text}>Wochenfenster für Bildschirm-Apps werden pro App eingestellt.</Text> : <>
+      {view === 'schedule' && <>
         <Text style={styles.text}>Wochenplan mit 1=Mo bis 7=So. Erlaubte Fenster mit Semikolon trennen. Über Mitternacht aufteilen. off = aus.</Text>
         <TextInput style={styles.input} value={schedule} onChangeText={setSchedule} autoCapitalize="none" multiline placeholder="1@07:00-20:00"/>
-        <Button title="Wochenplan speichern" onPress={() => change('schedule', schedule)} disabled={busy}/>
+        <Text style={styles.text}>Tageslimits Mo–So, mit Komma getrennt. 0 unbegrenzt, Bindestrich übernimmt das Tageslimit.</Text>
+        <TextInput style={styles.input} value={weekly} onChangeText={setWeekly} autoCapitalize="none" maxLength={70}/>
+        <Button title="Wochenplan speichern" onPress={() => change('week_profile', weekly + '|' + schedule)} disabled={busy}/>
         <Text style={styles.text}>Reisemodus bis einschließlich JJJJ-MM-TT, off = aus</Text>
         <TextInput style={styles.input} value={travel} onChangeText={setTravel} autoCapitalize="none"/>
         <View style={styles.buttons}>
@@ -157,7 +161,7 @@ export default function HoerweltParentsSection({view, isAuthorized, initialPacka
           <Button title="Nur heute" onPress={() => change('travel_until', data.day)} disabled={busy}/>
           <Button title="Beenden" onPress={() => change('travel_until', 'off')} disabled={busy}/>
         </View>
-      </>)}
+      </>}
     </>}
   </View>;
 }

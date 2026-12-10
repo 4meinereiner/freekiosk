@@ -406,7 +406,15 @@ internal class HoerweltMonitor(
         val result = JSONObject().put("package", if (scope == SCREEN_SCOPE) "" else scope.orEmpty())
             .put("action", action).put("scope", when (scope) { null -> "device"; SCREEN_SCOPE -> "screen"; else -> "app" })
         val value = params?.optString("value").orEmpty()
+        val checked = source == "ha_h1"
+        val id = params?.optString("request_id").orEmpty().take(64)
+        if (checked) result.put("request_id", id).put("protocol", "h1")
         val error = when {
+            checked && (!HoerweltWeek.validRequest(id) || params == null || params.optInt("v") != 1 ||
+                params.optString("scope") !in setOf("device", "screen", "app") || params.optLong("revision", -1) < 0 ||
+                action !in setOf("limit_minutes", "bonus_add", "bonus_minutes", "blocked", "limits_enabled", "schedule", "week_profile", "travel_until", "category")) ->
+                "invalid_h1_request"
+            checked && !HoerweltWeek.fresh(params?.optLong("issued_ms", -1) ?: -1, System.currentTimeMillis()) -> "expired_request"
             scope != null && scope != SCREEN_SCOPE && scope !in remoteApps.allowedPackages() -> "unknown_app"
             scope == HoerweltTeams.PACKAGE && action == "category" && value == TimeCategory.HEARING.wire ->
                 "teams_is_not_media"
@@ -414,7 +422,11 @@ internal class HoerweltMonitor(
                 scope !in known -> "media_support_unconfirmed"
             else -> {
                 if (running) refresh()
-                val changed = rules.change(scope, action, value, day(), source,
+                val accountingDay = day()
+                if (checked && action in setOf("bonus_add", "bonus_minutes") && params?.optString("day") != accountingDay) {
+                    return result.put("error", "day_conflict")
+                }
+                val changed = rules.change(scope, action, value, accountingDay, source,
                     if (params?.has("revision") == true) params.optLong("revision", -1) else null)
                 if (changed == null && action == "category") {
                     sample = sample?.let { before ->
@@ -430,6 +442,7 @@ internal class HoerweltMonitor(
         requestRefresh()
         val blocked = if (scope == null || scope == SCREEN_SCOPE) rules.reasons(scope, day(), rules.used(scope, day())).isNotEmpty()
             else decision(scope, day()).blocked
+        if (checked) result.put("applied", scopeState(scope, day()))
         return result.put("executed", true).put("confirmed", true).put("revision", rules.revision(scope)).put("blocked", blocked)
     }
 
@@ -624,6 +637,10 @@ internal class HoerweltMonitor(
                 teamsStatus().toString(), qos = 0, retained = false)
             val hearingState = scopeState(null, today).put("day", today)
                 .put("observed_gap_seconds", deviceMissing(today) / 1000).put("playing", hearing.isNotEmpty())
+                .put("kiosk_locked", observation.kiosk).put("accessibility", observation.accessibility)
+                .put("device_owner", context.getSystemService(android.app.admin.DevicePolicyManager::class.java)
+                    ?.isDeviceOwnerApp(context.packageName) ?: JSONObject.NULL)
+                .put("snapshot_ms", System.currentTimeMillis())
                 .put("permission", sessions != null)
                 .put("effective_block", rules.reasons(null, today, rules.used(null, today)).isNotEmpty())
             client.publish("${client.deviceTopicPrefix}/media/device/state", hearingState.toString(), qos = 0, retained = false)

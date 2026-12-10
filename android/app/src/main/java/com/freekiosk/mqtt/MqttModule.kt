@@ -278,8 +278,9 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
                 // Native media dispatch: never queue these commands on the backgrounded JS bridge.
                 val mediaKey = if (command == "remoteKey" || command == "keyboardKey")
                     HoerweltMediaControl.keyCode(params?.optString("key", "") ?: "") else null
-                if (mediaKey != null || command in setOf("hoerweltMedia", "hoerweltGlobal", "hoerweltPolicy", "hoerweltOpen")) {
+                if (mediaKey != null || command in setOf("hoerweltMedia", "hoerweltGlobal", "hoerweltPolicy", "hoerweltPolicyH1", "hoerweltOpen")) {
                     val result = when {
+                        command == "hoerweltPolicyH1" -> monitor.policy(params, "ha_h1")
                         command == "hoerweltPolicy" -> monitor.policy(params)
                         command == "hoerweltOpen" -> monitor.openApp(params, reactContext.currentActivity as? MainActivity)
                         command == "hoerweltGlobal" -> monitor.global(params)

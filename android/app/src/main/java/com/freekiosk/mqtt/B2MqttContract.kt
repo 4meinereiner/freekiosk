@@ -13,7 +13,7 @@ internal object B2MqttContract {
     fun ignoreRetained(entity: String, mediaKey: Boolean) =
         entity.startsWith("device/") || entity.startsWith("app/") || entity.startsWith("screen/") || entity.startsWith("announcement/") ||
             entity in setOf("tts", "audio_play", "audio_stop", "audio_beep") ||
-            entity in setOf("brightness", "launch_app", "player", "media_control", "remote_playpause",
+            entity in setOf("policy", "brightness", "launch_app", "player", "media_control", "remote_playpause",
                 "media_play", "media_pause", "media_stop") || (entity == "keyboard_key" && mediaKey)
 
     fun brightness(payload: String): Int? =

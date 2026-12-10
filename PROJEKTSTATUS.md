@@ -1,5 +1,11 @@
 # Hörwelt – Projektstatus und Checkpoint
 
+## Phase H1 · Home-Assistant-Elternzentrale (Code 66)
+
+- Native lokale Wochentagsbudgets und revisionsgesicherte MQTT-Regelaufträge umgesetzt. Dashboard, Paketerzeugung, Assist und Installation siehe [H1](home_assistant/h1/README.md).
+- Gerätespezifischer Iststand, sichere Phase-E-Durchsagen und der ausschließlich lokale Teams-Pilot bleiben getrennt. [Funktionsmatrix und Abnahme](docs/hoerwelt-h1-elternzentrale.md)
+- Die praktische H1- und F1-Geräteabnahme steht aus. GitHub Actions prüft den signierten Testbuild und die Regressionstests.
+
 ## Phase F1 · Teams-Pilot (Code 65)
 
 - [GitHub Actions](https://github.com/4meinereiner/freekiosk/actions/runs/48566985171) erfolgreich. Native Android-Release-Unit-Tests, 71 JavaScript-Tests in 13 Suiten und fünf Home-Assistant-Vertragstests bestanden. Die APK wurde auf Produktivpaket, Code 65, ARM64 und das bisherige Signaturzertifikat geprüft. [Signierte APK und SHA-256-Prüfsumme](https://github.com/4meinereiner/freekiosk/actions/runs/48566985171/artifacts/16416492803) · [Build-Quellstand `cefbae0`](https://github.com/4meinereiner/freekiosk/commit/cefbae0548c48bc64a996d9c1df7f293d66e607c).

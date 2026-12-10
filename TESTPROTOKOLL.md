@@ -267,3 +267,7 @@ Für E gezielt prüfen: Ziel 1/2/beide, Text und HA-Spracheingabe, offline/fehle
 [GitHub Actions](https://github.com/4meinereiner/freekiosk/actions/runs/48566985171) erfolgreich. Native Android-Release-Unit-Tests, 71 JavaScript-Tests in 13 Suiten und fünf Home-Assistant-Vertragstests bestanden. Die APK wurde auf Produktivpaket, Code 65, ARM64 und das bisherige Signaturzertifikat geprüft. Abgedeckt sind unter anderem die Telefon-Kachel und deren Startblockade ohne Freigabe, der native Ablaufpunkt sowie der Erhalt anderer Lock-Task-Pakete. Dieser Nachweis stammt aus dem CI-Lauf. [APK und Prüfsumme](https://github.com/4meinereiner/freekiosk/actions/runs/48566985171/artifacts/16416492803)
 
 Die 26 Hardwarefälle F1-01 bis F1-26 sind im [F1-Abnahmeplan](docs/hoerwelt-f1-geraeteabnahme.md) dokumentiert. Alle Hardwarefälle stehen aus.
+
+### Phase H1 · Elternzentrale
+
+H1-P01 bis H1-P12 sind noch offen. Automatisierte Vertrags- und native Unit-Tests laufen getrennt in GitHub Actions. [Testfälle und Voraussetzungen](docs/hoerwelt-h1-elternzentrale.md#praktisches-prüfprogramm)

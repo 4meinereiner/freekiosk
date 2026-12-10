@@ -1,0 +1,21 @@
+[
+  {
+    "name": "Hörwelt 1",
+    "prefix": "freekiosk/hoerwelt-demo1_hw03",
+    "player": "media_player.hoerwelt_1",
+    "apps": {
+      "de.ph1b.audiobook": "Voice",
+      "au.com.shiftyjelly.pocketcasts": "Pocket Casts",
+      "com.microsoft.teams": "Microsoft Teams"
+    }
+  },
+  {
+    "name": "Hörwelt 2",
+    "prefix": "freekiosk/hoerwelt-demo2_hw03",
+    "player": "media_player.hoerwelt_2",
+    "apps": {
+      "de.ph1b.audiobook": "Voice",
+      "com.microsoft.teams": "Microsoft Teams"
+    }
+  }
+]

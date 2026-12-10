@@ -424,7 +424,7 @@ internal class HoerweltMonitor(
                 if (running) refresh()
                 val accountingDay = day()
                 if (checked && action in setOf("bonus_add", "bonus_minutes") && params?.optString("day") != accountingDay) {
-                    return result.put("error", "day_conflict")
+                    return result.put("executed", false).put("confirmed", false).put("error", "day_conflict")
                 }
                 val changed = rules.change(scope, action, value, accountingDay, source,
                     if (params?.has("revision") == true) params.optLong("revision", -1) else null)

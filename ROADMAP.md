@@ -93,3 +93,7 @@ Phase E ist implementiert. Signierter ARM64-Testbuild und automatisierte Prüfun
 ### F1 · Microsoft Teams
 
 Code 65 stellt die Telefon-Kachel und den beaufsichtigten Teams-Pilot bereit. Die Abnahme auf Hörwelt 1 hat Vorrang. Selbstständiger Betrieb bleibt von der Geräte- und Sicherheitsprüfung abhängig. [F1-Dokumentation](docs/hoerwelt-f1-teams.md)
+
+### H1 · Integrationsstand
+
+Lokale Wochenbudgets, bestätigte Elternaufträge und das HA-Testpaket sind implementiert. Die Geräteabnahme erfolgt mit A15 zuerst und anschließend dem zweiten Gerät. F1, temporäre Spezialprofile unterhalb einer Tagesgrenze sowie privilegierte Sprachsteuerung bleiben Gegenstand separater Abnahme oder Erweiterung. [H1-Matrix](docs/hoerwelt-h1-elternzentrale.md)

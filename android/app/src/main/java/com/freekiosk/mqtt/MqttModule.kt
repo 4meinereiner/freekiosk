@@ -287,7 +287,10 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
                         mediaKey != null -> monitor.global(JSONObject().put("action", params?.optString("key")))
                         else -> monitor.targeted(params)
                     }
-                    client.publish("${client.deviceTopicPrefix}/media_result", result.toString(), qos = 0, retained = false)
+                    val isPolicy = command == "hoerweltPolicyH1"
+                    val resultTopic = if (isPolicy) "policy_result" else "media_result"
+                    client.publish("${client.deviceTopicPrefix}/$resultTopic", result.toString(),
+                        qos = if (isPolicy) 1 else 0, retained = false)
                     monitor.requestRefresh()
                 } else {
                     // Handle natively: JS thread is suspended when screen is off via lockNow(),

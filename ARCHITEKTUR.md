@@ -151,3 +151,7 @@ Theme- und Layoutwerte liegen getrennt von App-Freigaben im lokalen versionierte
 ### Phase F1 · Pilotintegration
 
 F1 ergänzt den vorgesehenen Startpfad um ein lokal erteiltes beaufsichtigtes Lock-Task-Zeitfenster nur für `com.microsoft.teams`. `HoerweltTeams` und der bestehende native Zeitmonitor halten die Regel durch. Teams bleibt vom Medienrouting ausgeschlossen. Paketbasierte Vordergrundzeit läuft über die bestehende Zeitverwaltung. Die neuen Zustände werden auf dem bestehenden gerätebezogenen MQTT-Präfix veröffentlicht. [F1-Konzept](docs/hoerwelt-f1-teams.md)
+
+### Phase H1 · Elternzentrale
+
+Die einheitliche native Zeitregel speichert je Bereich sieben optionale Wochentagswerte. Der bestehende Wochenplan und die Tageszeit-Schlüssel bleiben erhalten. MQTT-Änderungen unter set/policy werden versioniert, auf Zeitgültigkeit und Revision geprüft und unter policy_result beantwortet. Zeitregel und Zeitmessung laufen offline. Home Assistant erzeugt die Ansichten je installiertem Gerätepräfix und verwendet den vorhandenen MediaPlayer und den Phase-E-Durchsagepfad. [Datenvertrag und Funktionsmatrix](docs/hoerwelt-h1-elternzentrale.md)

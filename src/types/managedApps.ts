@@ -7,6 +7,8 @@
  * - #37: Background apps (launch on boot, keep alive)
  */
 
+export const TEAMS_PACKAGE = 'com.microsoft.teams';
+
 export interface ManagedApp {
   /** Android package name, e.g. "com.example.app" */
   packageName: string;

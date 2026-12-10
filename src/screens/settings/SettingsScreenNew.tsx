@@ -50,7 +50,8 @@ import { RecurringEventEditor, OneTimeEventEditor, CloudPromoBanner } from '../.
 import ScreenScheduleRuleEditor from '../../components/settings/ScreenScheduleRuleEditor';
 import { ScheduledEvent } from '../../types/planner';
 import { ScreenScheduleRule } from '../../types/screenScheduler';
-import { ManagedApp } from '../../types/managedApps';
+import { ManagedApp, TEAMS_PACKAGE } from '../../types/managedApps';
+import HoerweltFamilySection from '../../components/HoerweltFamilySection';
 import { MediaItem, MediaFitMode, generateMediaItemId, detectMediaType } from '../../types/mediaPlayer';
 import FilePickerModule from '../../utils/FilePickerModule';
 import HoerweltParentOverview from '../../components/HoerweltParentOverview';
@@ -85,6 +86,7 @@ const TABS: { id: string; label: string; icon: IconName }[] = [
 const PARENT_AREAS = [
   ['time', 'Zeitverwaltung', 'Tagesbudgets, Zusatzzeit, Sperren und Wochenpläne'],
   ['apps', 'Apps und Freigaben', 'Erlaubte Apps und Sichtbarkeit auf der Startseite'],
+  ['family', 'Familienkommunikation', 'Microsoft Teams und beaufsichtigte Telefonzeit'],
   ['design', 'Design und Startseite', 'Vorschau, App-Anordnung und Hintergrund'],
   ['device', 'Gerätefunktionen', 'Display, Gerätestatus und Wartung'],
   ['media', 'Mediensteuerung', 'Aktive Mediensitzung und Hörzeitwarnungen'],
@@ -2018,6 +2020,14 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
           <HoerweltParentOverview apps={managedApps} onBonus={() => setActiveTab('bonus')} appDetails onEditApp={setPolicyApp}/>
           {shortcuts([['design', 'App-Reihenfolge und Seiten', 'Im Designeditor bearbeiten']])}
         </View>;
+      case 'family': return <HoerweltFamilySection apps={managedApps} isAuthorized={canEdit}
+        onTeamsChange={next => setManagedApps(previous => {
+          const index = previous.findIndex(app => app.packageName === TEAMS_PACKAGE);
+          if (!next) return previous.filter(app => app.packageName !== TEAMS_PACKAGE);
+          if (index < 0) return [...previous, next];
+          return previous.map((app, i) => i === index ? next : app);
+        })}
+        openPolicy={area => {setPolicyPackage(TEAMS_PACKAGE); setActiveTab(area);}}/>;
       case 'design': return <HoerweltDesignEditor apps={managedApps} isAuthorized={canEdit}/>;
       case 'device':
         return <View style={{gap: 8}}>{shortcuts([

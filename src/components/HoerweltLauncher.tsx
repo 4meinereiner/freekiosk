@@ -7,7 +7,7 @@ import HoerweltArc from './HoerweltArc';
 import HoerweltWifiStatus from './HoerweltWifiStatus';
 import HoerweltQuickMenu from './HoerweltQuickMenu';
 import AppLauncherModule from '../utils/AppLauncherModule';
-import type {ManagedApp} from '../types/managedApps';
+import {TEAMS_PACKAGE, type ManagedApp} from '../types/managedApps';
 import {appPages, budgetDial, DEFAULT_DESIGN, elapsedLabel, gridMetrics, mediaProgress, opacity,
   remainingLabel, resolveDesign, showOwnClock, timeStatus, wifiStatus, type LauncherSettings, type Palette, type TimeScope, type WifiInfo} from '../hoerwelt/launcherModel';
 import {BUILTIN_PICTURES, readLauncherDesign} from '../hoerwelt/launcherStorage';
@@ -354,7 +354,7 @@ export function LauncherView({data, design, onLaunch, onParents, onQuick, onTran
         {current.apps.map(app => {
           const pkg = app.packageName;
           const scope = appStates.get(pkg);
-          const label = scope?.app || app.displayName || pkg;
+          const label = pkg === TEAMS_PACKAGE ? 'Telefon' : scope?.app || app.displayName || pkg;
           const status = timeStatus(scope);
           const remaining = scope?.combined_remaining_seconds;
           const active = playing.has(pkg);
@@ -366,7 +366,11 @@ export function LauncherView({data, design, onLaunch, onParents, onQuick, onTran
             style={[styles.tile, {width: metrics.tileWidth, minHeight: metrics.tileHeight},
               appearance.tiles !== 'free' && {backgroundColor: opacity(colors.card, appearance.tiles === 'soft' ? 0.35 : appearance.opacity)}]}>
             <View style={[styles.iconFrame, {borderColor: active ? colors.accent : 'transparent'}]}>
-              <AppPicture uri={status.blocked ? mutedIcons[pkg] || icons[pkg] : icons[pkg]} label={label} size={appearance.icon} colors={colors} muted={status.blocked}/>
+              {pkg === TEAMS_PACKAGE ? <View style={[styles.fallback, {width: appearance.icon, height: appearance.icon}]}>
+                <Icon name="phone" size={Math.round(appearance.icon * 0.7)} color={status.blocked ? colors.muted : colors.accent}/>
+              </View> : <AppPicture uri={status.blocked ? mutedIcons[pkg] || icons[pkg] : icons[pkg]} label={label}
+                size={appearance.icon} colors={colors} muted={status.blocked}/>}
+
               {status.blocked ? <View style={[styles.lock, {backgroundColor: colors.background}]}>
                 <Icon name="lock" size={13} color={colors.muted}/>
               </View> : active && <Equalizer animate={data.animate} color={colors.accent}/>}

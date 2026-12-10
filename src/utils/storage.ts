@@ -8,7 +8,7 @@ import {
   DEFAULT_DASHBOARD_ICON_SIZE,
   parseDashboardIconSize,
 } from '../types/dashboard';
-import { ManagedApp } from '../types/managedApps';
+import { ManagedApp, TEAMS_PACKAGE } from '../types/managedApps';
 import { MediaItem, MediaFitMode } from '../types/mediaPlayer';
 import { saveSecureApiKey, getSecureApiKey, clearSecureApiKey, clearSecureMqttPassword } from './secureStorage';
 
@@ -1125,6 +1125,24 @@ export const StorageService = {
     } catch (error) {
       console.error('Error saving managed apps:', error);
     }
+  },
+
+  // Update only the Teams entry and fail on an unreadable list rather than discarding other apps.
+  saveFamilyApp: async (app?: ManagedApp): Promise<void> => {
+    const raw = await AsyncStorage.getItem(KEYS.MANAGED_APPS);
+    const apps: ManagedApp[] = raw === null ? [] : JSON.parse(raw);
+    if (!Array.isArray(apps) || apps.some(item => !item || typeof item.packageName !== 'string')) {
+      throw new Error('Die vorhandene App-Liste ist nicht lesbar.');
+    }
+    const index = apps.findIndex(item => item.packageName === TEAMS_PACKAGE);
+    if (!app) {
+      await AsyncStorage.setItem(KEYS.MANAGED_APPS, JSON.stringify(apps.filter(item => item.packageName !== TEAMS_PACKAGE)));
+      return;
+    }
+    if (app.packageName !== TEAMS_PACKAGE) throw new Error('Ungültiges Teams-Paket.');
+    if (index < 0) apps.push(app);
+    else apps[index] = app;
+    await AsyncStorage.setItem(KEYS.MANAGED_APPS, JSON.stringify(apps));
   },
 
   getManagedApps: async (): Promise<ManagedApp[]> => {

@@ -17,7 +17,7 @@ import {
   Alert,
   ActivityIndicator,
 } from 'react-native';
-import { ManagedApp, createManagedApp, isValidPackageName } from '../../types/managedApps';
+import { ManagedApp, createManagedApp, isValidPackageName, TEAMS_PACKAGE } from '../../types/managedApps';
 import AppLauncherModule, { AppInfoAll } from '../../utils/AppLauncherModule';
 import { Colors, Spacing, Typography } from '../../theme';
 import Icon from '../Icon';
@@ -48,7 +48,7 @@ const ManagedAppsSection: React.FC<ManagedAppsSectionProps> = ({
       // Use getAllInstalledApps to include non-UI packages (fixes #112)
       const apps = await AppLauncherModule.getAllInstalledApps();
       // Filter out apps already in managed list
-      const existingPackages = new Set(managedApps.map(a => a.packageName));
+      const existingPackages = new Set([...managedApps.map(a => a.packageName), TEAMS_PACKAGE]);
       const filtered = apps.filter(a => !existingPackages.has(a.packageName));
       setAllApps(filtered);
       setShowAppPicker(true);
@@ -184,7 +184,7 @@ const ManagedAppsSection: React.FC<ManagedAppsSectionProps> = ({
           </Text>
         </View>
       ) : (
-        managedApps.map(renderManagedApp)
+        managedApps.filter(app => app.packageName !== TEAMS_PACKAGE).map(renderManagedApp)
       )}
 
       {/* Add app button */}

@@ -81,3 +81,23 @@ test('shared renderer shows confirmed media but preview has no launch or transpo
   expect(quick).not.toHaveBeenCalled();
   await act(async () => {renderer.unmount();});
 });
+
+test('Teams appears as a phone tile and cannot launch without parent supervision', async () => {
+  const pkg = 'com.microsoft.teams';
+  const launch = jest.fn();
+  const notice = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  NativeModules.MqttModule = {hoerweltLauncherState: jest.fn().mockResolvedValue(JSON.stringify({
+    apps: [{package: pkg, app: 'Microsoft Teams', combined_block_reasons: ['teams_supervision_required']}],
+  }))};
+  let view!: ReactTestRenderer.ReactTestRenderer;
+  try {
+    await act(async () => { view = ReactTestRenderer.create(<HoerweltLauncher
+      apps={[createManagedApp(pkg, 'Teams')]} onLaunch={launch} onParents={jest.fn()}/>); });
+    const tile = view.root.findAllByProps({accessibilityLabel: 'Telefon, Telefon nur mit Elternfreigabe'})
+      .find(node => typeof node.props.onPress === 'function');
+    expect(tile).toBeDefined();
+    await act(async () => tile?.props.onPress());
+    expect(launch).not.toHaveBeenCalled();
+    expect(notice).toHaveBeenCalledWith('Diese App ist gerade nicht verfügbar', 'Telefon nur mit Elternfreigabe');
+  } finally { if (view) await act(async () => view.unmount()); notice.mockRestore(); }
+});

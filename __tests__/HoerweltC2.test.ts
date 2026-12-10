@@ -5,7 +5,7 @@ test('displays the native effective budget and the fraction left after a bonus',
   expect(budgetDial({remaining_seconds: 900, effective_budget_seconds: 900}).fraction).toBe(1);
   expect(budgetDial({remaining_seconds: 450, effective_budget_seconds: 900}).fraction).toBe(0.5);
   expect(budgetDial({remaining_seconds: 0, effective_budget_seconds: 900}).fraction).toBe(0);
-  expect(budgetDial({remaining_seconds: null, effective_budget_seconds: null})).toMatchObject({unlimited: true, fraction: 1});
+  expect(budgetDial({remaining_seconds: null, effective_budget_seconds: null})).toMatchObject({unlimited: true, fraction: 0});
   expect(budgetDial(undefined)).toMatchObject({unlimited: false, remaining: undefined, total: undefined});
 });
 test('uses only supplied position and duration, including unknown and long media', () => {

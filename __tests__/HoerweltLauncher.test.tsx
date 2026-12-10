@@ -7,6 +7,7 @@ import {createManagedApp} from '../src/types/managedApps';
 
 jest.mock('react-native-safe-area-context', () => ({SafeAreaProvider: 'SafeAreaProvider', SafeAreaView: 'SafeAreaView'}));
 jest.mock('../src/components/HoerweltQuickMenu', () => 'HoerweltQuickMenu');
+jest.mock('../src/components/HoerweltArc', () => 'HoerweltArc');
 jest.mock('../src/components/Icon', () => 'Icon');
 jest.mock('../src/utils/AppLauncherModule', () => ({
   getAppIcon: jest.fn().mockRejectedValue(new Error('no icon')),
@@ -50,11 +51,11 @@ test('blocked tile gives a reason without launching an app', async () => {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await act(async () => {renderer = ReactTestRenderer.create(<HoerweltLauncher apps={[createManagedApp(pkg, 'Spiel')]}
     onLaunch={launch} onParents={jest.fn()}/>);});
-  const tile = renderer.root.findAllByProps({accessibilityLabel: 'Spiel, Gesperrt'})
+  const tile = renderer.root.findAllByProps({accessibilityLabel: 'Spiel, Manuell gesperrt'})
     .find(node => typeof node.props.onPress === 'function');
   expect(tile).toBeDefined();
   await act(async () => tile?.props.onPress());
-  expect(alert).toHaveBeenCalledWith('Diese App ist gerade nicht verfügbar', 'Gesperrt');
+  expect(alert).toHaveBeenCalledWith('Diese App ist gerade nicht verfügbar', 'Manuell gesperrt');
   expect(launch).not.toHaveBeenCalled();
   await act(async () => {renderer.unmount();});
   alert.mockRestore();
@@ -69,7 +70,7 @@ test('shared renderer shows confirmed media but preview has no launch or transpo
   await act(async () => {renderer = ReactTestRenderer.create(<LauncherView design={DEFAULT_DESIGN} data={{
     design: DEFAULT_DESIGN, state: {device: {}, screen: {}, apps: [{package: pkg}], playing_packages: [pkg],
       player: {package: pkg, app: 'Voice', playback: 'playing', title: 'Hörbuch', transport: 'pause'}},
-    info: null, time: new Date(), icons: {}, mutedIcons: {}, animate: false, visible: [createManagedApp(pkg, 'Voice')],
+    info: null, wifi: null, setWifi: jest.fn(), windowFocused: true, screenAwake: true, time: new Date(), icons: {}, mutedIcons: {}, animate: false, visible: [createManagedApp(pkg, 'Voice')],
   }}/>);});
   const pressable = (label: string) => renderer.root.findAllByProps({accessibilityLabel: label})
     .find(node => typeof node.props.onPress === 'function');

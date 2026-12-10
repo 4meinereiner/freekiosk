@@ -101,12 +101,38 @@ export function mediaProgress(position: unknown, duration: unknown) {
   return {current, total, remaining: current !== null && total !== null ? total - current : null,
     fraction: current !== null && total !== null ? current / total : null};
 }
+/** Display native seconds precisely below an hour, and use hours/minutes above it. */
+export function remainingLabel(seconds: number) {
+  const whole = Math.max(0, Math.floor(seconds));
+  if (whole === 0) return '0:00';
+  if (whole >= 3600) return [Math.floor(whole / 3600) + ' Std.',
+    Math.floor(whole / 60) % 60 ? Math.floor(whole / 60) % 60 + ' Min.' : ''].filter(Boolean).join(' ');
+  return elapsedLabel(whole * 1000, true);
+}
+
 export function budgetDial(scope?: TimeScope) {
-  const remaining = scope?.remaining_seconds;
-  const total = scope?.effective_budget_seconds;
+  const hasDaily = scope?.daily_remaining_seconds !== undefined;
+  const rawRemaining = hasDaily ? scope?.daily_remaining_seconds : scope?.remaining_seconds;
+  const remaining = typeof rawRemaining === 'number' && Number.isFinite(rawRemaining) ? Math.max(0, rawRemaining)
+    : rawRemaining === null ? null : undefined;
+  const rawTotal = scope?.effective_budget_seconds;
+  const total = typeof rawTotal === 'number' && Number.isFinite(rawTotal) && rawTotal > 0 ? rawTotal : undefined;
   const unlimited = remaining === null;
-  return {remaining, total, unlimited, fraction: unlimited ? 1 :
-    typeof remaining === 'number' && typeof total === 'number' && total > 0 ? Math.max(0, Math.min(1, remaining / total)) : 0};
+  const fraction = typeof remaining === 'number' && total !== undefined ? Math.min(1, remaining / total) : 0;
+  const warning = typeof remaining === 'number' && total !== undefined && remaining > 0 &&
+    remaining <= Math.min(60, total / 4);
+  return {remaining, total, unlimited, fraction, warning};
+}
+export function showOwnClock(statusBar: boolean | null | undefined, windowFocused: boolean) {
+  return statusBar === false && windowFocused;
+}
+
+export type WifiInfo = {isEnabled?: boolean; isConnected?: boolean};
+export function wifiStatus(info?: WifiInfo | null) {
+  if (info?.isEnabled === false) return {icon: 'wifi-off', label: 'WLAN aus'} as const;
+  if (info?.isEnabled === true && info.isConnected === true) return {icon: 'wifi', label: 'WLAN verbunden'} as const;
+  if (info?.isEnabled === true && info.isConnected === false) return {icon: 'wifi-alert', label: 'WLAN an, ohne Verbindung'} as const;
+  return {icon: 'wifi-strength-outline', label: 'WLAN-Status unbekannt', unknown: true} as const;
 }
 const paletteKeys = Object.keys(BUILTIN_PALETTES.space) as (keyof Palette)[];
 
@@ -188,24 +214,25 @@ export type TimeScope = {
   category?: 'hearing' | 'screen' | 'exempt'; package?: string; app?: string;
   remaining_seconds?: number | null; combined_remaining_seconds?: number | null;
   block_reasons?: string[]; combined_block_reasons?: string[];
+  daily_remaining_seconds?: number | null;
   effective_budget_seconds?: number | null; limits_enabled?: boolean;
   used_seconds?: number; limit_minutes?: number; version_stamp?: string;
 };
 export function timeStatus(scope: TimeScope | undefined, app = true) {
   const reasons = (app ? scope?.combined_block_reasons : scope?.block_reasons) ?? [];
   const remaining = app ? scope?.combined_remaining_seconds : scope?.remaining_seconds;
-  if (reasons.some(reason => reason.endsWith('manual'))) return {label: 'Gesperrt', blocked: true};
+  if (reasons.some(reason => reason.endsWith('manual'))) return {label: 'Manuell gesperrt', blocked: true};
   if (reasons.some(reason => reason.endsWith('schedule'))) return {label: 'Außerhalb der Nutzungszeit', blocked: true};
   if (reasons.some(reason => reason.endsWith('access_required'))) return {label: 'Überwachung fehlt', blocked: true};
   if (remaining === 0 || reasons.some(reason => reason.endsWith('daily_limit'))) {
-    const label = reasons.includes('app_daily_limit') ? 'App-Zeit aufgebraucht' :
+    const label = reasons.includes('app_daily_limit') ? 'Individuelles App-Limit erreicht' :
       reasons.includes('screen_daily_limit') ? 'Bildschirmzeit aufgebraucht' :
         reasons.includes('hearing_daily_limit') ? 'Hörzeit aufgebraucht' : 'Keine Zeit mehr';
     return {label, blocked: true};
   }
   if (remaining === null) return {label: scope?.category === 'exempt' ? 'Ausgenommen' : 'Unbegrenzt', blocked: false};
   if (typeof remaining === 'number' && remaining > 0) return {
-    label: remaining < 60 ? 'Unter 1 Min.' : 'Noch ' + Math.floor(remaining / 60) + ' Min.', blocked: false,
+    label: 'Noch ' + remainingLabel(remaining), blocked: false,
   };
   return {label: 'Zeitstatus unbekannt', blocked: false};
 }

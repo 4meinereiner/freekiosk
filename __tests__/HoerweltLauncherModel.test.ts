@@ -20,7 +20,7 @@ test('keeps zero or one app on Start and paginates without stale blank pages', (
 });
 test('formats only native remaining values, including exclusion and block reasons', () => {
   expect(timeStatus({remaining_seconds: 99, combined_remaining_seconds: 300}).label).toBe('Noch 5 Min.');
-  expect(timeStatus({combined_remaining_seconds: 15}).label).toBe('Unter 1 Min.');
+  expect(timeStatus({combined_remaining_seconds: 15}).label).toBe('Noch 15 Sek.');
   expect(timeStatus({combined_remaining_seconds: null, category: 'exempt'}).label).toBe('Ausgenommen');
   expect(timeStatus({combined_remaining_seconds: null}).label).toBe('Unbegrenzt');
   expect(timeStatus({combined_remaining_seconds: 0, combined_block_reasons: ['screen_daily_limit']}))

@@ -1,21 +1,23 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {Alert, Animated, AppState, Image, NativeModules, PanResponder, Pressable, ScrollView,
+import {Alert, Animated, AppState, DeviceEventEmitter, Image, NativeModules, PanResponder, Pressable, ScrollView,
   StyleSheet, Text, View, useWindowDimensions} from 'react-native';
 import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import Icon from './Icon';
+import HoerweltArc from './HoerweltArc';
+import HoerweltWifiStatus from './HoerweltWifiStatus';
 import HoerweltQuickMenu from './HoerweltQuickMenu';
 import AppLauncherModule from '../utils/AppLauncherModule';
 import type {ManagedApp} from '../types/managedApps';
 import {appPages, budgetDial, DEFAULT_DESIGN, elapsedLabel, gridMetrics, mediaProgress, opacity,
-  resolveDesign, timeStatus, type LauncherSettings, type Palette, type TimeScope} from '../hoerwelt/launcherModel';
+  remainingLabel, resolveDesign, showOwnClock, timeStatus, wifiStatus, type LauncherSettings, type Palette, type TimeScope, type WifiInfo} from '../hoerwelt/launcherModel';
 import {BUILTIN_PICTURES, readLauncherDesign} from '../hoerwelt/launcherStorage';
 
 type Player = {package: string; app: string; title?: string | null; subtitle?: string | null; cover?: string | null;
   playback?: string; estimated_position_ms?: number | null; position_ms?: number | null; duration_ms?: number | null; transport?: 'play' | 'pause' | null};
 type LauncherState = {device: TimeScope; screen: TimeScope; apps: TimeScope[]; playing_packages?: string[];
   player?: Player | null; status_bar_visible?: boolean | null; screen_interactive?: boolean;
-  lock_task_active?: boolean; device_owner?: boolean};
-type DeviceInfo = {battery?: {level: number; isCharging: boolean}; wifi?: {isConnected: boolean}};
+  hearing_feedback?: string | null; lock_task_active?: boolean; device_owner?: boolean};
+type DeviceInfo = {battery?: {level: number; isCharging: boolean}; wifi?: WifiInfo};
 type Actions = {onLaunch: (pkg: string) => void; onParents: () => void};
 type Props = Actions & {apps: ManagedApp[]; focused?: boolean};
 const dateFormat = new Intl.DateTimeFormat('de-DE', {weekday: 'long', day: 'numeric', month: 'long'});
@@ -29,6 +31,9 @@ export function useLauncherData(apps: ManagedApp[], focused: boolean, readDesign
   const [info, setInfo] = useState<DeviceInfo | null>(null);
   const [time, setTime] = useState(new Date());
   const [active, setActive] = useState(AppState.currentState !== 'background');
+  const [windowFocused, setWindowFocused] = useState(true);
+  const [screenAwake, setScreenAwake] = useState(true);
+  const [wifi, setWifi] = useState<WifiInfo | null>(null);
   const [icons, setIcons] = useState<Record<string, string>>({});
   const visible = useMemo(() => apps.filter(app => app.showOnHomeScreen &&
     (installed === null || installed.some(s => s.package === app.packageName))), [apps, installed]);
@@ -36,23 +41,34 @@ export function useLauncherData(apps: ManagedApp[], focused: boolean, readDesign
     if (!focused) return;
     let alive = true;
     let pending = false;
+    let screenOn = true;
+    let focusEpoch = 0;
     const poll = async () => {
-      if (!alive || pending || AppState.currentState === 'background') return;
+      if (!alive || pending || !screenOn || AppState.currentState === 'background') return;
       pending = true;
+      const epoch = focusEpoch;
       setTime(new Date());
       try {
-        const [snapshot, device] = await Promise.allSettled([
+        const [snapshot, device, wireless] = await Promise.allSettled([
           Promise.resolve().then(() => NativeModules.MqttModule.hoerweltLauncherState()),
           Promise.resolve().then(() => NativeModules.SystemInfoModule.getSystemInfo()),
+          Promise.resolve().then(() => NativeModules.WifiControlModule.getWifiInfo()),
         ]);
-        if (!alive) return;
+        if (!alive || !screenOn || epoch !== focusEpoch) return;
         if (snapshot.status === 'fulfilled') {
           const next = JSON.parse(snapshot.value) as LauncherState;
           if (readDesign) launcherStatusBar = next.status_bar_visible;
           else if (launcherStatusBar !== undefined) next.status_bar_visible = launcherStatusBar;
           setInstalled(next.apps);
           setState(next);
+          if (next.screen_interactive === false) {
+            screenOn = false;
+            setScreenAwake(false);
+          } else if (next.screen_interactive === true) {
+            setScreenAwake(true);
+          }
         } else setState(null);
+        setWifi(wireless.status === 'fulfilled' ? wireless.value : null);
         setInfo(device.status === 'fulfilled' ? device.value : null);
       } catch {
         if (alive) setState(null);
@@ -61,12 +77,35 @@ export function useLauncherData(apps: ManagedApp[], focused: boolean, readDesign
     const load = () => {if (readDesign) void readLauncherDesign().then(result => {if (alive) setDesign(result);}).catch(() => {});};
     const subscription = AppState.addEventListener('change', status => {
       setActive(status === 'active');
-      if (status === 'active') {load(); void poll();}
+      if (status === 'active') {screenOn = true; load(); void poll();}
+    });
+    const setHost = (visible: boolean) => {
+      if (readDesign) NativeModules.MqttModule?.hoerweltLauncherVisible?.(visible);
+    };
+    setHost(true);
+    const blur = AppState.addEventListener('blur', () => {focusEpoch++; setWindowFocused(false);});
+    const focus = AppState.addEventListener('focus', () => {
+      focusEpoch++;
+      screenOn = true;
+      setState(previous => previous ? {...previous, status_bar_visible: null} : previous);
+      setWindowFocused(true);
+      void poll();
+    });
+    const display = DeviceEventEmitter.addListener('onScreenStateChanged', (isOn: boolean) => {
+      focusEpoch++;
+      screenOn = isOn;
+      setScreenAwake(isOn);
+      if (isOn) void poll();
     });
     load();
     void poll();
-    const timer = setInterval(poll, 1800);
-    return () => {alive = false; clearInterval(timer); subscription.remove();};
+    const timer = setInterval(poll, 1000);
+    return () => {
+      alive = false;
+      setHost(false);
+      clearInterval(timer);
+      subscription.remove(); blur.remove(); focus.remove(); display.remove();
+    };
   }, [focused, readDesign]);
 
   const identity = JSON.stringify(visible.map(app => [app.packageName,
@@ -96,7 +135,8 @@ export function useLauncherData(apps: ManagedApp[], focused: boolean, readDesign
     }
     return () => {alive = false;};
   }, [focused, mutedIdentity]);
-  return {design, state, info, time, icons, mutedIcons, visible, animate: focused && active && state?.screen_interactive === true};
+  return {design, state, info, wifi, setWifi, windowFocused, screenAwake, time, icons, mutedIcons, visible,
+    animate: focused && active && windowFocused && screenAwake && state?.screen_interactive === true};
 }
 
 type Data = ReturnType<typeof useLauncherData>;
@@ -104,7 +144,7 @@ export default function HoerweltLauncher({apps, focused = true, onLaunch, onPare
   const data = useLauncherData(apps, focused, true);
   const [quick, setQuick] = useState(false);
   const [sending, setSending] = useState(false);
-  useEffect(() => {if (!focused) setQuick(false);}, [focused]);
+  useEffect(() => {if (!focused || !data.screenAwake) setQuick(false);}, [focused, data.screenAwake]);
   const launch = (pkg: string) => {
     const status = timeStatus(data.state?.apps.find(app => app.package === pkg));
     if (status.blocked) Alert.alert('Diese App ist gerade nicht verfügbar', status.label);
@@ -125,7 +165,7 @@ export default function HoerweltLauncher({apps, focused = true, onLaunch, onPare
         <LauncherView data={data} design={data.design} onLaunch={launch} onParents={onParents} onQuick={() => setQuick(true)}
           onTransport={transport} sending={sending}/>
       </View>
-      {quick && focused && <HoerweltQuickMenu colors={resolveDesign(data.design).colors} onClose={() => setQuick(false)}/>}
+      {quick && focused && data.screenAwake && <HoerweltQuickMenu colors={resolveDesign(data.design).colors} wifiChange={data.setWifi} battery={data.info?.battery?.level} onClose={() => setQuick(false)}/>}
     </SafeAreaView>
   </SafeAreaProvider>;
 }
@@ -156,31 +196,27 @@ function Equalizer({animate, color}: {animate: boolean; color: string}) {
       transform: [{scaleY: progress.interpolate({inputRange: [0, 1], outputRange: [low, 1.15 - low / 2]})}]}}/>)}</View>;
 }
 
-function BudgetRing({scope, label, ink, colors, size}: {scope?: TimeScope; label: string; ink: string; colors: Palette; size: number}) {
+export function BudgetRing({scope, label, ink, colors, size}: {scope?: TimeScope; label: string; ink: string; colors: Palette; size: number}) {
   const dial = budgetDial(scope);
-  const state = timeStatus(scope, false);
-  const remain = dial.remaining;
-  const fraction = dial.fraction;
-  const color = typeof remain === 'number' && remain > 0 && remain < 300 ? colors.blocked : ink;
-  const value = typeof remain === 'number' ? (remain < 60 ? remain : Math.floor(remain / 60)) : dial.unlimited ? '∞' : '–';
-  const unit = typeof remain === 'number' ? (remain < 60 ? 'Sek.' : 'Min.') : '';
-  const shape = {width: size, height: size, borderRadius: size / 2, borderWidth: 6};
-  return <View style={styles.budget} accessible accessibilityLabel={label + ', ' + state.label}>
+  const policy = timeStatus(scope, false);
+  const value = typeof dial.remaining === 'number' ? remainingLabel(dial.remaining) : dial.unlimited ? '∞' : '–';
+  const singleUnit = /^(\d+) (Std\.|Min\.|Sek\.)$/.exec(value);
+  const notice = policy.blocked ? policy.label : dial.warning ? 'Bald aufgebraucht' : '';
+  const total = dial.total !== undefined ? 'von ' + remainingLabel(dial.total) : dial.unlimited ? 'Unbegrenzt' : 'Zeitstatus unbekannt';
+  return <View style={styles.budget} accessible accessibilityLabel={[label, value, total, notice].filter(Boolean).join(', ')}>
     <Text style={[styles.budgetLabel, {color: colors.text}]}>{label}</Text>
     <View style={[styles.dial, {width: size, height: size}]}>
-      <View style={[shape, styles.arc, {borderColor: opacity(ink, 0.22)}]}/>
-      {[0, 1].map(half => <View key={half} style={{position: 'absolute', overflow: 'hidden', top: 0,
-        left: half === 0 ? size / 2 : 0, width: size / 2, height: size}}>
-        <View style={[shape, styles.arc, {left: half === 0 ? -size / 2 : 0, borderColor: 'transparent',
-          borderTopColor: color, borderRightColor: color, transform: [{rotate: (Math.min(180, Math.max(0, fraction * 360 - half * 180)) - 135) + 'deg'}]}]}/>
-      </View>)}
-      <Text allowFontScaling={false} style={[styles.dialValue, {color: colors.text}]}>{value}</Text>
-      {!!unit && <Text allowFontScaling={false} style={{color: colors.muted, fontSize: 11}}>{unit}</Text>}
+      <View style={[StyleSheet.absoluteFill, {borderWidth: 5, borderRadius: size / 2,
+        borderColor: opacity(colors.muted, dial.unlimited ? 0.75 : 0.34)}]}/>
+      {HoerweltArc && dial.fraction > 0 && <HoerweltArc testID="budget-colored-arc"
+        style={StyleSheet.absoluteFill} fraction={dial.fraction} ink={ink}/>}
+      <Text allowFontScaling={false} style={[styles.dialValue, {color: colors.text}, !singleUnit && value.length >= 6 && styles.dialLongValue]}>
+        {singleUnit?.[1] ?? value.replace(/ (?!Std\.|Min\.|Sek\.)/g, '\n')}
+      </Text>
+      {singleUnit && <Text allowFontScaling={false} style={{color: colors.muted, fontSize: 11}}>{singleUnit[2]}</Text>}
     </View>
-    <Text style={[styles.dialLabel, {color: colors.muted}]}>
-      {typeof dial.total === 'number' ? 'von ' + elapsedLabel(dial.total * 1000, true) : dial.unlimited ? 'Unbegrenzt' : 'Zeitstatus unbekannt'}
-    </Text>
-    {state.blocked && <Text style={[styles.dialLabel, {color: colors.blocked}]}>{state.label}</Text>}
+    <Text numberOfLines={1} style={[styles.dialLabel, {color: colors.muted}]}>{total}</Text>
+    <Text numberOfLines={1} style={[styles.notice, {color: colors.muted}]}>{notice || ' '}</Text>
   </View>;
 }
 
@@ -194,7 +230,7 @@ export function LauncherView({data, design, onLaunch, onParents, onQuick, onTran
   const [page, setPage] = useState(0);
   const [imageExtent, setImageExtent] = useState<{key: string; ratio: number} | null>(null);
   const [missingBackground, setMissingBackground] = useState<string | null>(null);
-  const {state, info, time, icons, mutedIcons, visible} = data;
+  const {state, wifi, windowFocused, time, icons, mutedIcons, visible} = data;
   const {colors, appearance, background} = resolveDesign(design);
   const width = dimensions.width || window.width;
   const height = dimensions.height || window.height;
@@ -220,7 +256,8 @@ export function LauncherView({data, design, onLaunch, onParents, onQuick, onTran
       if (Math.abs(gesture.dx) >= 44) setPage(value => Math.max(0, Math.min(maxPage.current, value + (gesture.dx < 0 ? 1 : -1))));
     },
   }), []);
-  const ownStatus = state?.status_bar_visible === false;
+  const ownStatus = showOwnClock(state?.status_bar_visible, windowFocused);
+  const wireless = wifiStatus(wifi);
   const surface = {backgroundColor: opacity(colors.card, appearance.opacity), borderColor: opacity(colors.muted, 0.25)};
   const sourceRatio = imageExtent?.key === pictureKey ? imageExtent.ratio : width / Math.max(1, height);
   const imageWidth = Math.max(width, height * sourceRatio) * appearance.zoom;
@@ -248,15 +285,10 @@ export function LauncherView({data, design, onLaunch, onParents, onQuick, onTran
         <Text style={[styles.date, {color: colors.muted}]}>{dateFormat.format(time)}</Text>
       </View>}
       <View style={styles.chromeRight}>
-        {ownStatus && <View style={styles.deviceStatus} accessible accessibilityLabel={typeof info?.battery?.level === 'number' && info.battery.level >= 0 ?
-          'Akku ' + info.battery.level + ' Prozent' + (info.battery.isCharging ? ', lädt' : '') : 'Akkustand unbekannt'}>
-          <Icon name={info?.battery?.isCharging ? 'battery-charging' : 'battery'} size={17} color={colors.muted}/>
-          <Text style={[styles.statusText, {color: colors.muted}]}>{typeof info?.battery?.level === 'number' ? info.battery.level + ' %' : '–'}</Text>
-        </View>}
         <Pressable onPress={onQuick} accessibilityRole="button" accessibilityLabel="WLAN"
-          accessibilityHint={info?.wifi?.isConnected ? 'Verbunden · öffnet Schnelleinstellungen' : 'Öffnet Schnelleinstellungen'}
+          accessibilityHint={wireless.label + ' · öffnet Schnelleinstellungen'}
           style={styles.shortcut}>
-          <Icon name="wifi" size={17} color={info?.wifi?.isConnected ? colors.accent : colors.muted}/>
+          <HoerweltWifiStatus info={wifi} size={19} color={colors.text}/>
           <Icon name="tune-variant" size={18} color={colors.text}/>
         </Pressable>
       </View>
@@ -275,6 +307,9 @@ export function LauncherView({data, design, onLaunch, onParents, onQuick, onTran
           <View style={{width: StyleSheet.hairlineWidth, backgroundColor: opacity(colors.muted, 0.3)}}/>
           <BudgetRing size={compact ? 65 : 75} scope={state?.screen} label="Bildschirmzeit" ink={colors.screen} colors={colors}/>
         </View>
+        <Text testID="launcher-hearing-feedback" numberOfLines={1} style={[styles.feedback, {color: colors.text}]}>
+          {state?.hearing_feedback || ' '}
+        </Text>
         {selected === 0 && player && <View style={[styles.card, surface]}>
           <View style={styles.cardHeader}>
             <Text style={[styles.eyebrow, {color: colors.accent}]}>Weiterhören</Text>
@@ -291,7 +326,12 @@ export function LauncherView({data, design, onLaunch, onParents, onQuick, onTran
                   {[player.title ? player.app : '', player.subtitle].filter(Boolean).join(' · ')}
                 </Text>}
                 {progress.remaining !== null && <Text style={{fontSize: 12, color: colors.accent}}>
-                  Rest der Medieneinheit: {elapsedLabel(progress.remaining, true)}
+                  {(() => {
+                    const unit = /^(kapitel|chapter)\s+\d/i.test(player.subtitle ?? '') ? 'Kapitel: ' :
+                      /^(folge|episode)\s+\d/i.test(player.subtitle ?? '') ? 'Folge: ' : '';
+                    return unit ? unit + 'noch ' + remainingLabel(Math.ceil(progress.remaining! / 1000)) :
+                      'Noch ' + remainingLabel(Math.ceil(progress.remaining! / 1000));
+                  })()}
                 </Text>}
               </View>
             </Pressable>
@@ -319,7 +359,7 @@ export function LauncherView({data, design, onLaunch, onParents, onQuick, onTran
           const remaining = scope?.combined_remaining_seconds;
           const active = playing.has(pkg);
           const brief = status.blocked ? 'Gesperrt'
-            : typeof remaining === 'number' && remaining > 0 ? elapsedLabel(remaining * 1000, true).replace(/(Min\.).*/, '$1')
+            : typeof remaining === 'number' && remaining > 0 ? remainingLabel(remaining)
             : status.label.replace('Zeitstatus ', '');
           return <Pressable key={pkg} onPress={() => onLaunch?.(pkg)} accessibilityRole="button"
             accessibilityLabel={label + ', ' + status.label + (active ? ', läuft' : '')}
@@ -367,16 +407,16 @@ const styles = StyleSheet.create({
   clock: {fontWeight: '700', fontSize: 28, fontVariant: ['tabular-nums'], ...textShadow},
   date: {fontSize: 11, textAlign: 'center', ...textShadow},
   chromeRight: {marginLeft: 'auto', alignItems: 'center', justifyContent: 'flex-end', flexDirection: 'row'},
-  deviceStatus: {alignItems: 'center'},
-  statusText: {fontSize: 9, ...textShadow},
   content: {paddingHorizontal: 16, paddingTop: 3, paddingBottom: 4},
   budgets: {flexDirection: 'row', alignItems: 'stretch', borderWidth: 1, borderRadius: 20, paddingVertical: 5, marginBottom: 8},
   budget: {flex: 1, minWidth: 0, alignItems: 'center', gap: 2, paddingHorizontal: 2},
   budgetLabel: {fontWeight: '600', fontSize: 13, textAlign: 'center'},
   dial: {alignItems: 'center', justifyContent: 'center'},
-  arc: {position: 'absolute', top: 0},
   dialValue: {fontWeight: '800', fontSize: 23, fontVariant: ['tabular-nums'], includeFontPadding: false},
+  dialLongValue: {fontSize: 11, lineHeight: 14, textAlign: 'center'},
   dialLabel: {fontSize: 11, textAlign: 'center'},
+  notice: {fontSize: 10, textAlign: 'center'},
+  feedback: {fontSize: 11, textAlign: 'center', marginBottom: 3},
   card: {borderWidth: 1, borderRadius: 20, paddingHorizontal: 11, paddingVertical: 6, gap: 3, marginBottom: 6},
   cardHeader: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6},
   cardBody: {flexDirection: 'row', alignItems: 'center', gap: 7},

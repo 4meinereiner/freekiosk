@@ -192,6 +192,8 @@ export type IconName =
   | 'printer'
   // Connectivity & hardware (emoji replacements)
   | 'wifi'
+  | 'wifi-off'
+  | 'wifi-alert'
   | 'battery'
   | 'battery-charging'
   | 'tune-variant'

@@ -44,6 +44,13 @@ Der gemeinsam genutzte Assist-Pfad kennt nur Restzeit und Pause. Für Durchsage,
 | H1-P11 | A15 zuerst, zweites Gerät nach Freigabe | F1-Pilot weiterhin nur lokal und beaufsichtigt. B1–E-Gates und übrige F1-Tests nach bestehenden Prüflisten. | Offen |
 | H1-P12 | Isoliertes HA | Konfiguration prüfen und Dashboard auf Desktop, Tablet, Smartphone mit tatsächlichen IDs laden. | Offen |
 
-Automatisierte Vertragsprüfungen decken Generator, unterschiedliche Gerätepräfixe, Dashboard-Verweise, nicht-retained Steuerung, Statistikquellen und die Assist-Grenze ab. Native Unit-Tests ergänzen Wochentagsauswahl, Vererbung und Befehlsalter. Die laufende CI ist separat von der manuellen Abnahme zu bewerten.
+Automatisierte Vertragsprüfungen decken Generator, unterschiedliche Gerätepräfixe, Dashboard-Verweise, nicht-retained Steuerung, Statistikquellen und die Assist-Grenze ab. Native Unit-Tests ergänzen Wochentagsauswahl, Vererbung und Befehlsalter. Der [CI-Lauf](https://github.com/4meinereiner/freekiosk/actions/runs/48589260753) ist erfolgreich. `check_config` validiert die erzeugte HA-Konfiguration im offiziellen Container. Die Hin- und Rückrichtung am realen MQTT-Broker, die tatsächlichen Ansagen und die Geräteabnahme bleiben praktisch zu prüfen.
 
 [Installationsanleitung](../home_assistant/h1/README.md)
+
+## Testbuild
+
+- [Code 66 mit SHA-256-Datei](https://github.com/4meinereiner/freekiosk/actions/runs/48589260753/artifacts/16424469100)
+- Paket `com.freekiosk.hoerwelt.v03` und ARM64 geprüft. Bestehendes Signaturzertifikat mit SHA-256 `ef4597f1c2e0be478f0b2348a824db722132927ef79cac4ed5f9ba7b464e8582` bestätigt.
+- APK-SHA-256 `52f61b5ec1c0e27f56e952fbfa42d9db68a7931a01e1e19a0ee29f7c575ececc`
+- Nach Freigabe und Sicherung das ZIP auspacken und zunächst auf dem A15 mit `adb install -r app-release.apk` aktualisieren. Die bestehende Installation für dieses Update behalten. Danach H1-P01 bis H1-P04 mit einer isolierten HA-Instanz durchführen.

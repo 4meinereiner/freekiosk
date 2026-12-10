@@ -270,4 +270,4 @@ Die 26 Hardwarefälle F1-01 bis F1-26 sind im [F1-Abnahmeplan](docs/hoerwelt-f1-
 
 ### Phase H1 · Elternzentrale
 
-H1-P01 bis H1-P12 sind noch offen. Automatisierte Vertrags- und native Unit-Tests laufen getrennt in GitHub Actions. [Testfälle und Voraussetzungen](docs/hoerwelt-h1-elternzentrale.md#praktisches-prüfprogramm)
+H1-P01 bis H1-P12 sind noch offen. [CI](https://github.com/4meinereiner/freekiosk/actions/runs/48589260753) für `387ad56` ist erfolgreich. 13 JavaScript-Suiten mit 71 Tests, 12 HA-Vertragstests, native Android-Release-Unit-Tests und isolierter HA-`check_config` bestanden. APK-Paket, Versionscode 66, ARM64, manifestseitige Kiosk-Komponenten und das bestehende Signaturzertifikat wurden geprüft. Die CI startet keinen produktiven MQTT-Broker und prüft keine realen Geräte. [Testfälle und Voraussetzungen](docs/hoerwelt-h1-elternzentrale.md#praktisches-prüfprogramm)

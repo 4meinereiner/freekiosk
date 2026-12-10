@@ -32,7 +32,7 @@ lovelace:
 
 ## Bedienung
 
-Die Formularwerte sind Entwürfe. Der jeweilige Gerätebereich zeigt seinen bestätigten Stand. Für eine gemeinsame Änderung beide als Empfänger wählen. Das System sendet zwei unabhängige Aufträge und meldet Ablehnungen separat. Maßgeblich sind der Geräteabgleich und die Anzeige des zugehörigen Regelauftrags. Bei Timeout vor einer erneuten Freigabe den Iststand prüfen.
+Die Formularwerte sind Entwürfe. Der jeweilige Gerätebereich zeigt seinen bestätigten Stand. Für eine gemeinsame Änderung beide als Empfänger wählen. Das System sendet zwei unabhängige Aufträge und meldet Ablehnungen separat. Den gewählten Formularwert bis zur zweiten Rückmeldung stehen lassen. Maßgeblich sind der Geräteabgleich und die Anzeige des zugehörigen Regelauftrags. Bei Timeout vor einer erneuten Freigabe den Iststand prüfen.
 
 Unter Wochenplanung einen Quellplan laden, Änderungen vornehmen und speichern. 1 ist Montag und 7 Sonntag. Leere Listen als off eingeben. Ein Fenster über Mitternacht aufteilen. Grenzen, manuelle Sperren und noch wirksame Regeln der anderen Kategorie bzw. App bleiben getrennt. Für einen Ausnahmezeitraum das Enddatum inklusive eingeben. Die Ausnahme kann für heute gesetzt oder mit off beendet werden.
 

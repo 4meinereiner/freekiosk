@@ -4,7 +4,8 @@
 
 - Native lokale Wochentagsbudgets und revisionsgesicherte MQTT-Regelaufträge umgesetzt. Dashboard, Paketerzeugung, Assist und Installation siehe [H1](home_assistant/h1/README.md).
 - Gerätespezifischer Iststand, sichere Phase-E-Durchsagen und der ausschließlich lokale Teams-Pilot bleiben getrennt. [Funktionsmatrix und Abnahme](docs/hoerwelt-h1-elternzentrale.md)
-- Die praktische H1- und F1-Geräteabnahme steht aus. GitHub Actions prüft den signierten Testbuild und die Regressionstests.
+- Die praktische H1- und F1-Geräteabnahme steht aus. [GitHub Actions](https://github.com/4meinereiner/freekiosk/actions/runs/48589260753) meldet 71 JavaScript-Tests, 12 Python-Vertragstests, native Android-Release-Unit-Tests und die isolierte HA-Konfigurationsprüfung als bestanden.
+- Build-Commit `387ad56`. [Signierte ARM64-APK und Prüfsumme](https://github.com/4meinereiner/freekiosk/actions/runs/48589260753/artifacts/16424469100). Paket `com.freekiosk.hoerwelt.v03`, Version `2.0.0-hoerwelt.13-h1` (66). SHA-256 der APK `52f61b5ec1c0e27f56e952fbfa42d9db68a7931a01e1e19a0ee29f7c575ececc`.
 
 ## Phase F1 · Teams-Pilot (Code 65)
 

@@ -10,6 +10,13 @@ Stand 01.12.2026. Ziel: Hörwelt V1.0. Dieses Dokument enthält Sollanforderunge
 
 [Designvorgaben](docs/hoerwelt-c2-designvorgaben.md) · [Geräteabnahme](docs/hoerwelt-c2-geraeteabnahme.md)
 
+### Präzisierung C2.1 · Tagesbudgets und Gerätestatus
+
+- Ein ringförmiger Indikator zeigt die nativen unverbrauchten Tagessekunden relativ zum wirksamen Gesamtbudget. Bei null bleibt nur die neutrale Spur. Zeitplan, manuelle Sperre sowie individuelle Limits erscheinen als Sperrgründe getrennt vom Tagesbudget.
+- Hör- und Bildschirmzeit behalten ihre jeweilige Farbe. Kurze Restzeiten zeigen Minuten und Sekunden, längere Zeiten Stunden und Minuten. Warntexte stützen sich auf bestätigte native Werte.
+- Aktiviertes WLAN mit/ohne Verbindung, ausgeschaltetes WLAN und unbekannter Zustand sind auch ohne Farbe eindeutig unterscheidbar. WLAN-Verbindung allein belegt weder MQTT noch Internetzugang.
+- Die Warnanzeige liegt im Kinderlauncher außerhalb des Kopfbereichs. Externe Apps verwenden weiterhin das nicht bedienbare Warn-Overlay. Ein zweites Akku-Symbol im Kinderkopf ist auszuschließen. Bei sichtbarer oder unbestätigter Android-Leiste bleibt das Datum im Kopf, die Hörwelt-Uhr ist ausgeblendet.
+
 ## Plattform, Identität, Hörzeit
 | ID | Priorität / Phase | Soll / Abnahmekriterien |
 |---|---|---|

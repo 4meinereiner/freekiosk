@@ -1,0 +1,10 @@
+# Hörwelt C2.1 · Gerätecheckliste für Code 64
+
+Der Downloadlink folgt nach erfolgreicher CI-Prüfung.
+
+1. **Update auf Hörwelt 1.** APK über Code 63 installieren. Vorher und nachher Version und Paket, Device Owner, Accessibility und Lock Task per ADB vergleichen. Im selben Schritt Pin, MQTT-Identitäten, Freigaben, Verbräuche, Zusatzzeit, Wochenplan, App-Reihenfolge, eigene Hintergründe und Design abgleichen.
+2. **Hörzeitkreis mit vier Minuten Budget.** Vergleich bei 4:00 / 3:00 / 2:00 / 1:00 / 0:30 / 0:03 / 0:00. Erwartet sind 100 / 75 / 50 / 25 / 12,5 / 1,25 / 0 Prozent ab zwölf Uhr. Bei null darf weder Bogen noch Endpunkt farbig bleiben. Dieselben Grenzfälle für Bildschirmzeit, danach unbegrenzt, unbekannt, Zusatzzeit, manuelle Sperre und Zeitplan getrennt prüfen. Budgetfarbe und Layout dürfen sich dabei nicht verschieben.
+3. **Uhr und Warnung.** Eine echte Hörwarnschwelle bei sichtbarem Launcher und bei sichtbarer externer Medien-App auslösen. Uhr, Datum und Symbole sollen frei bleiben. Sprachwarnung nur einmal. Benachrichtigungsleiste ein- und ausblenden, mit Fokuswechsel und Display aus/an. Auf doppelte Uhr achten. Android-Schnelleinstellungen bleiben gesperrt.
+4. **WLAN und Regler.** WLAN aus, an ohne Verbindung, verbunden ohne Internet und verbunden im Heimnetz prüfen. WLAN-Fähigkeit und MQTT getrennt beobachten. Regler schnell bewegen, Zielwert loslassen, HA gegensteuern, Menü schließen und erneut öffnen. Die Prozentanzeige folgt dem nativen Wert. Keine Bluetooth- oder Ausschaltfunktion im Schnellmenü.
+5. **Kinder- und Elternwelt.** Neun freigegebene Apps mit Standardschrift und große Schrift im Vergleich. Abspielende App, Sperrgrund, Medienrestzeit, Cover-Fallback und App-Reihenfolge prüfen. Entwurf, Vollbild, Speichern, Verwerfen, Import und Offline-Hintergrund vergleichen. Vorschauaktionen dürfen nichts starten.
+6. **Neustart und Durchsagen.** Mit Seiten- und Leiser-Taste ausschalten. Danach Autostart und Erhalt der Einstellungen prüfen. T27 bei Heimnetzzugang ausführen. Abschließend die Schritte auf Hörwelt 2 wiederholen und geräteindividuelle Werte vergleichen.

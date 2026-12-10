@@ -15,6 +15,14 @@ Phasen sind vorgeschlagene Release-Gates, keine zugesagten Termine. Kleine Commi
 
 C2 folgt auf E (Code 62). Der signierte Teststand ist automatisiert geprüft. Die praktische Abnahme beginnt mit Update, PIN, Benachrichtigungen und Kiosk-Grenzen auf Hörwelt 1. Danach folgen Darstellung und Bedienbarkeit, Zeit-, Medien- und Durchsage-Regressionen sowie die Prüfungen auf Hörwelt 2. [Projektstatus](PROJEKTSTATUS.md) · [C2-Gerätecheckliste](docs/hoerwelt-c2-geraeteabnahme.md)
 
+## C2.1 · Korrekturen und Geräteabnahme
+
+Zuerst den [Code-64-Prüfplan](docs/hoerwelt-c21-geraeteabnahme.md) für die beiden Samsung-Geräte abarbeiten. Die Update-Befunde für Code 62 und 63 auf Hörwelt 1 belegen den damaligen Installations- und Kioskstatus. T27 für Phase E und die Zeitgenauigkeit bleiben praktisch offen.
+
+## H1 · Home-Assistant-Elternzentrale
+
+Separates Arbeitspaket für ein zentrales Eltern-Dashboard beider Geräte, globale und individuelle Limits, additive Zusatzzeit-Schaltflächen, Tagesbudgets je Wochentag, separate Hör- und Bildschirmpläne, app-spezifische Wochenpläne, Ferienprofile und Sonderregeln. Bidirektionale Synchronisation nutzt die bestehende Regelgrundlage, die auf dem Gerät auch offline gilt. Der ältere Branch `hoerwelt-ha-preparation` enthält eine separate HA-Vorbereitung und bleibt eigenständig.
+
 ## Einstieg in B1
 
 1. Am GitHub-Stand aus dem [Checkpoint](PROJEKTSTATUS.md) in `MainActivity.kt`, `KioskModule.kt`, `BootLockActivity.kt`, `AppLauncherModule.kt` und dem Manifest nachvollziehen, welche Lock-Task-Features im Kindermodus beim regulären Start, App-Wechsel und Boot gesetzt werden.

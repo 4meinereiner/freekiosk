@@ -1,5 +1,12 @@
 # Hörwelt – Projektstatus und Checkpoint
 
+## Phase C2.1 · Optik und Statuskorrekturen
+
+- **Teststand:** `2.0.0-hoerwelt.11-c2.1`, VersionCode 64, ARM64. TypeScript und 70 JavaScript-Tests in 13 Suiten lokal bestanden. Der signierte CI-Build wird noch geprüft.
+- **Gerätebefund:** Auf Hörwelt 1 wurden Code 62 und 63 nacheinander als Update installiert. Per ADB waren jeweils das Paket `com.freekiosk.hoerwelt.v03`, der passende Versionscode, Device Owner, aktivierter Accessibility-Service und Lock Task `LOCKED` bestätigt. Die Code-63-Fotos zeigen den neuen Launcher mit sieben Apps. Nach erschöpfter Hörzeit war die Medien-App pausiert und die Hör-Apps waren gesperrt. Exakte Zeiten und Durchsagen im Heimnetz sind offen.
+- **Umgesetzt:** Nativer Kreisbogen, getrennte Darstellung von Tagesbudget und Sperrgrund, exakte kurze Restzeiten, vier WLAN-Zustände, Warnung innerhalb des Launchers und überarbeitetes Schnellmenü. Die Android-Leiste bleibt für Benachrichtigungen vorgesehen. Den Akkustand zeigt Hörwelt im Schnellmenü und in der Elternwelt.
+- **Nächster Schritt:** Code 64 zuerst als Update auf Hörwelt 1 testen, insbesondere die Ringmarken, die Statusleiste und die App-Reihenfolge. Danach Prüfung auf Hörwelt 2. [Fehlerliste](docs/hoerwelt-c21-fehlerliste.md) · [Gerätecheckliste](docs/hoerwelt-c21-geraeteabnahme.md)
+
 ## Phase C2 · Kinder- und Elternoberfläche
 
 - **Teststand:** `2.0.0-hoerwelt.10-c2`, VersionCode 63, ARM64, Paket `com.freekiosk.hoerwelt.v03`. [Build-Quellstand `0efb9b5`](https://github.com/4meinereiner/freekiosk/commit/0efb9b5e4bfa44954c6b50db6a0ac2774261d9e9).

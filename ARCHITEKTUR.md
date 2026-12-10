@@ -11,6 +11,14 @@ Stand Baseline `04dca383c87afb242598c7c01b2b3382150dfc9c`. Codepfade aus früher
 | `HoerweltQuickMenu.tsx`, `MqttModule.kt` | Schnellmenü im Launcher-Fenster, bereits vorhandener WLAN-Pfad, gemeinsame native Setter für MQTT und lokale Helligkeit/Medienlautstärke. Bei schnellen Änderungen bleiben nur noch ausstehende aktuelle Werte erhalten. |
 | `HoerweltParentOverview.tsx`, `SettingsScreenNew.tsx` | Zusätzliche Übersicht mit Geräte- und Regelstatus. Bestehende PIN-, Zeit-, Kiosk-, MQTT- und Durchsagepfade bleiben für die Bedienung zuständig. |
 
+## C2.1 · Statusanzeige
+
+- `HoerweltArcPackage.kt` zeichnet den Fortschritt im Android-Canvas von zwölf Uhr im Uhrzeigersinn. Der View zeichnet bei null keinen farbigen Bogen. Der neutrale Hintergrundring kommt aus der gemeinsamen Darstellung.
+- Der Launcher-Snapshot enthält `daily_remaining_seconds` neben `remaining_seconds` und `block_reasons`. Derselbe native Budgetpfad liefert Gesamtbudget und Tagesrest. Die Regelentscheidung bleibt für Starts und Wiedergabe maßgebend. Der MQTT-Vertrag behält seine bestehenden Felder und Bedeutungen.
+- Die Fensterfokussierung des gemeldeten Kinderlaunchers entscheidet zwischen Inline-Warnung und nicht antippbarem externem Overlay unten am Rand. Die bisherige native Sprachwarnung und Phase-E-Audioinstanz bleiben gemeinsam zuständig.
+- `WifiControlModule.getWifiInfo` verbindet beim Lesen WLAN-Funkzustand und vorhandenen WLAN-Transport. Es prüft kein Internet. Der Launcher aktualisiert native Zeitdaten einmal pro Sekunde, solange die Startseite aktiv und das Display an ist. Beim Ausschalten stoppt das Abrufen der Daten.
+- Fensterfokus und ausdrücklich ausgeblendete Statusleisten-Inset-Information erlauben die zentrale Uhr. One UI kann transiente Systemleisten über die App legen. Der Akkustand steht als Text im Schnellmenü und im Elternmodus. Es werden keine Lock-Task- oder Systemleisten-Einstellungen umgestellt.
+
 ## Repository und APK
 - https://github.com/4meinereiner/freekiosk/tree/hoerwelt-instandsetzung
 - https://github.com/4meinereiner/freekiosk/commit/04dca383c87afb242598c7c01b2b3382150dfc9c

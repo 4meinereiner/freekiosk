@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Hörwelt C2.1 · Code 64
+
+- Zeitkreise zeichnen den tatsächlichen nativen Restanteil. Tagesbudget, Warnzustand und Sperrgrund sind getrennt.
+- Vier WLAN-Zustände, größere Regler und genaue Werte im Schnellmenü. Akkustand als Text im Schnellmenü statt eines zweiten Kopf-Symbols.
+- Hörwarnungen innerhalb des Launchers, dezentes externes Overlay und einheitliche Restzeitangaben. Medienkarte und Theme-Vorschau übernehmen die Korrekturen.
+
 ### Hörwelt C2 · Code 63
 
 - Neue Kinderstartseite mit nativen Zeitkreisen, Weiterhören, freien Originalsymbolen und bestätigtem Wiedergabeindikator.

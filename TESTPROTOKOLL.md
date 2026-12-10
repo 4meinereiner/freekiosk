@@ -249,3 +249,15 @@ Für E gezielt prüfen: Ziel 1/2/beide, Text und HA-Spracheingabe, offline/fehle
 | E · T27 | Offen. Durchsagen, Fokus, Abbruch und zulässige Wiederaufnahme. |
 
 [Praktische C2-Gerätecheckliste](docs/hoerwelt-c2-geraeteabnahme.md)
+
+## C2.1 · Dokumentation der Praxisbefunde und Nachprüfung
+
+| Build auf Hörwelt 1 | Dokumentierter Stand |
+|---|---|
+| Code 60 | Der signierte B3/B4-Build und die automatisierten Nachweise sind oben dokumentiert. Diese Runde ergänzt keine bestätigte Geräte-Vollabnahme für Code 60. |
+| Code 61 | Nutzerbericht wie oben dokumentiert. Bei den Fotos von Code 61 und 63 unterscheidet sich die App-Reihenfolge. Eine Ursache ist nicht bestätigt. |
+| Code 62 | Update per Nutzerbericht und ADB bestätigt: Version, Paket, erhaltener Owner, Accessibility aktiv, Lock Task `LOCKED`. E-Audio im Heimnetz weiterhin offen. |
+| Code 63 | Gleicher ADB-Updatebefund. Fotos zeigen mittige Uhr/Datum, zwei Ringe, Weiterhören mit Position/Restzeit, sieben Apps in drei Reihen, Original-Icons, Equalizer, Schlösser und Schnellmenü. Nach erschöpfter Hörzeit war die Medien-App auf einem Foto pausiert und die Hör-Apps gesperrt. Der genaue Umschaltzeitpunkt und neun App-Plätze sind offen. |
+| Code 64 | TypeScript und 70 JavaScript-Tests lokal bestanden. CI und APK-Prüfung folgen. Praktische Abnahme auf beiden Geräten offen. |
+
+[Fehlerliste und Ursachen](docs/hoerwelt-c21-fehlerliste.md) · [Gerätecheckliste](docs/hoerwelt-c21-geraeteabnahme.md)

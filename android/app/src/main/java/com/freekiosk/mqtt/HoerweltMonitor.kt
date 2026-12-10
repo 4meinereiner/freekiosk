@@ -15,6 +15,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import com.freekiosk.HoerweltMediaControl
+import com.freekiosk.HoerweltTeams
 import com.freekiosk.HoerweltMediaListener
 import com.freekiosk.MainActivity
 import org.json.JSONObject
@@ -93,6 +94,7 @@ internal class HoerweltMonitor(
             try { refresh() } catch (e: Exception) {
                 android.util.Log.w("HoerweltMonitor", "Refresh failed", e)
                 sample = null
+                HoerweltTeams.closeWindow(context)
             } finally {
                 if (running) handler.postDelayed(this, 1000L)
             }
@@ -108,10 +110,15 @@ internal class HoerweltMonitor(
         }
     }
     fun start() = handler.post {
-        if (!running) { running = true; handler.post(tick) }
+        if (!running) {
+            HoerweltTeams.closeWindow(context)
+            running = true
+            handler.post(tick)
+        }
     }
     fun stop() = handler.post {
         running = false
+        HoerweltTeams.closeWindow(context)
         handler.removeCallbacks(tick)
         handler.removeCallbacks(eventTick)
         eventPending = false
@@ -163,9 +170,34 @@ internal class HoerweltMonitor(
         return if (missing == null) base else TimeDecision(0, base.reasons + missing)
     }
 
+    private fun teamsPolicyError(today: String): String? = when {
+        !running -> "monitor_unavailable"
+        !com.freekiosk.FreeKioskAccessibilityService.isRunning() -> "foreground_access_required"
+        else -> decision(HoerweltTeams.PACKAGE, today).reasons.firstOrNull()
+    }
+
+    fun teamsPilot(enable: Boolean): String? {
+        if (!enable) {
+            val closed = HoerweltTeams.closeWindow(context)
+            requestRefresh()
+            return if (closed) null else "kiosk_revoke_failed"
+        }
+        if (HoerweltTeams.PACKAGE !in remoteApps.allowedPackages()) return "app_not_allowed"
+        teamsPolicyError(day())?.let { return it }
+        return HoerweltTeams.openWindow(context).also { requestRefresh() }
+    }
+
+    private fun teamsStatus(): JSONObject = HoerweltTeams.status(context)
+        .put("prepared", HoerweltTeams.PACKAGE in remoteApps.allowedPackages())
+        .put("screen_exempt", rules.category(HoerweltTeams.PACKAGE) == TimeCategory.EXEMPT)
+
     /** Used by React, notification/app transitions and the native launch paths. */
     fun launchError(pkg: String): String? {
         val allowed = remoteApps.allowedPackages()
+        if (pkg == HoerweltTeams.PACKAGE) {
+            if (pkg !in allowed || !HoerweltTeams.active()) return "teams_supervision_required"
+            return teamsPolicyError(day())
+        }
         if (pkg !in allowed) return if (isRestrictedKiosk(context)) "app_not_allowed" else null
         val permission = runCatching { HoerweltMediaControl.sessions(context) }.isSuccess
         return decision(pkg, day(), permission).reasons.firstOrNull()
@@ -183,11 +215,13 @@ internal class HoerweltMonitor(
             .put("installed", installed)
         if (scope != null && app) {
             val result = decision(scope, today)
+            val blocked = if (scope == HoerweltTeams.PACKAGE && !HoerweltTeams.active())
+                listOf("teams_supervision_required") + result.reasons else result.reasons
             state.put("category", rules.category(scope).wire)
                 .put("usage_active", sample?.visible == scope || sample?.hearing?.containsKey(scope) == true)
                 .put("combined_remaining_seconds", result.remaining ?: JSONObject.NULL)
                 .put("playback_seconds", result.remaining ?: JSONObject.NULL)
-                .put("combined_block_reasons", JSONArray(result.reasons))
+                .put("combined_block_reasons", JSONArray(blocked))
         }
         return rules.fields(state, scope, today, rules.used(scope, today))
     }
@@ -262,6 +296,7 @@ internal class HoerweltMonitor(
                 .put("last_exit_reason", lastExitReason ?: JSONObject.NULL)
                 .put("category", pkg?.takeIf { it in allowed }?.let { rules.category(it).wire } ?: JSONObject.NULL)
                 .put("block_reasons", JSONArray(pkg?.takeIf { it in allowed }?.let { decision(it, today).reasons } ?: emptyList<String>())))
+            .put("teams", teamsStatus())
             .put("mqtt_topic", mqtt?.deviceTopicPrefix.orEmpty()).put("last_command", lastCommand)
             .put("gap_seconds", deviceMissing(today) / 1000).put("permission", permissionAvailable).put("monitor_running", running)
             .put("mqtt_connected", mqtt?.isConnected() == true).put("overlay", prefs.getBoolean("feedback_overlay", true))
@@ -373,6 +408,8 @@ internal class HoerweltMonitor(
         val value = params?.optString("value").orEmpty()
         val error = when {
             scope != null && scope != SCREEN_SCOPE && scope !in remoteApps.allowedPackages() -> "unknown_app"
+            scope == HoerweltTeams.PACKAGE && action == "category" && value == TimeCategory.HEARING.wire ->
+                "teams_is_not_media"
             action == "category" && value == TimeCategory.HEARING.wire && scope != null &&
                 scope !in known -> "media_support_unconfirmed"
             else -> {
@@ -470,6 +507,7 @@ internal class HoerweltMonitor(
         val pkg = active.packageName
         val reason = when {
             pkg == context.packageName -> null
+            pkg == HoerweltTeams.PACKAGE -> launchError(pkg)
             active.source == "multiple_windows" -> "multiple_windows"
             !active.reliable && allowed.any { rules.needsObservation(it, today) } -> "foreground_unconfirmed"
             pkg != null && pkg !in allowed -> "app_not_allowed"
@@ -533,6 +571,10 @@ internal class HoerweltMonitor(
         }.filterValues { it.isNotEmpty() }
         recordUsage(Sample(time, hearing, visible, visible?.let(rules::category)), today)
         run {
+            if (HoerweltTeams.needsReconciliation() && (!HoerweltTeams.active() || configured == null ||
+                    HoerweltTeams.PACKAGE !in allowed || teamsPolicyError(today) != null || !observation.kiosk)) {
+                HoerweltTeams.closeWindow(context)
+            }
             enforceForeground(allowed, today, time.elapsed)
             val restricted = allowed.filter { rules.needsObservation(it, today) }
             val unknownMedia = restricted.filterTo(mutableSetOf()) { pkg ->
@@ -578,6 +620,8 @@ internal class HoerweltMonitor(
                 deviceAdvertised = true
             }
             if (configured != null) syncDiscovery(client, allowed)
+            client.publish("${client.deviceTopicPrefix}/family/teams/state",
+                teamsStatus().toString(), qos = 0, retained = false)
             val hearingState = scopeState(null, today).put("day", today)
                 .put("observed_gap_seconds", deviceMissing(today) / 1000).put("playing", hearing.isNotEmpty())
                 .put("permission", sessions != null)
@@ -597,6 +641,11 @@ internal class HoerweltMonitor(
         var blockedHearing = false
         var allowedHearing = false
         for (pkg in allowed) {
+            if (pkg == HoerweltTeams.PACKAGE) {
+                if (client != null) client.publish("${client.deviceTopicPrefix}/media/app/$pkg/state",
+                    scopeState(pkg, today).toString(), qos = 0, retained = false)
+                continue
+            }
             val matching = byApp[pkg].orEmpty()
             val active = matching.filter { it.playbackState?.state == PlaybackState.STATE_PLAYING }
             val result = decision(pkg, today)
@@ -724,6 +773,18 @@ internal class HoerweltMonitor(
             put("payload_on", "ON").put("payload_off", "OFF").put("expire_after", 30)
         }
         publishRules("$prefix/set/device",::publish)
+        listOf("installed" to "Teams installiert", "prepared" to "Teams eingerichtet",
+            "supervised" to "Teams beaufsichtigt freigegeben",
+            "screen_exempt" to "Teams von Bildschirmzeit ausgenommen").forEach { (field, name) ->
+            publish("binary_sensor", "teams_$field", name) {
+                put("state_topic", "$prefix/family/teams/state")
+                put("value_template", "{{ 'ON' if value_json.$field else 'OFF' }}").put("expire_after", 30)
+            }
+        }
+        publish("sensor", "teams_permissions", "Teams Berechtigungen (Android)") {
+            put("state_topic", "$prefix/family/teams/state").put("expire_after", 30)
+            put("value_template", "{% if value_json.installed %}Mikrofon: {{ value_json.microphone }} · Kamera: {{ value_json.camera }} · Android-Benachrichtigungsrecht: {{ value_json.notifications }}{% else %}Nicht installiert{% endif %}")
+        }
         publishScreenDiscovery(client, device, id)
         if (!allowControl) return
         publish("switch", "limits_enabled", "Tageslimits aktiv") {
@@ -788,6 +849,7 @@ internal class HoerweltMonitor(
                 put("options", JSONArray(TimeCategory.entries.map { it.wire }))
             }
         }
+        if (pkg == HoerweltTeams.PACKAGE) return
         sensor("playback", "Wiedergabestatus", "{{ value_json.playback }}")
         sensor("title", "Titel", "{{ value_json.title | default('', true) | truncate(250, true, '') }}")
         sensor("position", "Hörposition", "{{ (value_json.estimated_position_ms / 1000) | round(1) if value_json.estimated_position_ms is not none else 'None' }}", "s")
@@ -814,6 +876,7 @@ internal class HoerweltMonitor(
 }
 
 internal fun hoerweltBlockMessage(reason: String): String = when {
+    reason == "teams_supervision_required" -> "Telefon nur mit Elternfreigabe."
     reason.endsWith("_manual") || reason == "app_not_allowed" -> "Diese App ist gesperrt."
     reason.endsWith("_schedule") -> "Diese App ist gerade nicht dran."
     reason.endsWith("_daily_limit") -> "Deine Zeit für diese App ist aufgebraucht."

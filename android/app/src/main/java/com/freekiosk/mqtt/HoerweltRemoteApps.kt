@@ -9,6 +9,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.os.PowerManager
 import com.freekiosk.HoerweltLockTaskPolicy
 import com.freekiosk.HoerweltMediaControl
+import com.freekiosk.HoerweltTeams
 import com.freekiosk.MainActivity
 import org.json.JSONArray
 
@@ -23,10 +24,12 @@ internal class HoerweltRemoteApps(private val context: Context) {
         buildSet {
             for (i in 0 until apps.length()) {
                 val entry = apps.getJSONObject(i)
-                if (entry.optBoolean("showOnHomeScreen") || entry.optBoolean("launchOnBoot") || entry.optBoolean("keepAlive")) add(entry.optString("packageName"))
+                val pkg = entry.optString("packageName")
+                if (pkg == HoerweltTeams.PACKAGE || entry.optBoolean("showOnHomeScreen") ||
+                    entry.optBoolean("launchOnBoot") || entry.optBoolean("keepAlive")) add(pkg)
             }
             if (values[keys[1]] == "external_app" && values[keys[2]] != "multi") {
-                values[keys[3]]?.let { add(it) }
+                values[keys[3]]?.takeUnless { it == HoerweltTeams.PACKAGE }?.let { add(it) }
             }
         }.filterTo(mutableSetOf(), HoerweltMediaControl::validPackage)
     }.getOrNull()

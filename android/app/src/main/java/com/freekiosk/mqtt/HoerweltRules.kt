@@ -1,6 +1,7 @@
 package com.freekiosk.mqtt
 
 import android.content.SharedPreferences
+import com.freekiosk.HoerweltTeams
 import org.json.JSONObject
 import org.json.JSONArray
 import java.util.Calendar
@@ -86,7 +87,12 @@ internal class HoerweltRules(private val prefs: SharedPreferences) {
     }
 
     fun category(pkg: String): TimeCategory =
-        if (pkg == HoerweltAudio.NETWORK_SCOPE) TimeCategory.HEARING else TimeCategory.fromWire(prefs.getString("category:$pkg", null)) ?: TimeCategory.SCREEN
+        when (pkg) {
+            HoerweltAudio.NETWORK_SCOPE -> TimeCategory.HEARING
+            HoerweltTeams.PACKAGE -> if (prefs.getString("category:$pkg", null) == TimeCategory.EXEMPT.wire)
+                TimeCategory.EXEMPT else TimeCategory.SCREEN
+            else -> TimeCategory.fromWire(prefs.getString("category:$pkg", null)) ?: TimeCategory.SCREEN
+        }
 
     fun migrate(legacyPackages: Set<String>) {
         if (prefs.getBoolean("time_categories_initialized", false)) return

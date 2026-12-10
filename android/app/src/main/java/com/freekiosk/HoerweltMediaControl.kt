@@ -33,6 +33,7 @@ object HoerweltMediaControl {
     fun sessions(context: Context): List<MediaController> {
         val manager = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
         return manager.getActiveSessions(ComponentName(context, HoerweltMediaListener::class.java))
+            .filterNot { it.packageName == HoerweltTeams.PACKAGE }
     }
 
     fun select(sessions: List<MediaController>): MediaController? =

@@ -45,5 +45,5 @@ internal fun DevicePolicyManager.setHoerweltLockTaskPackages(
     packages: Array<String>,
 ) {
     val allowed = HoerweltLockTaskPolicy.childPackages(packages, HoerweltLockTaskPolicy.systemSettingsPackages(context))
-    setLockTaskPackages(admin, allowed)
+    setLockTaskPackages(admin, HoerweltTeams.visiblePackages(allowed, HoerweltTeams.active()))
 }

@@ -552,6 +552,19 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
+    fun hoerweltTeamsPilot(enable: Boolean, promise: Promise) {
+        Handler(Looper.getMainLooper()).post {
+            try {
+                val activity = reactContext.currentActivity as? MainActivity
+                val error = if (enable && activity?.hasWindowFocus() != true) "launcher_unavailable"
+                    else mediaMonitor.teamsPilot(enable)
+                promise.resolve(JSONObject().put("executed", error == null)
+                    .put("error", error ?: JSONObject.NULL).toString())
+            } catch (e: Exception) { promise.reject("TEAMS_PILOT", e) }
+        }
+    }
+
+    @ReactMethod
     fun hoerweltSnapshot(promise:Promise) {
         Handler(Looper.getMainLooper()).post {try{promise.resolve(mediaMonitor.localSnapshot().toString())}catch(e:Exception){promise.reject("LOCAL_STATE",e)}}
     }

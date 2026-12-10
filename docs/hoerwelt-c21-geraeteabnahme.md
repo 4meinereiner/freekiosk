@@ -1,6 +1,6 @@
 # Hörwelt C2.1 · Gerätecheckliste für Code 64
 
-Der Downloadlink folgt nach erfolgreicher CI-Prüfung.
+[Signierten Code 64 herunterladen](https://github.com/4meinereiner/freekiosk/actions/runs/48549305216/artifacts/16408360756). Das ZIP enthält `app-release.apk` und `app-release.apk.sha256`.
 
 1. **Update auf Hörwelt 1.** APK über Code 63 installieren. Vorher und nachher Version und Paket, Device Owner, Accessibility und Lock Task per ADB vergleichen. Im selben Schritt Pin, MQTT-Identitäten, Freigaben, Verbräuche, Zusatzzeit, Wochenplan, App-Reihenfolge, eigene Hintergründe und Design abgleichen.
 2. **Hörzeitkreis mit vier Minuten Budget.** Vergleich bei 4:00 / 3:00 / 2:00 / 1:00 / 0:30 / 0:03 / 0:00. Erwartet sind 100 / 75 / 50 / 25 / 12,5 / 1,25 / 0 Prozent ab zwölf Uhr. Bei null darf weder Bogen noch Endpunkt farbig bleiben. Dieselben Grenzfälle für Bildschirmzeit, danach unbegrenzt, unbekannt, Zusatzzeit, manuelle Sperre und Zeitplan getrennt prüfen. Budgetfarbe und Layout dürfen sich dabei nicht verschieben.

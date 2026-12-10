@@ -258,6 +258,6 @@ Für E gezielt prüfen: Ziel 1/2/beide, Text und HA-Spracheingabe, offline/fehle
 | Code 61 | Nutzerbericht wie oben dokumentiert. Bei den Fotos von Code 61 und 63 unterscheidet sich die App-Reihenfolge. Eine Ursache ist nicht bestätigt. |
 | Code 62 | Update per Nutzerbericht und ADB bestätigt: Version, Paket, erhaltener Owner, Accessibility aktiv, Lock Task `LOCKED`. E-Audio im Heimnetz weiterhin offen. |
 | Code 63 | Gleicher ADB-Updatebefund. Fotos zeigen mittige Uhr/Datum, zwei Ringe, Weiterhören mit Position/Restzeit, sieben Apps in drei Reihen, Original-Icons, Equalizer, Schlösser und Schnellmenü. Nach erschöpfter Hörzeit war die Medien-App auf einem Foto pausiert und die Hör-Apps gesperrt. Der genaue Umschaltzeitpunkt und neun App-Plätze sind offen. |
-| Code 64 | TypeScript und 70 JavaScript-Tests lokal bestanden. CI und APK-Prüfung folgen. Praktische Abnahme auf beiden Geräten offen. |
+| Code 64 | TypeScript lokal bestanden. [GitHub Actions](https://github.com/4meinereiner/freekiosk/actions/runs/48549305216) erfolgreich mit nativen Android-Release-Unit-Tests, 70 JavaScript-Tests und fünf Home-Assistant-Vertragstests. APK geprüft auf `com.freekiosk.hoerwelt.v03`, VersionCode 64, ausschließlich `arm64-v8a` und das bestehende Signaturzertifikat. [APK und Prüfsumme](https://github.com/4meinereiner/freekiosk/actions/runs/48549305216/artifacts/16408360756). Praktische Abnahme auf beiden Geräten offen. |
 
 [Fehlerliste und Ursachen](docs/hoerwelt-c21-fehlerliste.md) · [Gerätecheckliste](docs/hoerwelt-c21-geraeteabnahme.md)

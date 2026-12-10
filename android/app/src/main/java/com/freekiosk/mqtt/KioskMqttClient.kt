@@ -616,6 +616,7 @@ class KioskMqttClient(
             Log.d(TAG, "Not connected, skipping status publish")
             return
         }
+        statusJson.put("reported_at_ms", System.currentTimeMillis())
         publish(stateTopic, statusJson.toString(), qos = 0, retained = true)
     }
 

@@ -26,7 +26,7 @@ lovelace:
       filename: hoerwelt_h1_dashboard.yaml
 ~~~
 
-5. Prüfe die Konfiguration in HA und starte die Testinstanz neu. Stelle sicher, dass alle sensor.h1_* IDs unverändert erstellt wurden. Namenskollisionen vor Nutzung beheben. Das Dashboard zeigt d1 und d2 entsprechend der Reihenfolge in devices.json. Schalte automatische Ansagen erst nach Prüfung der nativen Sprachwarnungen ein.
+5. Prüfe die Konfiguration in HA und starte die Testinstanz neu. Stelle sicher, dass alle sensor.h1_* IDs unverändert erstellt wurden. Namenskollisionen vor Nutzung beheben. Das Dashboard zeigt d1 und d2 entsprechend der Reihenfolge in devices.json. Automatische Hörzeit-Durchsagen werden nur ausgelöst, wenn die native Hörzeit-Sprachausgabe nachweislich ausgeschaltet ist. Alle HA-Ereignisse sind zunächst deaktiviert.
 6. Prüfe vor Freigabe den Broker. Je Hörwelt-Konto nur Zugriff unter dem eigenen Präfix geben. Das Eltern-HA-Konto benötigt Lesezugriff auf Zustände, Verfügbarkeit, policy_result, announcement/status sowie Schreibzugriff auf die nötigen set-Untertopics. Weiterhin bestehende Discovery- und Adapter-Rechte prüfen. Für H1-Regelbefehle und Durchsagen ist Retain deaktiviert. Hinterlege weder Kopplungsdaten noch Zugangsdaten in den Dashboard-Dateien.
 7. Keine HA-Zugangsdaten mit Schreibrechten auf Kindergeräten verwenden. require_admin begrenzt den Dashboard-Zugriff. Die Berechtigung für Serviceaufrufe und MQTT muss zusätzlich am jeweiligen Zugang abgesichert werden. Gemeinsames Assist erhält ausschließlich die festen deutschen Restzeit- und Pause-Sätze. Keine Administrator-Skripte oder generischen Geräte-/MQTT-Aktionen an gemeinsam verwendete Sprachassistenten exponieren.
 

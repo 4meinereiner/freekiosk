@@ -14,7 +14,7 @@ internal object HoerweltWeek {
         if (fields.size != 7) return null
         return fields.map { token ->
             val field = token.trim()
-            if (field == "-") null else field.toIntOrNull()?.takeIf { it in 0..1440 } ?: return null
+            if (field == "-") null else (field.toIntOrNull()?.takeIf { it in 0..1440 } ?: return null)
         }
     }
 

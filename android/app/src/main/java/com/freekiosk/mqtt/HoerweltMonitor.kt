@@ -641,6 +641,7 @@ internal class HoerweltMonitor(
                 .put("device_owner", context.getSystemService(android.app.admin.DevicePolicyManager::class.java)
                     ?.isDeviceOwnerApp(context.packageName) ?: JSONObject.NULL)
                 .put("snapshot_ms", System.currentTimeMillis())
+                .put("native_voice_warnings", prefs.getBoolean("feedback_speech", true))
                 .put("permission", sessions != null)
                 .put("effective_block", rules.reasons(null, today, rules.used(null, today)).isNotEmpty())
             client.publish("${client.deviceTopicPrefix}/media/device/state", hearingState.toString(), qos = 0, retained = false)

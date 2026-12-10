@@ -260,6 +260,8 @@ def notices(config, key, hearing, screen, battery, cards, player):
         config["input_text"][slug] = {"name": label + " · Text", "max": 200}
         config["input_text"][slug + "_day"] = {"name": label + " · letztes Datum", "max": 10}
         controls.extend([enabled, text_id])
+        voice_allowed = (" and state_attr(" + literal(hearing) + ", 'native_voice_warnings') == false"
+                         if event in {"hearing_low", "hearing_done"} else "")
         sources = [entity, screen] if event in {"bonus", "schedule"} else [entity]
         criteria = {
             "low": "before is number and after is number and before > threshold >= after > 0",
@@ -276,7 +278,7 @@ def notices(config, key, hearing, screen, battery, cards, player):
                            {"condition": "template", "value_template": expr(
                                "trigger.from_state is not none and trigger.to_state is not none and "
                                "trigger.from_state.state not in ['unknown','unavailable'] and "
-                               "trigger.to_state.state not in ['unknown','unavailable'] and has_value(" + literal(player) + ")")}],
+                               "trigger.to_state.state not in ['unknown','unavailable'] and has_value(" + literal(player) + ")" + voice_allowed)}],
             "actions": [
                 {"variables": {"before": expr("trigger.from_state.attributes.get(" + literal(attribute) + ")"),
                                "after": expr("trigger.to_state.attributes.get(" + literal(attribute) + ")"),
@@ -389,11 +391,13 @@ def generate(devices):
         ack = sensor(sensors, d, key + "_ack", "Regelauftrag", "policy_result",
                      "value_json.request_id if value_json.protocol | default('') == 'h1' else none",
                      fields("request_id", "action", "scope", "confirmed", "revision", "error", "applied"), expire=90)
+        current = "(0 <= (as_timestamp(now()) * 1000 - (value_json.reported_at_ms | default(0))) <= 90000)"
         diag = sensor(sensors, d, key + "_diag", "Gerätedaten", "state",
-                      attributes=[(k, "value_json." + path + " | default(none)") for k, path in (
+                      "'aktuell' if " + current + " else 'veraltet'",
+                      attributes=[(k, "(value_json." + path + " | default(none)) if " + current + " else none") for k, path in (
                           ("percent", "battery.level"), ("charging", "battery.charging"),
                           ("screen", "screen.on"), ("brightness", "screen.brightness"),
-                          ("volume", "audio.volume"), ("wifi", "wifi.connected"), ("version", "device.version"))])
+                          ("volume", "audio.volume"), ("wifi", "wifi.connected"), ("version", "device.version"))], expire=90)
         report = sensor(sensors, d, key + "_teams", "Teams", "family/teams/state",
                         "'Installiert' if value_json.installed else 'Nicht installiert'",
                         fields("installed", "prepared", "supervised", "screen_exempt", "microphone", "camera", "notifications"))
@@ -407,7 +411,11 @@ def generate(devices):
                            "used_seconds", "remaining_seconds", "combined_remaining_seconds",
                            "combined_block_reasons", "block_reasons", "bonus_minutes", "installed",
                            "limits_enabled", "blocked", "last_change_source", "snapshot_ms", "grant_seconds", "total_bonus_minutes",
-                           "device_owner", "kiosk_locked", "accessibility", "permission", "foreground_reliable")
+                           "device_owner", "kiosk_locked", "accessibility", "permission", "foreground_reliable", "native_voice_warnings")
+            rest_field = "combined_remaining_seconds" if kind == "app" else "remaining_seconds"
+            attrs.append(("remaining_display", "(value_json[" + literal(rest_field) + "] | string ~ ' s') "
+                          "if value_json.get(" + literal(rest_field) + ") is number else "
+                          "('Unbegrenzt' if " + literal(rest_field) + " in value_json else 'Unbekannt')"))
             sensor_id = sensor(sensors, d, slug, label, suffix, "value_json.revision", attrs)
             scope_ids[scope] = sensor_id
             routes[key + ":" + scope] = [d["prefix"], kind, sensor_id, ack]
@@ -417,7 +425,7 @@ def generate(devices):
                 row(sensor_id, "Standardlimit (Min.)", "limit_minutes"),
                 row(sensor_id, "Tageslimit heute (Min.)", "active_base_minutes"),
                 row(sensor_id, "Verbraucht (Sek.)", "used_seconds"),
-                row(sensor_id, "Verbleibend (Sek.)", "combined_remaining_seconds" if kind == "app" else "remaining_seconds"),
+                row(sensor_id, "Verbleibend", "remaining_display"),
                 row(sensor_id, "Absoluter Bonus (Min.)", "bonus_minutes"),
                 row(sensor_id, "Verbleibender Spielraum der Zusatzfreigabe (Sek.)", "grant_seconds"),
                 row(sensor_id, "Sperrgründe", "combined_block_reasons" if kind == "app" else "block_reasons"),
@@ -450,8 +458,8 @@ def generate(devices):
         screen = scope_ids["screen"]
         hearing_ids.append(hearing)
         cards[0].append(column(entities(name, row(online, "MQTT"), row(diag, "Akkustand (%)", "percent"),
-                                         row(hearing, "Hörzeit (Sek.)", "remaining_seconds"),
-                                         row(screen, "Bildschirmzeit (Sek.)", "remaining_seconds")),
+                                         row(hearing, "Hörzeit", "remaining_display"),
+                                         row(screen, "Bildschirmzeit", "remaining_display")),
                                {"type": "media-control", "entity": player}))
         cards[3].append(column({"type": "media-control", "entity": player},
                                *(button("Öffnen: " + label, "script.h1_open", device=key, package=pkg)
@@ -464,7 +472,7 @@ def generate(devices):
                                  row(report, "Ausgenommen", "screen_exempt"),
                                  row(report, "Mikrofonrecht", "microphone"), row(report, "Kamerarecht", "camera"),
                                  row(report, "Benachrichtigungsrecht", "notifications")))
-        cards[8].append(entities(name, row(online, "MQTT"),
+        cards[8].append(entities(name, row(online, "MQTT"), row(diag, "Gerätedaten"),
                                  *(row(diag, label, field) for field, label in (
                                      ("charging", "Lädt"), ("wifi", "WLAN verbunden"), ("screen", "Display an"),
                                      ("brightness", "Helligkeit (%)"), ("volume", "Lautstärke (%)"), ("version", "App-Version"))),

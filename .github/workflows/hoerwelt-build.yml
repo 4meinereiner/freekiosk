@@ -117,7 +117,7 @@ jobs:
           assert service.get(a+"enabled", "true") == "true"
           print("Kiosk component checks passed")
           PY
-          sha256sum "$APK" > "$APK.sha256"
+          (cd "$(dirname "$APK")" && sha256sum app-release.apk) | tee "$APK.sha256"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.HW_ARTIFACT }}
@@ -129,3 +129,33 @@ jobs:
         if: always()
         run: |
           rm -f "$RUNNER_TEMP/hoerwelt-parallel.jks" "$RUNNER_TEMP/hoerwelt-check.csr" android/gradle.properties
+
+  check-ha:
+    name: Validate H1 in Home Assistant
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate the two-device test configuration
+        shell: bash
+        run: |
+          config="$RUNNER_TEMP/hoerwelt-ha"
+          python3 home_assistant/h1/generate.py home_assistant/h1/devices.example.json "$config"
+          mkdir "$config/packages"
+          mv "$config/hoerwelt_h1_package.yaml" "$config/packages/"
+          cat > "$config/configuration.yaml" <<'YAML'
+          homeassistant:
+            packages: !include_dir_named packages
+          lovelace:
+            dashboards:
+              hoerwelt-eltern:
+                mode: yaml
+                title: Hörwelt
+                require_admin: true
+                filename: hoerwelt_h1_dashboard.yaml
+          YAML
+      - name: Check the isolated configuration
+        run: |
+          docker run --rm --entrypoint python3 -v "$RUNNER_TEMP/hoerwelt-ha:/config" \
+            ghcr.io/home-assistant/home-assistant:stable \
+            -m homeassistant --script check_config --config /config

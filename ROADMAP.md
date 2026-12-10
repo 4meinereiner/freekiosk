@@ -89,3 +89,7 @@ E zuerst als sicherer Durchsagepfad mit gerätebezogenen Befehlen, Text/Assist-S
 ## E · Teststand Code 62
 
 Phase E ist implementiert. Signierter ARM64-Testbuild und automatisierte Prüfungen bestanden. Für die praktische Freigabe [T27 mit beiden A15 und isoliertem HA](docs/hoerwelt-e-geraeteabnahme.md) durchführen. HW-022 bleibt zurückgestellt. Familienanrufe, Kalenderhinweise und Prioritäten zwischen diesen Quellen in F gesondert integrieren.
+
+### F1 · Microsoft Teams
+
+Code 65 stellt die Telefon-Kachel und den beaufsichtigten Teams-Pilot bereit. Die Abnahme auf Hörwelt 1 hat Vorrang. Selbstständiger Betrieb bleibt von der Geräte- und Sicherheitsprüfung abhängig. [F1-Dokumentation](docs/hoerwelt-f1-teams.md)

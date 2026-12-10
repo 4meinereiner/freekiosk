@@ -2,6 +2,8 @@
 
 Stand 01.12.2026 · Phase F · HW-027/028 · geprüfte Basis [`9dd33b4`](https://github.com/4meinereiner/freekiosk/commit/9dd33b4fbba87043fbb70f7be8a22698809f6e53). Konzept und Dokumentationsprüfung. Geräte, Teams-Konten und Home Assistant wurden in dieser Analyse nicht verändert. B1-T23/T24 und die neuen Gerätetests sind offen.
 
+Der [F1-Teststand](hoerwelt-f1-teams.md) konkretisiert die hier beschriebene Phase-F-Analyse für Code 65. Für die Abnahme und den Geräteschutz gelten die dort beschriebenen Pilotgrenzen.
+
 ## HW-027 · Teams Free für Familienanrufe
 
 **Entscheidung:** Teams als normale, ausdrücklich freigegebene Android-App mit Original-Icon anbieten, sobald der Testbetrieb die Grenzen bestätigt. Zunächst beaufsichtigt ausprobieren. Wenn durchgängige Beschränkung auf Familienkontakte Pflicht ist, reicht der dokumentierte Stand von Teams Free für die eigenständige Freigabe nicht aus. HW-026 bleibt die separate lokale Kommunikation zwischen den beiden Samsung ohne Internet.

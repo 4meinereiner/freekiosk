@@ -147,3 +147,7 @@ Theme- und Layoutwerte liegen getrennt von App-Freigaben im lokalen versionierte
 - **HA und Assist:** Adapter 0.2.0 erweitert die bestehende MediaPlayer-Entität additiv. Sende- und Stopp-Aktion sowie Rückmeldungen sind gerätespezifisch. Der optionale Assist-Satztrigger kann per Wyoming/Whisper lokal erkannten Text weitergeben. Music Assistant/Sendspin eignet sich für synchronisierte Player, erfordert aber einen kompatiblen Player-/Protokollpfad. Phase E benötigt diesen zusätzlichen Pfad nicht.
 
 [Android-Audiofokus](https://developer.android.com/media/optimize/audio-focus) · [Home Assistant Wyoming](https://www.home-assistant.io/integrations/wyoming/) · [Assist-Satztrigger](https://www.home-assistant.io/triggers/conversation/) · [Sendspin](https://www.music-assistant.io/player-support/sendspin/)
+
+### Phase F1 · Pilotintegration
+
+F1 ergänzt den vorgesehenen Startpfad um ein lokal erteiltes beaufsichtigtes Lock-Task-Zeitfenster nur für `com.microsoft.teams`. `HoerweltTeams` und der bestehende native Zeitmonitor halten die Regel durch. Teams bleibt vom Medienrouting ausgeschlossen. Paketbasierte Vordergrundzeit läuft über die bestehende Zeitverwaltung. Die neuen Zustände werden auf dem bestehenden gerätebezogenen MQTT-Präfix veröffentlicht. [F1-Konzept](docs/hoerwelt-f1-teams.md)

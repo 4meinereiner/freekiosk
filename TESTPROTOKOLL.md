@@ -261,3 +261,9 @@ Für E gezielt prüfen: Ziel 1/2/beide, Text und HA-Spracheingabe, offline/fehle
 | Code 64 | TypeScript lokal bestanden. [GitHub Actions](https://github.com/4meinereiner/freekiosk/actions/runs/48549305216) erfolgreich mit nativen Android-Release-Unit-Tests, 70 JavaScript-Tests und fünf Home-Assistant-Vertragstests. APK geprüft auf `com.freekiosk.hoerwelt.v03`, VersionCode 64, ausschließlich `arm64-v8a` und das bestehende Signaturzertifikat. [APK und Prüfsumme](https://github.com/4meinereiner/freekiosk/actions/runs/48549305216/artifacts/16408360756). Praktische Abnahme auf beiden Geräten offen. |
 
 [Fehlerliste und Ursachen](docs/hoerwelt-c21-fehlerliste.md) · [Gerätecheckliste](docs/hoerwelt-c21-geraeteabnahme.md)
+
+## Phase F1 · HW-027
+
+[GitHub Actions](https://github.com/4meinereiner/freekiosk/actions/runs/48566985171) erfolgreich. Native Android-Release-Unit-Tests, 71 JavaScript-Tests in 13 Suiten und fünf Home-Assistant-Vertragstests bestanden. Die APK wurde auf Produktivpaket, Code 65, ARM64 und das bisherige Signaturzertifikat geprüft. Abgedeckt sind unter anderem die Telefon-Kachel und deren Startblockade ohne Freigabe, der native Ablaufpunkt sowie der Erhalt anderer Lock-Task-Pakete. Dieser Nachweis stammt aus dem CI-Lauf. [APK und Prüfsumme](https://github.com/4meinereiner/freekiosk/actions/runs/48566985171/artifacts/16416492803)
+
+Die 26 Hardwarefälle F1-01 bis F1-26 sind im [F1-Abnahmeplan](docs/hoerwelt-f1-geraeteabnahme.md) dokumentiert. Alle Hardwarefälle stehen aus.

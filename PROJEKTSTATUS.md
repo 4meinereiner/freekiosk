@@ -1,5 +1,11 @@
 # Hörwelt – Projektstatus und Checkpoint
 
+## Phase F1 · Teams-Pilot (Code 65)
+
+- [GitHub Actions](https://github.com/4meinereiner/freekiosk/actions/runs/48566985171) erfolgreich. Native Android-Release-Unit-Tests, 71 JavaScript-Tests in 13 Suiten und fünf Home-Assistant-Vertragstests bestanden. Die APK wurde auf Produktivpaket, Code 65, ARM64 und das bisherige Signaturzertifikat geprüft. [Signierte APK und SHA-256-Prüfsumme](https://github.com/4meinereiner/freekiosk/actions/runs/48566985171/artifacts/16416492803) · [Build-Quellstand `cefbae0`](https://github.com/4meinereiner/freekiosk/commit/cefbae0548c48bc64a996d9c1df7f293d66e607c).
+- Telefon-Kachel und Elternbereich mit beaufsichtigter, zeitlich begrenzter Lock-Task-Freigabe. App-Vordergrundzeit und vorhandene Regeln greifen auch bei einer Ausnahme vom globalen Bildschirmbudget. Android-Berechtigungen werden lesend angezeigt. Der Pilot führt kein Anruftracking und kein automatisches Medien-Resume ein.
+- Ausschließlich beaufsichtigter Test. Familien-Kontaktliste, externe Links, Teams-Installation und Klingeln in One UI sind Geräte-Gates. Abnahme zuerst auf Hörwelt 1 (A15). [Konzept und Einrichtung](docs/hoerwelt-f1-teams.md) · [Hardwareprotokoll](docs/hoerwelt-f1-geraeteabnahme.md)
+
 ## Phase C2.1 · Optik und Statuskorrekturen
 
 - **Teststand:** `2.0.0-hoerwelt.11-c2.1`, VersionCode 64, ARM64, Paket `com.freekiosk.hoerwelt.v03`. [Signierte APK und SHA-256-Prüfsumme](https://github.com/4meinereiner/freekiosk/actions/runs/48549305216/artifacts/16408360756). [CI-Lauf](https://github.com/4meinereiner/freekiosk/actions/runs/48549305216) und [Build-Quellstand `a1cf716`](https://github.com/4meinereiner/freekiosk/commit/a1cf716d9777fdd34d9dcf4d64485dfdfb019136). Die CI hat das bisherige Signaturzertifikat bestätigt. Native Android-Release-Unit-Tests, 70 JavaScript-Tests in 13 Suiten und fünf Home-Assistant-Vertragstests waren erfolgreich. Der lokale TypeScript-Check war ebenfalls erfolgreich. GitHub Actions wurde nach Freigabe wieder aktiviert. Der Android-Workflow für diesen Branch hat lesenden Repository-Zugriff. Der separate Wiki-Workflow mit `contents: write` wird durch diesen Branch nicht ausgelöst.

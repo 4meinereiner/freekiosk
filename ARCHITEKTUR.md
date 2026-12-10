@@ -17,7 +17,7 @@ Stand Baseline `04dca383c87afb242598c7c01b2b3382150dfc9c`. Codepfade aus früher
 - Der Launcher-Snapshot enthält `daily_remaining_seconds` neben `remaining_seconds` und `block_reasons`. Derselbe native Budgetpfad liefert Gesamtbudget und Tagesrest. Die Regelentscheidung bleibt für Starts und Wiedergabe maßgebend. Der MQTT-Vertrag behält seine bestehenden Felder und Bedeutungen.
 - Die Fensterfokussierung des gemeldeten Kinderlaunchers entscheidet zwischen Inline-Warnung und nicht antippbarem externem Overlay unten am Rand. Die bisherige native Sprachwarnung und Phase-E-Audioinstanz bleiben gemeinsam zuständig.
 - `WifiControlModule.getWifiInfo` verbindet beim Lesen WLAN-Funkzustand und vorhandenen WLAN-Transport. Es prüft kein Internet. Der Launcher aktualisiert native Zeitdaten einmal pro Sekunde, solange die Startseite aktiv und das Display an ist. Beim Ausschalten stoppt das Abrufen der Daten.
-- Fensterfokus und ausdrücklich ausgeblendete Statusleisten-Inset-Information erlauben die zentrale Uhr. One UI kann transiente Systemleisten über die App legen. Der Akkustand steht als Text im Schnellmenü und im Elternmodus. Es werden keine Lock-Task- oder Systemleisten-Einstellungen umgestellt.
+- Fensterfokus und ausdrücklich ausgeblendete Statusleisten-Inset-Information erlauben die zentrale Uhr. One UI kann transiente Systemleisten über die App legen. Der Akkustand steht als Text im Schnellmenü und im Elternmodus. Es werden keine Lock-Task- oder Systemleisten-Einstellungen umgestellt. [Android-Referenz zur vorübergehenden Systemleiste](https://developer.android.com/develop/ui/views/layout/immersive)
 
 ## Repository und APK
 - https://github.com/4meinereiner/freekiosk/tree/hoerwelt-instandsetzung

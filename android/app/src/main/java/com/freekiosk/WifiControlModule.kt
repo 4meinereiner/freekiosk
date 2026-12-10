@@ -59,10 +59,11 @@ class WifiControlModule(private val reactContext: ReactApplicationContext) :
             val isEnabled = wifiManager.isWifiEnabled
             result.putBoolean("isEnabled", isEnabled)
 
-            val isConnected = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                val net = connectivityManager.activeNetwork
-                val caps = connectivityManager.getNetworkCapabilities(net)
-                caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+            val isConnected = isEnabled && if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                @Suppress("DEPRECATION")
+                connectivityManager.allNetworks.any { network ->
+                    connectivityManager.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+                }
             } else {
                 @Suppress("DEPRECATION")
                 connectivityManager.getNetworkInfo(ConnectivityManager.TYPE_WIFI)?.isConnected == true

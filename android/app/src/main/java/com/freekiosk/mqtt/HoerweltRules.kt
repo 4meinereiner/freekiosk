@@ -124,6 +124,8 @@ internal class HoerweltRules(private val prefs: SharedPreferences) {
         HoerweltBudget.remaining(limitsEnabled() && base(scope) > 0 && !travelling(scope, today),
             threshold(scope, today), count)
 
+    fun dailyRemaining(scope: String?, today: String): Long? = budget(scope, today)
+
     fun needsObservation(pkg: String, today: String): Boolean =
         scopes(pkg).any { scope -> effective(scope, today) > 0 || manual(scope) ||
             (!travelling(scope, today) && plan(scope) != "off") }

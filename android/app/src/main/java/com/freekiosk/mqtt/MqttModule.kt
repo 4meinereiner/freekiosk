@@ -445,13 +445,20 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
      * Check whether the MQTT client is currently connected.
      */
     @ReactMethod
+    fun hoerweltLauncherVisible(visible: Boolean) {
+        Handler(Looper.getMainLooper()).post {
+            mediaMonitor.launcherFeedbackHost(if (visible) reactContext.currentActivity as? MainActivity else null)
+        }
+    }
+
+    @ReactMethod
     fun hoerweltLauncherState(promise: Promise) {
         Handler(Looper.getMainLooper()).post {
             try {
                 val state = mediaMonitor.launcherSnapshot()
-                val statusBarVisible = if (android.os.Build.VERSION.SDK_INT >= 30)
-                    reactContext.currentActivity?.window?.decorView?.rootWindowInsets
-                        ?.isVisible(android.view.WindowInsets.Type.statusBars()) else null
+                val decor = reactContext.currentActivity?.window?.decorView
+                val statusBarVisible = if (android.os.Build.VERSION.SDK_INT >= 30 && decor?.hasWindowFocus() == true)
+                    decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.statusBars()) else null
                 state.put("status_bar_visible", statusBarVisible ?: JSONObject.NULL)
                 state.put("screen_interactive", reactContext.getSystemService(PowerManager::class.java)?.isInteractive ?: JSONObject.NULL)
                 val activityManager = reactContext.getSystemService(android.app.ActivityManager::class.java)

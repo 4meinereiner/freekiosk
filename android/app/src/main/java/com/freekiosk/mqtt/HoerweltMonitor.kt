@@ -192,6 +192,8 @@ internal class HoerweltMonitor(
         return rules.fields(state, scope, today, rules.used(scope, today))
     }
 
+    fun launcherFeedbackHost(activity: android.app.Activity?) = feedback.inlineHost(activity)
+
     fun launcherSnapshot(): JSONObject {
         val today = day()
         val allowed = remoteApps.readAllowedPackages() ?: error("App list unavailable")
@@ -221,7 +223,11 @@ internal class HoerweltMonitor(
                 .put("subtitle", selected?.metadata?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)
                     ?.takeIf { it.isNotBlank() && it != state.optString("title") } ?: JSONObject.NULL)
         } else JSONObject.NULL
-        return JSONObject().put("device", scopeState(null, today)).put("screen", scopeState(SCREEN_SCOPE, today))
+        return JSONObject().put("device", scopeState(null, today)
+                .put("daily_remaining_seconds", rules.dailyRemaining(null, today) ?: JSONObject.NULL))
+            .put("screen", scopeState(SCREEN_SCOPE, today)
+                .put("daily_remaining_seconds", rules.dailyRemaining(SCREEN_SCOPE, today) ?: JSONObject.NULL))
+            .put("hearing_feedback", feedback.launcherText() ?: JSONObject.NULL)
             .put("apps", JSONArray(states)).put("player", player)
             .put("playing_packages", JSONArray(playing.map { it.packageName }.distinct()))
     }

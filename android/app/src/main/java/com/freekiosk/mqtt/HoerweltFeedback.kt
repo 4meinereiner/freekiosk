@@ -1,5 +1,6 @@
 package com.freekiosk.mqtt
 
+import android.app.Activity
 import android.content.Context
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -10,6 +11,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.WindowManager
 import android.widget.TextView
+import java.lang.ref.WeakReference
 
 /** Optional visual feedback; no taps intercepted. Native TTS requires an installed German voice. */
 internal class HoerweltFeedback(private val context: Context) {
@@ -17,6 +19,19 @@ internal class HoerweltFeedback(private val context: Context) {
     private val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
     private val prefs = context.getSharedPreferences("hoerwelt_media_v02", Context.MODE_PRIVATE)
     private var view: TextView? = null
+    private var host = WeakReference<Activity>(null)
+    private var inlineText: String? = null
+
+    fun inlineHost(activity: Activity?) {
+        host = WeakReference(activity)
+        if (launcherHasFocus()) hide()
+    }
+
+    fun launcherText(): String? = inlineText
+
+    private fun launcherHasFocus(): Boolean = host.get()?.let {
+        !it.isFinishing && it.hasWindowFocus()
+    } == true
     private var previous: Long? = null
     private var previousKey = ""
     private var lastText = ""
@@ -27,20 +42,21 @@ internal class HoerweltFeedback(private val context: Context) {
     private var warningDay = ""
     fun update(key: String, seconds: Long?, playing: Boolean, blocked: Boolean, permission: Boolean, allowSpeech: Boolean = true) {
         val now=android.os.SystemClock.elapsedRealtime()
-        if (!permission) { hide(); previous=null;previousKey="";return }
+        if (!permission) { inlineText=null;hide(); previous=null;previousKey="";return }
         if (playing) lastPlayedAt=now
         val recentlyPlaying=now-lastPlayedAt<15000L
         if (!playing && !(blocked && recentlyPlaying)) {
-            hide();return
+            inlineText=null;hide();return
         }
         val text = when {
             blocked -> "Jetzt Hörpause"
             seconds == null -> "Hörzeit frei"
             seconds <= 0 -> "Deine Hörzeit ist vorbei"
-            else -> "Noch ${(seconds+59)/60} Min. Hörzeit"
+            else -> "Hörzeit: noch ${hearingTimeText(seconds)}"
         }
         val color=Color.parseColor(when { blocked || seconds!=null && seconds<=60 -> "#A52E35";seconds!=null && seconds<=600 -> "#93640A";else -> "#237A48" })
-        if(prefs.getBoolean("feedback_overlay",true) && power.isInteractive && Settings.canDrawOverlays(context)) show(text,color) else hide()
+        inlineText = text.takeIf { prefs.getBoolean("feedback_overlay", true) && power.isInteractive }
+        if (inlineText != null && !launcherHasFocus() && Settings.canDrawOverlays(context)) show(text, color) else hide()
         val day=key.substringBefore(":")
         if(day!=warningDay){spoken.clear();warningDay=day;lastBlocked=false}
         val before=previous
@@ -50,7 +66,10 @@ internal class HoerweltFeedback(private val context: Context) {
             if(blocked && !lastBlocked && recentlyPlaying && 0L in thresholds && spoken.add(0L)) speak("Deine Hörzeit ist für jetzt vorbei.")
             else if(playing && !blocked && seconds!=null && before!=null && key==previousKey && seconds<before) {
                 val crossed=thresholds.filter{it>0 && before>it && seconds<=it && it !in spoken}.sorted()
-                if(crossed.isNotEmpty()){spoken.addAll(crossed);val n=crossed.first()/60;speak(if(n==1L)"Du hast noch eine Minute Hörzeit." else "Du hast noch $n Minuten Hörzeit.")}
+                if (crossed.isNotEmpty()) {
+                    spoken.addAll(crossed)
+                    speak("Du hast noch ${hearingTimeText(seconds, speech = true)} Hörzeit.")
+                }
             }
         }
         if(playing){previous=seconds;previousKey=key}
@@ -69,7 +88,8 @@ internal class HoerweltFeedback(private val context: Context) {
             if(current==null) {
                 val type=if(Build.VERSION.SDK_INT>=26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
                 val params=WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.WRAP_CONTENT,type,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,PixelFormat.TRANSLUCENT)
-                params.gravity=Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                params.gravity=Gravity.BOTTOM or Gravity.END
+                params.y = (24 * context.resources.displayMetrics.density).toInt()
                 params.alpha=0.75f // Android 12+ obscuring opacity limit for non-touchable overlays.
                 wm.addView(v,params);view=v
             }
@@ -78,4 +98,20 @@ internal class HoerweltFeedback(private val context: Context) {
     }
     fun hide(){view?.let{runCatching{wm.removeView(it)}};view=null;lastText=""}
     private fun speak(text: String) = HoerweltAudio.get(context).warning(text)
+}
+
+internal fun hearingTimeText(seconds: Long, speech: Boolean = false): String {
+    val safe = seconds.coerceAtLeast(0)
+    if (safe == 0L && !speech) return "0:00"
+    val hours = safe / 3600
+    val minutes = safe / 60 % 60
+    val remainder = safe % 60
+    val parts = buildList {
+        if (hours > 0) add("$hours " + if (speech) if (hours == 1L) "Stunde" else "Stunden" else "Std.")
+        if (minutes > 0) add("$minutes " + if (speech) if (minutes == 1L) "Minute" else "Minuten" else "Min.")
+        if (hours == 0L && (remainder > 0 || safe == 0L)) {
+            add("$remainder " + if (speech) if (remainder == 1L) "Sekunde" else "Sekunden" else "Sek.")
+        }
+    }
+    return parts.joinToString(if (speech) " und " else " ")
 }

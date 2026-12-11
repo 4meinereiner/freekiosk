@@ -82,7 +82,7 @@ jobs:
           chmod 600 android/gradle.properties
           echo "HW_GRADLE_FLAG=-PhoerweltStable" >> "$GITHUB_ENV"
           echo "HW_PACKAGE=com.freekiosk.hoerwelt.v03" >> "$GITHUB_ENV"
-          echo "HW_ARTIFACT=hoerwelt-v13-h1-arm64" >> "$GITHUB_ENV"
+          echo "HW_ARTIFACT=hoerwelt-v14-f11-arm64" >> "$GITHUB_ENV"
           echo "HW_CERT_SHA=$expected" >> "$GITHUB_ENV"
           echo "Permanent signing certificate and private key access verified."
       - name: Run native time and policy unit tests
@@ -96,7 +96,7 @@ jobs:
           APK=android/app/build/outputs/apk/release/app-release.apk
           test -s "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$APK" | grep -F "package: name='$HW_PACKAGE' versionCode='66'"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$APK" | grep -F "package: name='$HW_PACKAGE' versionCode='67'"
           test "$(unzip -Z1 "$APK" | sed -n 's|^lib/\([^/]*\)/.*|\1|p' | sort -u)" = "arm64-v8a"
           if [[ -n "${HW_CERT_SHA:-}" ]]; then
             actual="$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"

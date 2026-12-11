@@ -85,6 +85,12 @@ Nutzerziel: beide Samsung können sich gegenseitig anrufen, im lokalen WLAN ohne
 - Teams als erlaubte Original-App mit Familienfavoriten. Einen Direktzugriff nur bei belegter zuverlässiger Adressierung anbieten. Eingehende und ausgehende Kontakte, Chat, Gruppen, Links, Anhänge, Datei-/Teilen-Dialoge und externe Intents prüfen. Eine bloße App-Freigabe ersetzt keine Kontakt- oder Funktionsbeschränkung. Falls der erforderliche Schutz fehlt, beaufsichtigte Nutzung oder andere Lösung prüfen.
 - Gerätesperre, Display aus, Hörspiel, Launcher, B1-Benachrichtigungen, Kamera/Mikrofon und Audio-Fokus praktisch prüfen. Vorherige erlaubte Wiedergabe nur zustands- und regelgeprüft fortsetzen. Ausnahme von beiden globalen Budgets gemäß HW-029 bei freigegebenem Teams-Profil. HW-026 bleibt eigenständig. [Konzept](docs/hoerwelt-familie-analyse.md)
 
+### Präzisierung F1.1 · Bezug, Diagnose und Freigabe
+
+- Sieben getrennte Befunde im Elternmodus vorsehen. Paketinstallation, Quelle, Microsoft-Signatur, unterstützter Installationsweg, Android-Berechtigungen, Push-Funktion und beaufsichtigte Freigabe.
+- Ohne bestätigte Signatur und unterstützten Installationsweg bleibt die native Teams-Freigabe geschlossen. Paketname und Installer-Anzeige sind jeweils nur Teilbefunde. Die verbindliche Familien-Kontaktliste bleibt eigene Voraussetzung für selbstständigen Kinderbetrieb.
+- Teams und F3 haben unabhängige Freigaben. Audio-Fokus, Klingeln, Gespräch, Durchsagen, Hörspiel-Unterbrechung und zulässige Fortsetzung auf dem Gerät getrennt prüfen. F2 und D bleiben zurückgestellt. [F1.1](docs/hoerwelt-f11-teams.md)
+
 ## HW-028 – Integrierter Familienkalender (P1 / F)
 
 - Lesender lokaler Kalender in Hörwelt mit optionalem nächsten Termin und optionaler Tages-/Wochenseite. Individuelle Kinder- und gemeinsame Familientermine. Titel, Datum, Wochentag, Uhrzeit bzw. ganztägig, verständliche Kennzeichnung neben Farbe. Ganztägige und wiederkehrende Vorkommen sowie Änderungen/Absagen korrekt anzeigen. Kein Verbrauch aus globalen Zeitbudgets.

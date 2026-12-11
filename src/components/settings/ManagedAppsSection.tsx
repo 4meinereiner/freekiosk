@@ -174,6 +174,10 @@ const ManagedAppsSection: React.FC<ManagedAppsSectionProps> = ({
         </Text>
       </View>
 
+      <Text style={styles.sectionInfoText}>
+        Microsoft Teams wird unter Familienkommunikation eingerichtet und geprüft.
+      </Text>
+
       {/* Managed apps list */}
       {managedApps.length === 0 ? (
         <View style={styles.emptyState}>

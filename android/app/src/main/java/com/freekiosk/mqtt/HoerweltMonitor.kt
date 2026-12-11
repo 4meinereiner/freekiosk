@@ -196,7 +196,7 @@ internal class HoerweltMonitor(
         val allowed = remoteApps.allowedPackages()
         if (pkg == HoerweltTeams.PACKAGE) {
             if (pkg !in allowed || !HoerweltTeams.active()) return "teams_supervision_required"
-            return teamsPolicyError(day())
+            return HoerweltTeams.installBlock(context) ?: teamsPolicyError(day())
         }
         if (pkg !in allowed) return if (isRestrictedKiosk(context)) "app_not_allowed" else null
         val permission = runCatching { HoerweltMediaControl.sessions(context) }.isSuccess
@@ -585,7 +585,8 @@ internal class HoerweltMonitor(
         recordUsage(Sample(time, hearing, visible, visible?.let(rules::category)), today)
         run {
             if (HoerweltTeams.needsReconciliation() && (!HoerweltTeams.active() || configured == null ||
-                    HoerweltTeams.PACKAGE !in allowed || teamsPolicyError(today) != null || !observation.kiosk)) {
+                    HoerweltTeams.PACKAGE !in allowed || teamsPolicyError(today) != null ||
+                    !observation.kiosk || HoerweltTeams.installBlock(context) != null)) {
                 HoerweltTeams.closeWindow(context)
             }
             enforceForeground(allowed, today, time.elapsed)

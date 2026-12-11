@@ -30,6 +30,21 @@ jobs:
           cache-read-only: true
       - name: Install JavaScript dependencies
         run: npm ci
+      - name: Record production npm dependency audit
+        shell: bash
+        run: |
+          npm audit --omit=dev --json > "$RUNNER_TEMP/hoerwelt-npm-audit.json" || true
+          node - "$RUNNER_TEMP/hoerwelt-npm-audit.json" <<'JS'
+          const fs = require("node:fs");
+          const report = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          if (!report.metadata || !report.vulnerabilities) throw Error("npm audit result unavailable");
+          console.log("Production dependency audit:", JSON.stringify(report.metadata.vulnerabilities));
+          for (const [name, detail] of Object.entries(report.vulnerabilities)) {
+            if (detail.severity === "high" || detail.severity === "critical") {
+              console.log(detail.severity + " " + name + " " + detail.range);
+            }
+          }
+          JS
       - name: Run existing JavaScript tests
         run: npm test -- --runInBand
       - name: Test Home Assistant MQTT contract fixtures

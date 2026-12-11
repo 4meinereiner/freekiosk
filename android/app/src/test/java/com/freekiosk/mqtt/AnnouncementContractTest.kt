@@ -24,9 +24,7 @@ class AnnouncementContractTest {
         assertNull(AnnouncementContract.reject(job, "speak", 1))
         assertEquals("expired", AnnouncementContract.reject(job, "speak", 30_000))
         assertEquals("invalid_validity", AnnouncementContract.reject(job.copy(expires = 50_000), "speak", 1))
-        for (command in listOf("announcement/speak", "announcement/stop", "tts", "audio_play", "audio_beep")) {
-            assertTrue(B2MqttContract.ignoreRetained(command, false))
-        }
+        assertFalse(B2MqttContract.acceptsControlMessage(retained = true, payloadBytes = 512))
     }
 
     @Test fun replayJournalRejectsSameIdAfterRecreation() {

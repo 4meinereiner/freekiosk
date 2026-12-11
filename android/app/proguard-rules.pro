@@ -91,3 +91,9 @@
 -dontwarn net.jpountz.xxhash.**
 -dontwarn org.jboss.marshalling.**
 -dontwarn org.osgi.annotation.bundle.Export
+
+# Netty uses these JNDI types for certificate-error diagnostics in its TLS
+# server and native OpenSSL paths. Hörwelt uses an outgoing Android JSSE
+# client and the managed APK is checked to exclude Netty's native TLS provider.
+-dontwarn javax.naming.ldap.LdapName
+-dontwarn javax.naming.ldap.Rdn

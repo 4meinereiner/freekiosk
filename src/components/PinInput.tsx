@@ -14,7 +14,6 @@ const { KioskModule, AudioControlModule, FlashlightModule, RotationControlModule
 
 interface PinInputProps {
   onSuccess: () => void;
-  storedPin: string; // Kept for backward compatibility but not used
 }
 
 const PinInput: React.FC<PinInputProps> = ({ onSuccess }) => {

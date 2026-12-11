@@ -152,6 +152,9 @@ class KioskModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaM
         currentInstance = this
     }
 
+    override fun getConstants(): Map<String, Any> =
+        mapOf("HOERWELT_MANAGED_BUILD" to BuildConfig.HOERWELT_MANAGED_BUILD)
+
     override fun getName(): String {
         return "KioskModule"
     }

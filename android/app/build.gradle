@@ -113,8 +113,8 @@ android {
         applicationId (project.hasProperty("hoerweltStable") ? "com.freekiosk.hoerwelt.v03" : "com.freekiosk.hoerwelt.v03.test")
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 68
-        versionName "2.0.0-hoerwelt.15-security-test"
+        versionCode 69
+        versionName "2.0.0-hoerwelt.16-s11"
 
         // Expose self-update flag to both Kotlin (BuildConfig) and JS (via UpdateModule constants)
         buildConfigField "boolean", "HOERWELT_MANAGED_BUILD", project.hasProperty("hoerweltStable").toString()
@@ -149,7 +149,7 @@ android {
                 keyAlias keystoreProperties['FREEKIOSK_UPLOAD_KEY_ALIAS']
                 keyPassword keystoreProperties['FREEKIOSK_UPLOAD_KEY_PASSWORD']
             } else {
-                if (project.hasProperty('hoerweltStable')) {
+                if (project.hasProperty('hoerweltStable') && !project.hasProperty('hoerweltUnsigned')) {
                     throw new GradleException('Stable Hoerwelt build requires a private release signing key')
                 }
                 // Local debug fallback is never used by the CI workflow.
@@ -173,7 +173,7 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            signingConfig signingConfigs.release
+            signingConfig project.hasProperty('hoerweltUnsigned') ? null : signingConfigs.release
             minifyEnabled enableProguardInReleaseBuilds
             shrinkResources true
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"

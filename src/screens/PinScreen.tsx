@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { View, StyleSheet, TouchableOpacity, Text, NativeModules, BackHandler } from 'react-native';
 import PinInput from '../components/PinInput';
 import { StorageService } from '../utils/storage';
-import { migrateOldPin, hasSecurePin } from '../utils/secureStorage';
 import AppLauncherModule from '../utils/AppLauncherModule';
 import { grantSettingsAccess } from '../utils/authState';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -19,13 +18,10 @@ interface PinScreenProps {
 const PinScreen: React.FC<PinScreenProps> = ({ navigation, route }) => {
   const initialTab = route?.params?.initialTab;
   const { t } = useTranslation();
-  const [storedPin, setStoredPin] = useState<string>('1234');
-  const [migrationDone, setMigrationDone] = useState<boolean>(false);
   const [displayMode, setDisplayMode] = useState<'webview' | 'external_app' | 'media_player'>('webview');
   const [externalAppPackage, setExternalAppPackage] = useState<string | null>(null);
 
   useEffect(() => {
-    migrateFromOldSystem();
     loadDisplayMode();
   }, []);
 
@@ -47,29 +43,6 @@ const PinScreen: React.FC<PinScreenProps> = ({ navigation, route }) => {
       setExternalAppPackage(savedExternalAppPackage);
     } catch (error) {
       console.error('[PinScreen] Failed to load display mode:', error);
-    }
-  };
-
-  const migrateFromOldSystem = async (): Promise<void> => {
-    try {
-      // Check if already using secure storage
-      const hasSecure = await hasSecurePin();
-
-      if (!hasSecure) {
-        // Migrate from old plaintext storage
-        const oldPin = await StorageService.getPin();
-        await migrateOldPin(oldPin);
-
-        // Clear old PIN from AsyncStorage for security
-        if (oldPin && oldPin !== '1234') {
-          await StorageService.savePin(''); // Clear old plaintext PIN
-        }
-      }
-
-      setMigrationDone(true);
-    } catch (error) {
-      console.error('[PinScreen] Migration error:', error);
-      setMigrationDone(true); // Continue anyway
     }
   };
 
@@ -116,18 +89,13 @@ const PinScreen: React.FC<PinScreenProps> = ({ navigation, route }) => {
     navigation.navigate('Kiosk');
   };
 
-  // Wait for migration before showing PIN input
-  if (!migrationDone) {
-    return <View style={styles.container} />;
-  }
-
   return (
     <View style={styles.container}>
       <TouchableOpacity style={styles.backButton} onPress={handleBack}>
         <Text style={styles.backButtonText}>{t('general.backToKiosk')}</Text>
       </TouchableOpacity>
 
-      <PinInput onSuccess={handleSuccess} storedPin={storedPin} />
+      <PinInput onSuccess={handleSuccess} />
     </View>
   );
 };

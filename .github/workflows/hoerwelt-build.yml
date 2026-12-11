@@ -16,16 +16,18 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
           cache: npm
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
         with:
           cache-read-only: true
       - name: Install JavaScript dependencies
@@ -49,7 +51,7 @@ jobs:
         run: npm test -- --runInBand
       - name: Test Home Assistant MQTT contract fixtures
         run: python3 -m unittest discover -s home_assistant/tests
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
         with:
           packages: 'platform-tools'
           log-accepted-android-sdk-licenses: false
@@ -58,99 +60,93 @@ jobs:
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006"
           cp android/gradle.properties.template android/gradle.properties
           printf '\nnewArchEnabled=true\nhermesEnabled=true\nreactNativeArchitectures=arm64-v8a\n' >> android/gradle.properties
-      - name: Validate permanent signing key
+      - name: Run native time and policy unit tests
+        working-directory: android
+        run: bash gradlew :app:testReleaseUnitTest -PhoerweltStable -PhoerweltUnsigned --no-daemon --stacktrace
+      - name: Assemble unsigned managed APK
+        working-directory: android
+        run: bash gradlew :app:assembleRelease -PhoerweltStable -PhoerweltUnsigned --no-daemon --stacktrace
+      - name: Stage package and build evidence
+        run: |
+          mkdir -p candidate
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk candidate/app-unsigned.apk
+          (cd candidate && sha256sum app-unsigned.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: hoerwelt-s11-unsigned
+          path: candidate/
+          if-no-files-found: error
+          retention-days: 7
+
+  sign:
+    needs: [build, check-ha]
+    if: github.ref == 'refs/heads/hoerwelt-instandsetzung'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: hoerwelt-s11-unsigned
+          path: candidate
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: 'build-tools;36.0.0'
+          log-accepted-android-sdk-licenses: false
+      - name: Sign and verify test APK
         shell: bash
         env:
           KEY_B64: ${{ secrets.HOERWELT_KEYSTORE_B64 }}
           STORE_PW: ${{ secrets.HOERWELT_STORE_PASSWORD }}
           KEY_PW: ${{ secrets.HOERWELT_KEY_PASSWORD }}
           KEY_ALIAS: ${{ secrets.HOERWELT_KEY_ALIAS }}
-          CERT_SHA: ${{ vars.HOERWELT_CERT_SHA256 }}
         run: |
           set -euo pipefail
           umask 077
-          KS="$RUNNER_TEMP/hoerwelt-parallel.jks"
-          for name in KEY_B64 STORE_PW KEY_PW KEY_ALIAS CERT_SHA; do
-            test -n "${!name}" || { echo "Missing signing setting: $name"; exit 1; }
+          ks="$RUNNER_TEMP/hoerwelt.jks"
+          trap 'rm -f -- "$ks"' EXIT
+          expected="ef4597f1c2e0be478f0b2348a824db722132927ef79cac4ed5f9ba7b464e8582"
+          read -r hash file < candidate/SHA256SUMS
+          test "$file" = app-unsigned.apk
+          test "$(sha256sum candidate/app-unsigned.apk | cut -d' ' -f1)" = "$hash"
+          bt="$ANDROID_HOME/build-tools/36.0.0"
+          "$bt/aapt2" dump badging candidate/app-unsigned.apk > "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='com.freekiosk.hoerwelt.v03' versionCode='69'" "$RUNNER_TEMP/badging.txt"
+          test "$(unzip -Z1 candidate/app-unsigned.apk | sed -n 's|^lib/\([^/]*\)/.*|\1|p' | sort -u)" = "arm64-v8a"
+          "$bt/zipalign" -f -P 16 4 candidate/app-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          printf '%s' "$KEY_B64" | base64 --decode > "$ks"
+          unset KEY_B64
+          actual="$(keytool -exportcert -keystore "$ks" -storepass:env STORE_PW -alias "$KEY_ALIAS" | sha256sum | cut -d' ' -f1)"
+          test "$actual" = "$expected"
+          mkdir -p signed
+          "$bt/apksigner" sign --ks "$ks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PW --key-pass env:KEY_PW --out signed/app-release.apk "$RUNNER_TEMP/aligned.apk"
+          rm -f -- "$ks"
+          unset STORE_PW KEY_PW KEY_ALIAS
+          "$bt/apksigner" verify --verbose --print-certs signed/app-release.apk > signed/signature.txt
+          grep -Fx "Signer #1 certificate SHA-256 digest: $expected" signed/signature.txt
+          apkanalyzer manifest print signed/app-release.apk > signed/manifest.xml
+          for component in MainActivity DeviceAdminReceiver BootReceiver ProvisioningModeActivity PolicyComplianceActivity FreeKioskAccessibilityService HoerweltMediaListener; do
+            grep -F "com.freekiosk.$component" signed/manifest.xml >/dev/null
           done
-          expected="$(printf '%s' "$CERT_SHA" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
-          test "$expected" = "ef4597f1c2e0be478f0b2348a824db722132927ef79cac4ed5f9ba7b464e8582" || { echo "Certificate variable differs from approved fingerprint"; exit 1; }
-          printf '%s' "$KEY_B64" | base64 --decode > "$KS"
-          actual="$(keytool -exportcert -keystore "$KS" -storepass:env STORE_PW -alias "$KEY_ALIAS" | sha256sum | cut -d' ' -f1)"
-          test "$actual" = "$expected" || { echo "Unexpected signing certificate"; exit 1; }
-          # Verify both passwords and access to the private key without exporting it.
-          keytool -certreq -keystore "$KS" -storepass:env STORE_PW -keypass:env KEY_PW -alias "$KEY_ALIAS" -file "$RUNNER_TEMP/hoerwelt-check.csr"
-          rm -f "$RUNNER_TEMP/hoerwelt-check.csr"
-          export KS
-          python3 - <<'PY'
-          import os
-          def escape(value):
-              return ''.join('\\u%04x' % int.from_bytes(b, 'big') for b in (value.encode('utf-16-be')[i:i+2] for i in range(0, len(value.encode('utf-16-be')), 2)))
-          keys = {'STORE_FILE':'KS','STORE_PASSWORD':'STORE_PW','KEY_ALIAS':'KEY_ALIAS','KEY_PASSWORD':'KEY_PW'}
-          with open('android/gradle.properties', 'a', encoding='ascii') as f:
-              for suffix, env in keys.items():
-                  encoded = escape(os.environ[env])
-                  if env in ('STORE_PW', 'KEY_PW'):
-                      print('::add-mask::' + encoded)
-                  f.write('\nFREEKIOSK_UPLOAD_' + suffix + '=' + encoded + '\n')
-          PY
-          chmod 600 android/gradle.properties
-          echo "HW_GRADLE_FLAG=-PhoerweltStable" >> "$GITHUB_ENV"
-          echo "HW_PACKAGE=com.freekiosk.hoerwelt.v03" >> "$GITHUB_ENV"
-          echo "HW_ARTIFACT=hoerwelt-v15-security-arm64" >> "$GITHUB_ENV"
-          echo "HW_CERT_SHA=$expected" >> "$GITHUB_ENV"
-          echo "Permanent signing certificate and private key access verified."
-      - name: Run native time and policy unit tests
-        working-directory: android
-        run: bash gradlew :app:testReleaseUnitTest $HW_GRADLE_FLAG --no-daemon --stacktrace
-      - name: Build signed Hörwelt APK
-        working-directory: android
-        run: bash gradlew :app:assembleRelease $HW_GRADLE_FLAG --no-daemon --stacktrace
-      - name: Verify APK
-        run: |
-          APK=android/app/build/outputs/apk/release/app-release.apk
-          test -s "$APK"
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$APK" | grep -F "package: name='$HW_PACKAGE' versionCode='68'"
-          test "$(unzip -Z1 "$APK" | sed -n 's|^lib/\([^/]*\)/.*|\1|p' | sort -u)" = "arm64-v8a"
-          if [[ -n "${HW_CERT_SHA:-}" ]]; then
-            actual="$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
-            test "$actual" = "$HW_CERT_SHA"
-          fi
-          apkanalyzer manifest print "$APK" > "$RUNNER_TEMP/parallel-manifest.xml"
-          python3 - "$RUNNER_TEMP/parallel-manifest.xml" <<'PY'
-          import sys, os, xml.etree.ElementTree as ET
-          root = ET.parse(sys.argv[1]).getroot()
-          a = "{http://schemas.android.com/apk/res/android}"
-          assert root.attrib["package"] == os.environ["HW_PACKAGE"]
-          assert any(x.get(a+"name") == "android.intent.category.HOME" for x in root.iter("category"))
-          names = {x.get(a+"name", "") for x in root.iter() if x.tag in ("activity", "receiver", "service")}
-          assert all("com.freekiosk." + component in names for component in ("DeviceAdminReceiver", "BootReceiver", "ProvisioningModeActivity", "PolicyComplianceActivity", "FreeKioskAccessibilityService"))
-          assert "com.freekiosk.MainActivity" in names
-          assert "com.freekiosk.HoerweltMediaListener" in names
-          service = next(s for s in root.iter("service") if s.get(a+"name") == "com.freekiosk.FreeKioskAccessibilityService")
-          assert service.get(a+"enabled", "true") == "true"
-          print("Kiosk component checks passed")
-          PY
-          (cd "$(dirname "$APK")" && sha256sum app-release.apk) | tee "$APK.sha256"
-      - uses: actions/upload-artifact@v4
+          grep -F 'android.intent.category.HOME' signed/manifest.xml >/dev/null
+          (cd signed && sha256sum app-release.apk > app-release.apk.sha256 && cat app-release.apk.sha256)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: ${{ env.HW_ARTIFACT }}
+          name: hoerwelt-v16-s11-arm64
           path: |
-            android/app/build/outputs/apk/release/app-release.apk
-            android/app/build/outputs/apk/release/app-release.apk.sha256
+            signed/app-release.apk
+            signed/app-release.apk.sha256
+            signed/signature.txt
+            signed/manifest.xml
           if-no-files-found: error
-      - name: Remove temporary signing material
-        if: always()
-        run: |
-          rm -f "$RUNNER_TEMP/hoerwelt-parallel.jks" "$RUNNER_TEMP/hoerwelt-check.csr" android/gradle.properties
 
   check-ha:
     name: Validate H1 in Home Assistant
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
       - name: Generate the two-device test configuration
         shell: bash
         run: |

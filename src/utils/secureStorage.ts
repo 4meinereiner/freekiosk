@@ -196,10 +196,9 @@ function hexToBytes(hex: string): Uint8Array {
 // PIN) in AsyncStorage, which does survive restarts on the affected firmwares.
 
 async function savePinFallback(payload: string): Promise<void> {
-  try {
-    await AsyncStorage.setItem(PIN_FALLBACK_KEY, payload);
-  } catch (e) {
-    console.error('[SecureStorage] Error saving PIN fallback:', e);
+  await AsyncStorage.setItem(PIN_FALLBACK_KEY, payload);
+  if (await AsyncStorage.getItem(PIN_FALLBACK_KEY) !== payload) {
+    throw new Error('PIN fallback could not be verified');
   }
 }
 
@@ -304,14 +303,14 @@ export async function verifySecurePin(inputPin: string): Promise<{
       };
     }
 
-    // Get stored PIN data from Keystore. A broken keystore (issue #200) can
-    // throw here rather than return null — treat that as "no value" so we can
-    // still fall back to AsyncStorage / the default PIN instead of dead-ending.
+    // Only stored credentials can authorize a managed device.
+    let keychainReadFailed = false;
     let credentials: Awaited<ReturnType<typeof Keychain.getGenericPassword>> = false;
     try {
       credentials = await Keychain.getGenericPassword({ service: PIN_SERVICE });
     } catch (e) {
-      console.warn('[SecureStorage] Keychain read failed during verify:', e);
+      keychainReadFailed = true;
+      console.warn('[SecureStorage] Keychain unavailable during PIN verification');
     }
 
     if (!credentials) {
@@ -349,8 +348,10 @@ export async function verifySecurePin(inputPin: string): Promise<{
         // Found plaintext PIN from v1.0.0-1.0.3
         if (inputPin === legacyPlaintextPin) {
           // Success - migrate to v2
-          await saveSecurePin(inputPin); // Save with PBKDF2
-          await clearLegacyPlaintextPin(); // Remove plaintext
+          if (!(await saveSecurePin(inputPin))) {
+            return { success: false, message: 'PIN storage unavailable. Contact the administrator.' };
+          }
+          await clearLegacyPlaintextPin(); // Remove plaintext only after verified persistence
           await resetPinAttempts();
           return {
             success: true,
@@ -378,7 +379,11 @@ export async function verifySecurePin(inputPin: string): Promise<{
         }
       }
 
-      // No PIN at all - use default '1234' (backward compatibility)
+      if (keychainReadFailed || (Platform.OS === 'android' && KioskModule?.HOERWELT_MANAGED_BUILD !== false)) {
+        return { success: false, message: 'PIN storage unavailable. Contact the administrator.' };
+      }
+
+      // Unmanaged installations retain the existing initial setup behavior.
       if (inputPin === '1234') {
         await resetPinAttempts();
         return { success: true };

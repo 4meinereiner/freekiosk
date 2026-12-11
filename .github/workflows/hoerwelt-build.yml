@@ -31,7 +31,11 @@ jobs:
         with:
           cache-read-only: true
       - name: Install JavaScript dependencies
-        run: npm ci
+        run: |
+          nanoid_version="$(node -p "require('./package-lock.json').packages['node_modules/nanoid'].version")"
+          nanoid_integrity="$(node -p "require('./package-lock.json').packages['node_modules/nanoid'].integrity")"
+          test "$(npm view "nanoid@$nanoid_version" dist.integrity)" = "$nanoid_integrity"
+          npm ci
       - name: Collect JavaScript dependency inventory
         shell: bash
         run: |
@@ -41,7 +45,7 @@ jobs:
           npm sbom --package-lock-only --sbom-format cyclonedx > "$RUNNER_TEMP/js-evidence/npm-sbom.cdx.json"
           npm ls --all --long --json > "$RUNNER_TEMP/js-evidence/npm-tree.json"
           cp package-lock.json "$RUNNER_TEMP/js-evidence/"
-          for spec in cross-spawn@7 shell-quote@1 fast-xml-parser@4; do
+          for spec in cross-spawn@7 shell-quote@1 fast-xml-parser@4 nanoid@3; do
             npm view "$spec" version dist.tarball dist.integrity dependencies --json > "$RUNNER_TEMP/js-evidence/${spec}.json"
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

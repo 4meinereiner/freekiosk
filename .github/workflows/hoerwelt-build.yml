@@ -89,6 +89,7 @@ jobs:
           mkdir -p "$out"
           (cd android && bash gradlew :app:dependencies -PhoerweltStable -PhoerweltUnsigned --no-daemon --console=plain) > "$out/gradle-dependencies.txt"
           unzip -Z1 android/app/build/outputs/apk/release/app-release-unsigned.apk > "$out/apk-entries.txt"
+          cp -R android/app/build/test-results/testReleaseUnitTest "$out/native-unit-tests"
           python3 scripts/hoerwelt-native-evidence.py "$out" android/app/build
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -139,7 +140,7 @@ jobs:
           test "$(sha256sum candidate/app-unsigned.apk | cut -d' ' -f1)" = "$hash"
           bt="$ANDROID_HOME/build-tools/36.0.0"
           "$bt/aapt2" dump badging candidate/app-unsigned.apk > "$RUNNER_TEMP/badging.txt"
-          grep -F "package: name='com.freekiosk.hoerwelt.v03' versionCode='69'" "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='com.freekiosk.hoerwelt.v03' versionCode='70'" "$RUNNER_TEMP/badging.txt"
           test "$(unzip -Z1 candidate/app-unsigned.apk | sed -n 's|^lib/\([^/]*\)/.*|\1|p' | sort -u)" = "arm64-v8a"
           "$bt/zipalign" -f -P 16 4 candidate/app-unsigned.apk "$RUNNER_TEMP/aligned.apk"
           printf '%s' "$KEY_B64" | base64 --decode > "$ks"
@@ -160,7 +161,7 @@ jobs:
           (cd signed && sha256sum app-release.apk > app-release.apk.sha256 && cat app-release.apk.sha256)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: hoerwelt-v16-s11-arm64
+          name: hoerwelt-v17-s11-arm64
           path: |
             signed/app-release.apk
             signed/app-release.apk.sha256

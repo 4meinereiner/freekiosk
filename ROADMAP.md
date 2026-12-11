@@ -1,6 +1,11 @@
 # Roadmap / Arbeitspakete
 Phasen sind vorgeschlagene Release-Gates, keine zugesagten Termine. Kleine Commits im bestehenden Branch; Abhängigkeiten prüfen. Nicht alle Ziele in einen ungetesteten Build packen. Kein Gerätetest als bestanden voraussetzen.
 
+## S1.1 · Freigabestand
+
+Die [S1.1-Arbeitsnachweise](docs/hoerwelt-s11-sicherheit.md) dokumentieren die Abhängigkeiten, Build-Kette und Softwarehärtung. Vor einer produktiven Freigabe sind die verbleibenden relevanten npm-/CI-Risiken, der PIN-Altpersistenzpfad und der Signaturschutz abzuschließen. Die [gemeinsame Geräteabnahme](docs/hoerwelt-s11-abnahme.md) bündelt A14, A15 und den vorhandenen HA-Kandidaten. Teams bleibt bis zu Signatur-, Kontakt- und Telefonienachweisen geschlossen.
+
+
 | Phase / Ziel | Arbeitspakete in Reihenfolge | Gate |
 |---|---|---|
 | A / V0.5 Baseline | A1 Repo/HEAD, Änderungen/Build/Signatur, bestehende Doku prüfen. A2 Konsolidierte Dokumentation übernehmen. A3 offene Tests und Regressionen identifizieren, alten MQTT-Eintrag nur analysieren. | Dokumentationscommit, klare Ausgangsbasis, nächste IDs; kein unnötiger APK-Build. |

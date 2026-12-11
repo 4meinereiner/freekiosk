@@ -1,5 +1,12 @@
 # Hörwelt – Projektstatus und Checkpoint
 
+## S1.1 · Abhängigkeiten und Softwarehärtung
+
+- Android-Prüfstand `2ceefe2`, ARM64, Code 70, `2.0.0-hoerwelt.17-s11`. Die PIN-Prüfung sperrt den verwalteten Build ohne gültigen Nachweis. Die CI trennt Build und Signierung. Die Lockdatei aktualisiert cross-spawn, fast-xml-parser, shell-quote und Nano ID. Netty wird im HiveMQ-Graph auf 4.1.142.Final vereinheitlicht.
+- npm-Produktionsbaum 38 → 41 Meldungen, kritisch 3 → 0, hoch 15 → 14. Der OSV-Lauf meldet 0 bei 182 Maven-Koordinaten nach 7 Netty-Advisories im Vorlauf. [Sicherheitsbericht und Testprotokoll](docs/hoerwelt-s11-sicherheit.md) · [Abhängigkeitsmatrix](docs/hoerwelt-s11-abhaengigkeiten.md)
+- [Signierte ARM64-Test-APK](https://github.com/4meinereiner/freekiosk/actions/runs/48835141576/artifacts/16551424682) · [CI-Nachweise](https://github.com/4meinereiner/freekiosk/actions/runs/48835141576). APK-SHA-256 `86ca87ecd5e08f8a693bfa6bccae48727175d48a740ed18c29041285eea4e269`.
+- [Geräteabnahme A14, A15 und Home Assistant](docs/hoerwelt-s11-abnahme.md) offen. Teams ist weiterhin geschlossen. H1.2/H1.3 gelten am unveränderten HA-Checkpoint `c83c9c2` weiter. Die produktive Freigabe bleibt gesperrt.
+
 ## Android-Sicherheitsrunde · Code 68
 
 - Ausgangsstände Android `b08c2af` (67) und Home Assistant `c83c9c2` (0.3.2). Die H1.2/H1.3-Nachweise gelten für den unveränderten HA-Prüfstand. [HA-Prüfnachweise](https://github.com/4meinereiner/hoerwelt-ha/blob/c83c9c2/docs/h13.md)

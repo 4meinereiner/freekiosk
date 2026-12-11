@@ -1,5 +1,12 @@
 # Hörwelt – Projektstatus und Checkpoint
 
+## Android-Sicherheitsrunde · Code 68
+
+- Ausgangsstände Android `b08c2af` (67) und Home Assistant `c83c9c2` (0.3.2). Die H1.2/H1.3-Nachweise gelten für den unveränderten HA-Prüfstand. [HA-Prüfnachweise](https://github.com/4meinereiner/hoerwelt-ha/blob/c83c9c2/docs/h13.md)
+- ARM64-Teststand `2.0.0-hoerwelt.15-security-test`, Code 68. Android sperrt gespeicherte MQTT-Steuerzustellungen und übergroße Steuerpayloads vor der Decodierung. Verbindungslogs lassen MQTT-Zugangsdaten aus. Der verwaltete Build nimmt keine Konfigurations-Intents am Launcher entgegen und verlangt einen API-Schlüssel für den optionalen HTTP-Dienst. Kontinuierliche Wiedergabe über mehrere Mitternächte wird nach lokalen Tagen verteilt.
+- Play Store ist der offizielle Teams-Bezugsweg für den Pilot. Ein elternverwaltetes Google-Konto ist zulässig. Vertrauenswürdige Teams-Signaturreferenz und Geräteabnahme bleiben ausstehend. [Sicherheitsbericht und Abnahme](docs/hoerwelt-android-sicherheitsabnahme.md)
+
+
 ## Phase F1.1 · Teams-Bezug und Diagnose
 
 - Ausgangsstand Android `efbfffef`, H1 Code 66. F1.1-Quellstand `2.0.0-hoerwelt.14-f11`, Code 67, bisheriges Paket `com.freekiosk.hoerwelt.v03`. [Signierte ARM64-APK und SHA-256-Prüfsumme](https://github.com/4meinereiner/freekiosk/actions/runs/48775697695/artifacts/16519457181) aus Build-Commit `4072d26`. SHA-256 der APK `b858e11fe2419004eb93e9cab61c03f068ae564cf00de7125fc789b525ebb9f8`. [CI](https://github.com/4meinereiner/freekiosk/actions/runs/48775697695) bestätigt 71 JavaScript-Tests, 12 HA-Vertragstests, native Android-Release-Unit-Tests, isolierte HA-Konfigurationsprüfung, Paket, Code 67, ARM64, Kiosk-Komponenten und das bisherige Hörwelt-Zertifikat. Geräteprüfung offen.

@@ -297,14 +297,7 @@ class KioskMqttClient(
 
         try {
             val protocol = if (config.useTls) "ssl" else "tcp"
-            val maskedPass = config.password?.let { p ->
-                when {
-                    p.length <= 4 -> "****"
-                    p.length <= 6 -> "${p.take(1)}${"*".repeat(p.length - 2)}${p.takeLast(1)}"
-                    else -> "${p.take(2)}${"*".repeat((p.length - 4).coerceAtMost(10))}${p.takeLast(2)}"
-                }
-            } ?: "(none)"
-            Log.i(TAG, "Connecting to $protocol://${config.brokerUrl}:${config.port} as $effectiveClientId (device=$deviceId, topic=$topicId, tls=${config.useTls}, user=${config.username ?: "(none)"}, pass=$maskedPass)")
+            Log.i(TAG, "Connecting to $protocol://${config.brokerUrl}:${config.port} as $effectiveClientId")
 
             // Build the MQTT 3.1.1 async client
             val clientBuilder = MqttClient.builder()

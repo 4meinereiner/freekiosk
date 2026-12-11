@@ -35,3 +35,16 @@ Zuerst ein isoliertes A15 mit Backup und Wiederherstellungsmöglichkeit verwende
 | Teams-Auswege und Widerruf | Prüfen, ob Links, Share-Flows, Browser, Kontaktaufnahme und Systemdialoge innerhalb der Schutzgrenzen bleiben. Ablauf und Widerruf müssen Lock-Task-Freigabe entziehen. Kein unbegleiteter Kinderbetrieb ohne nachgewiesene Kontaktgrenze. | Gerät offen |
 
 Für Teams gelten die ergänzenden [Bezugs- und Signaturregeln](hoerwelt-f11-teams.md) und die [F1-Gerätecheckliste](hoerwelt-f1-geraeteabnahme.md). Familienkalender, Intercom und Hörspielübertragung bleiben zurückgestellt.
+
+## Verifizierter Testbuild
+
+- [Signierte ARM64-APK mit SHA-256-Datei](https://github.com/4meinereiner/freekiosk/actions/runs/48793310600/artifacts/16527865208), VersionCode 68, Paket `com.freekiosk.hoerwelt.v03`. Prüfsumme der APK `aac82ff6baed39aedb5d7436d00a6f27d9821e392edc80907bee69b8934046fb`.
+- [Build-Code `0e188ae`](https://github.com/4meinereiner/freekiosk/commit/0e188aee559c3dffac964b645b74c59ce2560ad2) · [GitHub Actions](https://github.com/4meinereiner/freekiosk/actions/runs/48793310600). 71 JavaScript-Tests in 13 Suiten, 12 HA-Vertragstests, native Android-Release-Unit-Tests und die isolierte HA-Konfigurationsprüfung bestanden. Die neue Mitternachtsprüfung deckt zwei lokale Tageswechsel mit einem 23-Stunden-Tag ab. `apksigner`, Version, ARM64 und Kiosk-Komponenten wurden im fertigen Paket geprüft.
+- Das Zertifikat der APK entspricht dem bisherigen Hörwelt-Zertifikat mit SHA-256 `ef4597f1c2e0be478f0b2348a824db722132927ef79cac4ed5f9ba7b464e8582`. Das ist der Nachweis für Hörwelt. Die Signatur der separat installierten Teams-App bleibt offen.
+- Ein erster Lauf scheiterte beim Kompilieren eines noch nicht angepassten Durchsage-Tests. Der Test wurde auf den neuen gemeinsamen MQTT-Eingangsvertrag umgestellt und der vollständige Lauf bestand.
+
+## Offene Sicherheitsbefunde zur Freigabe
+
+Der npm-Lauf meldete 61 Befunde im gesamten Baum. `npm audit --omit=dev` meldete **38 Befunde** im als Produktion markierten Baum, davon 3 kritisch, 15 hoch, 19 moderat und 1 niedrig. Die drei kritisch markierten Pakete sind `cross-spawn`, `fast-xml-parser` und `shell-quote`. Der Lockfile-Vergleich findet diese unter anderem in Node-Prozessaufrufen, React-Native-Debug-Werkzeugen und den Plattform-CLIs. Der Produktionsbaum enthält Bauwerkzeuge. Diese Zuordnung beweist weder, dass ein Paket über den fertigen Android-Build erreichbar ist, noch, dass der Produktionsbuild frei von Auswirkungen ist. `@react-navigation/core` und `query-string` gehören zur Navigations-Abhängigkeitskette und erfordern eine separate Laufzeitprüfung. Vor einer produktiven Freigabe sind die Erreichbarkeit, zulässige Dependency-Updates und die Gradle-/Maven-Abhängigkeitsprüfung offen. Der signierte Build ist für die isolierte Abnahme bestimmt.
+
+Die Eltern-PIN verwendet geschützte Speicherung und einen Legacy-Wiederherstellungspfad. Auf eingerichteten Geräten ist die Fehlerreaktion bei nicht zugänglicher oder fehlender Keystore- und Altdatenbasis gesondert abzunehmen. Ein nicht erreichbarer PIN-Speicher darf keine unbeabsichtigte Elternfreigabe ergeben. Das wurde in diesem Build nicht auf Hardware nachgewiesen.

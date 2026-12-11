@@ -4,6 +4,7 @@
 
 - Ausgangsstände Android `b08c2af` (67) und Home Assistant `c83c9c2` (0.3.2). Die H1.2/H1.3-Nachweise gelten für den unveränderten HA-Prüfstand. [HA-Prüfnachweise](https://github.com/4meinereiner/hoerwelt-ha/blob/c83c9c2/docs/h13.md)
 - ARM64-Teststand `2.0.0-hoerwelt.15-security-test`, Code 68. Android sperrt gespeicherte MQTT-Steuerzustellungen und übergroße Steuerpayloads vor der Decodierung. Verbindungslogs lassen MQTT-Zugangsdaten aus. Der verwaltete Build nimmt keine Konfigurations-Intents am Launcher entgegen und verlangt einen API-Schlüssel für den optionalen HTTP-Dienst. Kontinuierliche Wiedergabe über mehrere Mitternächte wird nach lokalen Tagen verteilt.
+- [Signierte APK und Prüfsumme](https://github.com/4meinereiner/freekiosk/actions/runs/48793310600/artifacts/16527865208) · [bestandener CI-Lauf](https://github.com/4meinereiner/freekiosk/actions/runs/48793310600). APK-SHA-256 `aac82ff6baed39aedb5d7436d00a6f27d9821e392edc80907bee69b8934046fb`. Code-Checkpoint `0e188ae`. Geräteabnahme offen. npm meldet 38 Einträge im Produktionsbaum, davon 3 kritisch und 15 hoch. Ihre Erreichbarkeit im APK und die Abhilfe sind vor Freigabe separat zu klären.
 - Play Store ist der offizielle Teams-Bezugsweg für den Pilot. Ein elternverwaltetes Google-Konto ist zulässig. Vertrauenswürdige Teams-Signaturreferenz und Geräteabnahme bleiben ausstehend. [Sicherheitsbericht und Abnahme](docs/hoerwelt-android-sicherheitsabnahme.md)
 
 

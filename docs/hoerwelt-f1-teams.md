@@ -1,5 +1,7 @@
 # Hörwelt F1 · Microsoft Teams im beaufsichtigten Testbetrieb
 
+Ab Code 67 gelten die verschärfte Installationsprüfung und die getrennten Befunde aus [F1.1](hoerwelt-f11-teams.md).
+
 Ausgangscheckpoint für Phase F: `c3f6790`. Geprüfter Entwicklungsstand vor F1: `6cc2562` auf `hoerwelt-instandsetzung`, Code 64. F1 führt Code 65, `2.0.0-hoerwelt.12-f1`, im unveränderten Paket `com.freekiosk.hoerwelt.v03` fort. HW-027 bleibt bis zur Geräte- und Sicherheitsabnahme offen.
 
 ## Machbarkeit und Grenzen

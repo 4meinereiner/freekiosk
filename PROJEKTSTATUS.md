@@ -2,10 +2,10 @@
 
 ## Phase F1.1 · Teams-Bezug und Diagnose
 
-- Ausgangsstand Android `efbfffef`, H1 Code 66. F1.1-Quellstand `2.0.0-hoerwelt.14-f11`, Code 67, bisheriges Paket `com.freekiosk.hoerwelt.v03`. Signierter Build und Tests werden über den [Android-Workflow](https://github.com/4meinereiner/freekiosk/actions/workflows/hoerwelt-build.yml) nachgewiesen. Geräteprüfung offen.
+- Ausgangsstand Android `efbfffef`, H1 Code 66. F1.1-Quellstand `2.0.0-hoerwelt.14-f11`, Code 67, bisheriges Paket `com.freekiosk.hoerwelt.v03`. [Signierte ARM64-APK und SHA-256-Prüfsumme](https://github.com/4meinereiner/freekiosk/actions/runs/48775697695/artifacts/16519457181) aus Build-Commit `4072d26`. SHA-256 der APK `b858e11fe2419004eb93e9cab61c03f068ae564cf00de7125fc789b525ebb9f8`. [CI](https://github.com/4meinereiner/freekiosk/actions/runs/48775697695) bestätigt 71 JavaScript-Tests, 12 HA-Vertragstests, native Android-Release-Unit-Tests, isolierte HA-Konfigurationsprüfung, Paket, Code 67, ARM64, Kiosk-Komponenten und das bisherige Hörwelt-Zertifikat. Geräteprüfung offen.
 - Grund für die fehlende Anzeige ist der Paketfilter in der allgemeinen App-Verwaltung. Die Diagnose ist im PIN-Bereich „Familienkommunikation“ und trennt Installation, Quelle, Signatur, unterstützten Weg, Rechte, Push und Freigabe. Der bekannte ADB-Installationsweg ist nicht freigegeben und eine vertrauenswürdige Microsoft-Signaturreferenz fehlt. Teams-Pilot geschlossen.
 - F3 ist auf dem geprüften Android-Stand geplant. Unabhängige Aktivierung und Audio-Geräteprüfung sind Abnahmeanforderungen. F2 und D bleiben zurückgestellt.
-- H1.2 liegt auf dem separaten [HA-Prüfbranch bei `34b86c2`](https://github.com/4meinereiner/hoerwelt-ha/commit/34b86c2be5a3640655e687f60b156dff0548b9c4). Im [CI-Lauf](https://github.com/4meinereiner/hoerwelt-ha/actions/runs/48775112818) bestanden Manifest, Sicherheitslint und Core-Suiten. Marketplace und beide Broker-Lab-Jobs sind fehlgeschlagen. Kein H1.2-Release aus diesem Lauf.
+- H1.2 liegt auf dem separaten [HA-Prüfbranch bei `34b86c2`](https://github.com/4meinereiner/hoerwelt-ha/commit/34b86c2be5a3640655e687f60b156dff0548b9c4). Im [CI-Lauf](https://github.com/4meinereiner/hoerwelt-ha/actions/runs/48775112818) bestanden Manifest, Sicherheitslint und Core-Suiten. Marketplace meldet fehlende Repository-Themen. Beide Broker-Lab-Jobs brachen beim Öffnen von `broker.conf` ab. Kein H1.2-Release aus diesem Lauf.
 - [Diagnose, Quellen und Abnahme](docs/hoerwelt-f11-teams.md)
 
 ## Phase H1.1 · Vereinfachte Home-Assistant-Einrichtung

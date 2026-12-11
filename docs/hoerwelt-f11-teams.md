@@ -44,7 +44,7 @@ Auf einem autorisierten, separaten A15 zuerst die offizielle Installation mit do
 
 Auf dem Android-Ausgangsstand ist F3 als HW-026 geplant. Eine integrierte F3-Implementierung oder ein F3-Testbuild ist auf den geprüften Branches nicht belegt. Beide Funktionen brauchen eigene Einstellungen und Laufzeitzustände. Teams-Sperre, Teams-Installation und Microsoft-Konto dürfen die lokale Intercom weder aktivieren noch sperren. F3 darf die Teams-Lock-Task-Freigabe weder setzen noch verlängern.
 
-Die Phase-E-Ausgabe fordert temporären Fokus mit möglichem Ducking und beendet die Durchsage bei dauerhaftem oder transientem Fokusverlust ohne gezieltes Medien-Resume. Beim regulären Ende kann eine bestätigte, weiterhin erlaubte Mediensitzung fortgesetzt werden. Android-Audio-Fokus meldet Hörwelt keinen verlässlichen Teams-Anrufstatus. Ein verweigerter Fokus kurz vor einer Durchsage und die Audio-Routen für eingehende Anrufe sind daher Geräteprüfungen. Kein automatischer Teams-Resume und keine Ableitung von Anrufzuständen aus Benachrichtigungstext. [Phase-E-Audiocode](https://github.com/4meinereiner/freekiosk/blob/efbfffefb8567b1ac04744215f6d970fb853de7a/android/app/src/main/java/com/freekiosk/mqtt/HoerweltAudio.kt) · [Android-Audio-Fokus](https://developer.android.com/media/optimize/audio-focus)
+Die Phase-E-Ausgabe startet nur bei normalem Android-Audiomodus. Sie kann eine erlaubte Mediensitzung vor der Fokusanforderung pausieren und fordert temporären Fokus mit möglichem Ducking und beendet die Durchsage bei dauerhaftem oder transientem Fokusverlust ohne gezieltes Medien-Resume. Beim regulären Ende kann eine bestätigte, weiterhin erlaubte Mediensitzung fortgesetzt werden. Android-Audio-Fokus meldet Hörwelt keinen verlässlichen Teams-Anrufstatus. Ein verweigerter Fokus kurz vor einer Durchsage und die Audio-Routen für eingehende Anrufe sind daher Geräteprüfungen. Kein automatischer Teams-Resume und keine Ableitung von Anrufzuständen aus Benachrichtigungstext. [Phase-E-Audiocode](https://github.com/4meinereiner/freekiosk/blob/efbfffefb8567b1ac04744215f6d970fb853de7a/android/app/src/main/java/com/freekiosk/mqtt/HoerweltAudio.kt) · [Android-Audio-Fokus](https://developer.android.com/media/optimize/audio-focus)
 
 | Geräteprüfung | Erwartung |
 |---|---|
@@ -54,4 +54,8 @@ Die Phase-E-Ausgabe fordert temporären Fokus mit möglichem Ducking und beendet
 | Zweiter Call während des ersten Calls | Keine zweite Audioaufnahme oder überlagerte Gesprächsausgabe. Teams und F3 jeweils separat abschaltbar. |
 | Gespräch endet, Fehler, Rückweg und Bluetooth | Mikrofon und Fokus sauber freigeben, Lautsprecher und Bluetooth prüfen. Medien nur nach bestätigter Sitzung und geltenden Regeln fortsetzen. |
 
-Alle Geräteprüfungen offen. Code 67 ist ein Diagnose-Teststand. F2 und D sind zurückgestellt.
+Alle Geräteprüfungen offen. F2 und D sind zurückgestellt.
+
+## Signierter Diagnose-Teststand
+
+[ARM64-APK und SHA-256-Prüfsumme](https://github.com/4meinereiner/freekiosk/actions/runs/48775697695/artifacts/16519457181) · [CI-Nachweis](https://github.com/4meinereiner/freekiosk/actions/runs/48775697695). Build-Commit `4072d26`, Version `2.0.0-hoerwelt.14-f11`, Code 67. Die CI bestätigt das bestehende Hörwelt-Signaturzertifikat, Kiosk-Komponenten und die automatisierten Tests. Der Signaturnachweis für die separat installierte Microsoft-App bleibt offen.

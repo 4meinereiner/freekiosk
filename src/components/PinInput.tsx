@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 const { KioskModule, AudioControlModule, FlashlightModule, RotationControlModule } = NativeModules;
 
 interface PinInputProps {
+  storedPin?: string;
   onSuccess: () => void;
 }
 

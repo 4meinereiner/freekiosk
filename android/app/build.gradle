@@ -173,7 +173,7 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            signingConfig project.hasProperty('hoerweltUnsigned') ? null : signingConfigs.release
+            signingConfig = project.hasProperty('hoerweltUnsigned') ? null : signingConfigs.release
             minifyEnabled enableProguardInReleaseBuilds
             shrinkResources true
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"

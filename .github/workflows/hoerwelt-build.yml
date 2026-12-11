@@ -32,11 +32,27 @@ jobs:
           cache-read-only: true
       - name: Install JavaScript dependencies
         run: npm ci
+      - name: Collect JavaScript dependency inventory
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/js-evidence"
+          npm audit --json > "$RUNNER_TEMP/js-evidence/npm-audit.json" || true
+          npm audit --omit=dev --json > "$RUNNER_TEMP/js-evidence/npm-production-audit.json" || true
+          npm sbom --package-lock-only --sbom-format cyclonedx > "$RUNNER_TEMP/js-evidence/npm-sbom.cdx.json"
+          npm ls --all --long --json > "$RUNNER_TEMP/js-evidence/npm-tree.json"
+          cp package-lock.json "$RUNNER_TEMP/js-evidence/"
+          for spec in cross-spawn@7 shell-quote@1 fast-xml-parser@4; do
+            npm view "$spec" version dist.tarball dist.integrity dependencies --json > "$RUNNER_TEMP/js-evidence/${spec}.json"
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: hoerwelt-s11-javascript-evidence
+          path: ${{ runner.temp }}/js-evidence/
+          if-no-files-found: error
       - name: Record production npm dependency audit
         shell: bash
         run: |
-          npm audit --omit=dev --json > "$RUNNER_TEMP/hoerwelt-npm-audit.json" || true
-          node - "$RUNNER_TEMP/hoerwelt-npm-audit.json" <<'JS'
+          node - "$RUNNER_TEMP/js-evidence/npm-production-audit.json" <<'JS'
           const fs = require("node:fs");
           const report = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
           if (!report.metadata || !report.vulnerabilities) throw Error("npm audit result unavailable");
@@ -66,6 +82,19 @@ jobs:
       - name: Assemble unsigned managed APK
         working-directory: android
         run: bash gradlew :app:assembleRelease -PhoerweltStable -PhoerweltUnsigned --no-daemon --stacktrace
+      - name: Collect native and packaged dependency evidence
+        shell: bash
+        run: |
+          out="$RUNNER_TEMP/android-evidence"
+          mkdir -p "$out"
+          (cd android && bash gradlew :app:dependencies -PhoerweltStable -PhoerweltUnsigned --no-daemon --console=plain) > "$out/gradle-dependencies.txt"
+          unzip -Z1 android/app/build/outputs/apk/release/app-release-unsigned.apk > "$out/apk-entries.txt"
+          python3 scripts/hoerwelt-native-evidence.py "$out" android/app/build
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: hoerwelt-s11-android-evidence
+          path: ${{ runner.temp }}/android-evidence/
+          if-no-files-found: error
       - name: Stage package and build evidence
         run: |
           mkdir -p candidate

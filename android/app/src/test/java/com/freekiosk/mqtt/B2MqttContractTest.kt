@@ -18,11 +18,12 @@ class B2MqttContractTest {
         assertEquals("fallback_hw03_test", B2MqttContract.deviceId(null, "fallback", true))
     }
 
-    @Test fun oldControlMessagesAreNeverReplayed() {
-        for (command in listOf("brightness", "player", "media_play", "launch_app", "app/de.ph1b.audiobook/open")) {
-            assertTrue(B2MqttContract.ignoreRetained(command, false))
-        }
-        assertFalse(B2MqttContract.ignoreRetained("unrelated", false))
+    @Test fun retainedAndOversizedControlMessagesAreRejected() {
+        assertFalse(B2MqttContract.acceptsControlMessage(true, 12))
+        assertFalse(B2MqttContract.acceptsControlMessage(true, 0))
+        assertFalse(B2MqttContract.acceptsControlMessage(false, 16_385))
+        assertTrue(B2MqttContract.acceptsControlMessage(false, 16_384))
+        assertTrue(B2MqttContract.acceptsControlMessage(false, 0))
         assertNull(B2MqttContract.brightness("NaN"))
         assertNull(B2MqttContract.brightness("-1"))
         assertEquals(63, B2MqttContract.brightness("62.6"))

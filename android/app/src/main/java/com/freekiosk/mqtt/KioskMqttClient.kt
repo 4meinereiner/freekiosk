@@ -351,10 +351,9 @@ class KioskMqttClient(
             mqttClient = client
             // Register the receive callback once per client, not once per reconnect.
             client.publishes(MqttGlobalPublishFilter.ALL) { publish ->
-                if (mqttClient === client && !disconnectRequested) {
-                    val topic = publish.topic.toString()
-                    val payload = String(publish.payloadAsBytes, Charsets.UTF_8)
-                    handleIncomingMessage(topic, payload, publish.isRetain)
+                if (mqttClient === client && !disconnectRequested &&
+                    B2MqttContract.acceptsControlMessage(publish.isRetain, publish.payload.orElse(null)?.remaining() ?: 0)) {
+                    handleIncomingMessage(publish.topic.toString(), String(publish.payloadAsBytes, Charsets.UTF_8))
                 }
             }
             sendConnect()
@@ -668,7 +667,7 @@ class KioskMqttClient(
     /**
      * Handle an incoming MQTT message.
      */
-    private fun handleIncomingMessage(topic: String, payload: String, retained: Boolean) {
+    private fun handleIncomingMessage(topic: String, payload: String) {
         Log.d(TAG, "Message received on $topic (${payload.length} characters)")
 
         if (!config.allowControl) {
@@ -677,11 +676,6 @@ class KioskMqttClient(
         }
 
         val entity = B2MqttContract.commandSuffix(deviceTopicPrefix, topic) ?: return
-        if (retained && B2MqttContract.ignoreRetained(entity,
-                entity == "keyboard_key" && com.freekiosk.HoerweltMediaControl.keyCode(payload) != null)) {
-            Log.w(TAG, "Ignoring retained command on $entity")
-            return
-        }
         val (command, params) = mapEntityToCommand(entity, payload)
         if (command != null) {
             val epoch = commandEpoch.get()

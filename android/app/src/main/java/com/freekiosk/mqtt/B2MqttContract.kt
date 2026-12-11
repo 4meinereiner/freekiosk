@@ -10,11 +10,9 @@ internal object B2MqttContract {
     fun commandSuffix(prefix: String, topic: String): String? =
         topic.takeIf { it.startsWith("$prefix/set/") }?.removePrefix("$prefix/set/")?.takeIf { it.isNotEmpty() }
 
-    fun ignoreRetained(entity: String, mediaKey: Boolean) =
-        entity.startsWith("device/") || entity.startsWith("app/") || entity.startsWith("screen/") || entity.startsWith("announcement/") ||
-            entity in setOf("tts", "audio_play", "audio_stop", "audio_beep") ||
-            entity in setOf("policy", "brightness", "launch_app", "player", "media_control", "remote_playpause",
-                "media_play", "media_pause", "media_stop") || (entity == "keyboard_key" && mediaKey)
+    // Controls are events. Only publish-side state and discovery use retention.
+    fun acceptsControlMessage(retained: Boolean, payloadBytes: Int): Boolean =
+        !retained && payloadBytes in 0..16_384
 
     fun brightness(payload: String): Int? =
         payload.toDoubleOrNull()?.takeIf { it.isFinite() && it in 0.0..100.0 }?.let { Math.round(it).toInt() }

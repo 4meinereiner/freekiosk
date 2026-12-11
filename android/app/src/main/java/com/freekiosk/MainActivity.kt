@@ -1584,8 +1584,8 @@ class MainActivity : ReactActivity() {
    * @return true if config was applied and app will restart, false otherwise
    */
   private fun handleAdbConfig(intent: Intent?): Boolean {
-    if (intent == null) return false
-    
+    if (intent == null || !BuildConfig.ENABLE_LEGACY_INTENT_CONFIGURATION) return false
+
     // Check if this is an ADB config intent
     val lockPackage = intent.getStringExtra("lock_package")
     val url = intent.getStringExtra("url")

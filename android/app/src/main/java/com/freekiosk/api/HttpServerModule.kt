@@ -252,6 +252,10 @@ class HttpServerModule(private val reactContext: ReactApplicationContext) :
 
     @ReactMethod
     fun startServer(port: Int, apiKey: String?, allowControl: Boolean, promise: Promise) {
+        if (com.freekiosk.BuildConfig.HOERWELT_MANAGED_BUILD && apiKey.isNullOrBlank()) {
+            promise.reject("API_KEY_REQUIRED", "Hörwelt requires an API key for the local HTTP server")
+            return
+        }
         try {
             if (server != null) {
                 promise.reject("ALREADY_RUNNING", "Server is already running")

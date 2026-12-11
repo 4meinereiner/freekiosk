@@ -40,8 +40,22 @@ internal object HoerweltBudget {
         if (elapsed <= 0 || wall <= 0 || before.zone.id != after.zone.id ||
             kotlin.math.abs(wall - elapsed) > 1000 || (elapsed > 15_000 && !continuousMedia)) return emptyMap()
         if (before.date == after.date) return mapOf(after.date to elapsed)
-        val afterMidnight = (after.wall - after.midnight).coerceIn(0, elapsed)
-        return mapOf(before.date to elapsed - afterMidnight, after.date to afterMidnight)
+        val result = linkedMapOf<String, Long>()
+        val boundary = Calendar.getInstance(before.zone).apply { timeInMillis = before.midnight }
+        val dates = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply { timeZone = before.zone }
+        var previousElapsed = 0L
+        while (true) {
+            val date = dates.format(boundary.time)
+            boundary.add(Calendar.DAY_OF_MONTH, 1)
+            val midnight = boundary.timeInMillis
+            if (midnight > after.wall) {
+                result[date] = elapsed - previousElapsed
+                return result
+            }
+            val elapsedAtMidnight = (elapsed - (after.wall - midnight)).coerceIn(previousElapsed, elapsed)
+            result[date] = elapsedAtMidnight - previousElapsed
+            previousElapsed = elapsedAtMidnight
+        }
     }
 
     fun countsForeground(interactive: Boolean, locked: Boolean, kiosk: Boolean, reliable: Boolean, allowed: Boolean) =

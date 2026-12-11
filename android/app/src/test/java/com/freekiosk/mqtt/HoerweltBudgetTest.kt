@@ -144,4 +144,17 @@ class HoerweltBudgetTest {
             }
         } as SharedPreferences
     }
+
+    @Test fun continuousPlaybackAcrossTwoMidnightsIsSplitByLocalDay() {
+        val zone = TimeZone.getTimeZone("Europe/Berlin")
+        val wall = Instant.parse("2026-03-28T22:59:58Z").toEpochMilli()
+        val end = Instant.parse("2026-03-29T22:00:03Z").toEpochMilli()
+        val before = HoerweltBudget.Clock(0, wall, zone)
+        val after = HoerweltBudget.Clock(end - wall, end, zone)
+        assertEquals(
+            mapOf("2026-03-28" to 2000L, "2026-03-29" to 23 * 3_600_000L, "2026-03-30" to 3000L),
+            HoerweltBudget.credits(before, after, true)
+        )
+        assertTrue(HoerweltBudget.credits(before, after, false).isEmpty())
+    }
 }

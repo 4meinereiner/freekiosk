@@ -117,6 +117,8 @@ android {
         versionName "2.0.0-hoerwelt.15-security-test"
 
         // Expose self-update flag to both Kotlin (BuildConfig) and JS (via UpdateModule constants)
+        buildConfigField "boolean", "HOERWELT_MANAGED_BUILD", project.hasProperty("hoerweltStable").toString()
+        buildConfigField "boolean", "ENABLE_LEGACY_INTENT_CONFIGURATION", (!project.hasProperty("hoerweltStable")).toString()
         buildConfigField "boolean", "ENABLE_SELF_UPDATE", "${enableSelfUpdate}"
 
         // Play Store compliance: when -Pplaystore is set, replace REQUEST_INSTALL_PACKAGES

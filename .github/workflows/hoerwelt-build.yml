@@ -175,13 +175,19 @@ jobs:
       inputs.reviewed_sha == github.sha &&
       needs.build.outputs.build-attempt == format('{0}', github.run_attempt)
     environment: hoerwelt-signing
+    permissions: {}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           artifact-ids: ${{ needs.build.outputs.artifact-id }}
+          merge-multiple: true
           path: candidate
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: 'build-tools;36.0.0'
+          log-accepted-android-sdk-licenses: false
       - name: Verify candidate identity and native advisory report
         env:
           EXPECTED_APK: ${{ needs.build.outputs.apk-sha256 }}
@@ -199,13 +205,10 @@ jobs:
           jq -e '.status == "available" and (.results | type == "array" and length > 0
             and all(.[]; (type == "array" and length == 2 and (.[1] == {} or .[1] == {"vulns":[]}))))' \
             candidate/maven-osv.json >/dev/null
-      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
-        with:
-          packages: 'build-tools;36.0.0'
-          log-accepted-android-sdk-licenses: false
       - name: Sign and verify approved APK
         shell: bash
         env:
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact-id }}
           KEY_B64: ${{ secrets.HOERWELT_SIGNING_KEYSTORE_B64 }}
           STORE_PW: ${{ secrets.HOERWELT_SIGNING_STORE_PASSWORD }}
           KEY_PW: ${{ secrets.HOERWELT_SIGNING_KEY_PASSWORD }}
@@ -238,8 +241,8 @@ jobs:
           grep -F 'android.intent.category.HOME' signed/manifest.xml >/dev/null
           (cd signed && sha256sum app-release.apk > app-release.apk.sha256 && cat app-release.apk.sha256)
           jq --arg signed "$(cut -d' ' -f1 signed/app-release.apk.sha256)" \
-            --arg certificate "$expected" \
-            '. + {signed_apk_sha256:$signed, certificate_sha256:$certificate}' candidate/build.json > signed/build.json
+            --arg certificate "$expected" --arg artifact "$ARTIFACT_ID" \
+            '. + {signed_apk_sha256:$signed, certificate_sha256:$certificate, unsigned_artifact_id:$artifact}' candidate/build.json > signed/build.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: hoerwelt-authorized-arm64-${{ github.run_id }}-${{ github.run_attempt }}

@@ -12,6 +12,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  dependency-proposal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Collect non-forced dependency update proposal
+        run: |
+          mkdir proposal
+          npm audit fix --package-lock-only --ignore-scripts --json > proposal/npm-audit-fix.json || true
+          cp package-lock.json proposal/
+          npm audit --json > proposal/npm-audit.json || true
+          npm audit --omit=dev --json > proposal/npm-production-audit.json || true
+          npm view decode-uri-component@0.5.1 version dist.integrity dist.tarball engines --json > proposal/decoder.json
+          npm view @react-navigation/core@7 version dependencies --json > proposal/navigation.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: hoerwelt-dependency-proposal
+          path: proposal/
+          if-no-files-found: error
+
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -148,7 +173,7 @@ jobs:
           test "$(sha256sum candidate/app-unsigned.apk | cut -d' ' -f1)" = "$hash"
           bt="$ANDROID_HOME/build-tools/36.0.0"
           "$bt/aapt2" dump badging candidate/app-unsigned.apk > "$RUNNER_TEMP/badging.txt"
-          grep -F "package: name='com.freekiosk.hoerwelt.v03' versionCode='70'" "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='com.freekiosk.hoerwelt.v03' versionCode='71'" "$RUNNER_TEMP/badging.txt"
           test "$(unzip -Z1 candidate/app-unsigned.apk | sed -n 's|^lib/\([^/]*\)/.*|\1|p' | sort -u)" = "arm64-v8a"
           "$bt/zipalign" -f -P 16 4 candidate/app-unsigned.apk "$RUNNER_TEMP/aligned.apk"
           printf '%s' "$KEY_B64" | base64 --decode > "$ks"
@@ -169,7 +194,7 @@ jobs:
           (cd signed && sha256sum app-release.apk > app-release.apk.sha256 && cat app-release.apk.sha256)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: hoerwelt-v17-s11-arm64
+          name: hoerwelt-v18-s11-arm64
           path: |
             signed/app-release.apk
             signed/app-release.apk.sha256

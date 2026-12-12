@@ -225,11 +225,137 @@ async function clearPinFallback(): Promise<void> {
   }
 }
 
+// Android managed builds fail closed if the native bridge is unavailable.
+const isManagedPin = () =>
+  Platform.OS === 'android' && KioskModule?.HOERWELT_MANAGED_BUILD !== false;
+const LEGACY_PIN_KEY = '@kiosk_pin';
+const SHA256_HEX = /^[a-f0-9]{64}$/;
+let managedVerificationInProgress = false;
+
+async function removeManagedPinBackups(): Promise<void> {
+  // Only called after a version-3 record has been read back from the Keychain.
+  await AsyncStorage.multiRemove([PIN_FALLBACK_KEY, LEGACY_PIN_KEY]);
+  await KioskModule.clearAdbPinHash();
+}
+
+async function writeManagedPin(pin: string): Promise<void> {
+  const { hash, salt } = await KioskModule.createManagedPinVerifier(pin);
+  if (!SHA256_HEX.test(hash) || !SHA256_HEX.test(salt)) {
+    throw new Error('Invalid native PIN verifier');
+  }
+  const payload = JSON.stringify({ version: 3, hash, salt });
+  const saved = await Keychain.setGenericPassword('pin', payload, {
+    service: PIN_SERVICE,
+    accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED,
+  });
+  const readback = await Keychain.getGenericPassword({ service: PIN_SERVICE });
+  if (!saved || !readback || readback.password !== payload) {
+    throw new Error('PIN Keychain write could not be verified');
+  }
+  await removeManagedPinBackups();
+}
+
+async function getManagedPinAttempts(now: number): Promise<PinAttempts> {
+  const raw = await AsyncStorage.getItem(ATTEMPTS_KEY);
+  const empty = { count: 0, lastAttempt: 0, lockoutUntil: null };
+  if (raw === null) {
+    return empty;
+  }
+
+  const attempts: PinAttempts = JSON.parse(raw);
+  if (!Number.isSafeInteger(attempts.count) || attempts.count < 0 ||
+      !Number.isSafeInteger(attempts.lastAttempt) || attempts.lastAttempt < 0 ||
+      !(attempts.lockoutUntil === null ||
+        (Number.isSafeInteger(attempts.lockoutUntil) && attempts.lockoutUntil >= attempts.lastAttempt))) {
+    throw new Error('Invalid PIN attempts record');
+  }
+
+  if (attempts.lockoutUntil !== null) {
+    return attempts.lockoutUntil > now ? attempts : empty;
+  }
+  return now - attempts.lastAttempt > ATTEMPTS_RESET_DURATION ? empty : attempts;
+}
+
+async function verifyManagedPin(pin: string) {
+  if (managedVerificationInProgress) {
+    return { success: false };
+  }
+  managedVerificationInProgress = true;
+  try {
+    const now = Date.now();
+    const attempts = await getManagedPinAttempts(now);
+    if (attempts.lockoutUntil !== null) {
+      return { success: false, lockoutTimeRemaining: attempts.lockoutUntil - now };
+    }
+
+    const maxAttempts = await getMaxAttempts();
+    const count = attempts.count + 1;
+    const lockoutUntil = count >= maxAttempts ? now + LOCKOUT_DURATION : null;
+    const updated = JSON.stringify({ count, lastAttempt: now, lockoutUntil });
+    // Reserve a durable attempt before accessing any credential.
+    await AsyncStorage.setItem(ATTEMPTS_KEY, updated);
+    if (await AsyncStorage.getItem(ATTEMPTS_KEY) !== updated) {
+      throw new Error('PIN attempt write could not be verified');
+    }
+
+    const credentials = await Keychain.getGenericPassword({ service: PIN_SERVICE });
+    const payload = credentials ? credentials.password : await AsyncStorage.getItem(PIN_FALLBACK_KEY);
+    let valid = false;
+    let current = false;
+    if (payload !== null) {
+      const { version, hash, salt } = JSON.parse(payload);
+      if (typeof salt !== 'string' || !SHA256_HEX.test(salt) || typeof hash !== 'string') {
+        throw new Error('Invalid PIN record');
+      }
+      if (version === 3 && credentials && SHA256_HEX.test(hash)) {
+        current = true;
+        valid = await KioskModule.verifyManagedPinVerifier(pin, salt, hash, false);
+      } else if (version === undefined) {
+        if (SHA256_HEX.test(hash)) {
+          valid = await KioskModule.verifyManagedPinVerifier(pin, salt, hash, true);
+        } else if (/^[a-z0-9-]{24,30}$/.test(hash)) {
+          valid = await fallbackHashPin(pin, hexToBytes(salt)) === hash;
+        } else {
+          throw new Error('Invalid legacy PIN verifier');
+        }
+      } else {
+        throw new Error('Unknown PIN record');
+      }
+    } else {
+      const legacyPin = await AsyncStorage.getItem(LEGACY_PIN_KEY);
+      valid = legacyPin !== null && legacyPin !== '1234' && legacyPin === pin;
+    }
+
+    if (!valid) {
+      return lockoutUntil === null
+        ? { success: false, attemptsRemaining: maxAttempts - count }
+        : { success: false, lockoutTimeRemaining: lockoutUntil - now };
+    }
+
+    if (current) {
+      await removeManagedPinBackups();
+    } else {
+      await writeManagedPin(pin);
+    }
+    await AsyncStorage.multiRemove([ATTEMPTS_KEY, LOCKOUT_KEY]);
+    return { success: true };
+  } catch {
+    return { success: false, message: 'PIN storage unavailable. Contact the administrator.' };
+  } finally {
+    managedVerificationInProgress = false;
+  }
+}
+
 /**
  * Securely save PIN with PBKDF2 hashing
  */
 export async function saveSecurePin(pin: string): Promise<boolean> {
   try {
+    if (isManagedPin()) {
+      await writeManagedPin(pin);
+      await AsyncStorage.multiRemove([ATTEMPTS_KEY, LOCKOUT_KEY]);
+      return true;
+    }
     const salt = generateSalt();
     const hashedPin = await hashPin(pin, salt);
     const payload = JSON.stringify({ hash: hashedPin, salt: bytesToHex(salt) });
@@ -292,6 +418,9 @@ export async function verifySecurePin(inputPin: string): Promise<{
   lockoutTimeRemaining?: number;
   message?: string;
 }> {
+  if (isManagedPin()) {
+    return verifyManagedPin(inputPin);
+  }
   try {
     // Check if locked out
     const lockoutStatus = await checkLockout();
@@ -379,7 +508,7 @@ export async function verifySecurePin(inputPin: string): Promise<{
         }
       }
 
-      if (keychainReadFailed || (Platform.OS === 'android' && KioskModule?.HOERWELT_MANAGED_BUILD !== false)) {
+      if (keychainReadFailed) {
         return { success: false, message: 'PIN storage unavailable. Contact the administrator.' };
       }
 
@@ -479,7 +608,7 @@ async function getPinAttempts(): Promise<PinAttempts> {
 async function getMaxAttempts(): Promise<number> {
   try {
     const maxAttempts = await StorageService.getPinMaxAttempts();
-    return Math.max(1, Math.min(100, maxAttempts)); // Clamp between 1 and 100
+    return Number.isSafeInteger(maxAttempts) ? Math.max(1, Math.min(100, maxAttempts)) : DEFAULT_MAX_ATTEMPTS;
   } catch (error) {
     console.error('[SecureStorage] Error getting max attempts:', error);
     return DEFAULT_MAX_ATTEMPTS;
@@ -560,6 +689,19 @@ export async function getLockoutStatus(): Promise<{
   attemptsRemaining: number;
 }> {
   const maxAttempts = await getMaxAttempts();
+  if (isManagedPin()) {
+    try {
+      const now = Date.now();
+      const attempts = await getManagedPinAttempts(now);
+      return {
+        isLockedOut: attempts.lockoutUntil !== null,
+        timeRemaining: attempts.lockoutUntil === null ? null : attempts.lockoutUntil - now,
+        attemptsRemaining: Math.max(0, maxAttempts - attempts.count),
+      };
+    } catch {
+      return { isLockedOut: false, timeRemaining: null, attemptsRemaining: 0 };
+    }
+  }
   const lockout = await checkLockout();
   const attempts = await getPinAttempts();
 

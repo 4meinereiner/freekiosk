@@ -155,6 +155,28 @@ class KioskModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaM
     override fun getConstants(): Map<String, Any> =
         mapOf("HOERWELT_MANAGED_BUILD" to BuildConfig.HOERWELT_MANAGED_BUILD)
 
+    @ReactMethod
+    fun createManagedPinVerifier(pin: String, promise: Promise) {
+        try {
+            val salt = ManagedPinCrypto.newSalt()
+            val result = Arguments.createMap()
+            result.putString("salt", salt)
+            result.putString("hash", ManagedPinCrypto.derive(pin, salt))
+            promise.resolve(result)
+        } catch (_: Exception) {
+            promise.reject("PIN_CRYPTO_UNAVAILABLE", "Android PIN cryptography unavailable")
+        }
+    }
+
+    @ReactMethod
+    fun verifyManagedPinVerifier(pin: String, salt: String, hash: String, legacy: Boolean, promise: Promise) {
+        try {
+            promise.resolve(ManagedPinCrypto.matches(pin, salt, hash, legacy))
+        } catch (_: Exception) {
+            promise.reject("PIN_CRYPTO_UNAVAILABLE", "Android PIN cryptography unavailable")
+        }
+    }
+
     override fun getName(): String {
         return "KioskModule"
     }
@@ -1348,10 +1370,14 @@ class KioskModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaM
     fun clearAdbPinHash(promise: Promise) {
         try {
             val prefs = reactApplicationContext.getSharedPreferences("FreeKioskAdbConfig", Context.MODE_PRIVATE)
-            prefs.edit()
-                .remove("pin_hash")
-                .remove("pin_salt")
-                .apply()
+            val change = prefs.edit().remove("pin_hash").remove("pin_salt")
+            if (BuildConfig.HOERWELT_MANAGED_BUILD) {
+                if (prefs.contains("pin_hash") || prefs.contains("pin_salt")) {
+                    check(change.commit()) { "Could not clear legacy ADB PIN verifier" }
+                }
+            } else {
+                change.apply()
+            }
             
             android.util.Log.d("KioskModule", "ADB PIN hash cleared")
             promise.resolve(true)

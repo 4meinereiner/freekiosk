@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, NativeModules } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, NativeModules, Platform } from 'react-native';
 import { verifySecurePin, getLockoutStatus, hasSecurePin } from '../utils/secureStorage';
 import { StorageService } from '../utils/storage';
 import WifiDialog from './WifiDialog';
@@ -284,7 +284,7 @@ const PinInput: React.FC<PinInputProps> = ({ onSuccess }) => {
         </>
       ) : (
         <>
-          {!hasPinConfigured && (
+          {!hasPinConfigured && (Platform.OS !== 'android' || KioskModule?.HOERWELT_MANAGED_BUILD === false) && (
             <Text style={styles.subtitle}>{t('components.pinInput.defaultCode')}</Text>
           )}
 

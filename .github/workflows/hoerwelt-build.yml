@@ -12,31 +12,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  dependency-proposal:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '22'
-      - name: Collect non-forced dependency update proposal
-        run: |
-          mkdir proposal
-          npm audit fix --package-lock-only --ignore-scripts --json > proposal/npm-audit-fix.json || true
-          cp package-lock.json proposal/
-          npm audit --json > proposal/npm-audit.json || true
-          npm audit --omit=dev --json > proposal/npm-production-audit.json || true
-          npm view decode-uri-component@0.5.1 version dist.integrity dist.tarball engines --json > proposal/decoder.json
-          npm view @react-navigation/core@7 version dependencies --json > proposal/navigation.json
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: hoerwelt-dependency-proposal
-          path: proposal/
-          if-no-files-found: error
-
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -60,7 +35,17 @@ jobs:
           nanoid_version="$(node -p "require('./package-lock.json').packages['node_modules/nanoid'].version")"
           nanoid_integrity="$(node -p "require('./package-lock.json').packages['node_modules/nanoid'].integrity")"
           test "$(npm view "nanoid@$nanoid_version" dist.integrity)" = "$nanoid_integrity"
+          image_integrity="$(node -p "require('./package-lock.json').packages['node_modules/image-size'].integrity")"
+          test "$(npm view image-size@2.3.0 dist.integrity)" = "$image_integrity"
           npm ci
+          node - <<'JS'
+          const assert = require("node:assert/strict");
+          const fs = require("node:fs");
+          const size = require("./scripts/metro-image-size.cjs");
+          const png = fs.readFileSync("android/app/src/main/res/drawable-mdpi/node_modules_reactnavigation_elements_lib_module_assets_backicon.png");
+          assert.ok(size(png).width > 0);
+          assert.deepEqual(size(png), size("android/app/src/main/res/drawable-mdpi/node_modules_reactnavigation_elements_lib_module_assets_backicon.png"));
+          JS
       - name: Collect JavaScript dependency inventory
         shell: bash
         run: |
@@ -78,17 +63,19 @@ jobs:
           name: hoerwelt-s11-javascript-evidence
           path: ${{ runner.temp }}/js-evidence/
           if-no-files-found: error
-      - name: Record production npm dependency audit
-        shell: bash
+      - name: Block unresolved high or critical npm findings
         run: |
-          node - "$RUNNER_TEMP/js-evidence/npm-production-audit.json" <<'JS'
+          node - "$RUNNER_TEMP/js-evidence/npm-audit.json" "$RUNNER_TEMP/js-evidence/npm-production-audit.json" <<'JS'
           const fs = require("node:fs");
-          const report = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
-          if (!report.metadata || !report.vulnerabilities) throw Error("npm audit result unavailable");
-          console.log("Production dependency audit:", JSON.stringify(report.metadata.vulnerabilities));
-          for (const [name, detail] of Object.entries(report.vulnerabilities)) {
-            if (detail.severity === "high" || detail.severity === "critical") {
-              console.log(detail.severity + " " + name + " " + detail.range);
+          for (const file of process.argv.slice(2)) {
+            const report = JSON.parse(fs.readFileSync(file, "utf8"));
+            if (!report.metadata?.vulnerabilities || !report.vulnerabilities) throw Error("npm audit result unavailable");
+            console.log(file, JSON.stringify(report.metadata.vulnerabilities));
+            for (const [name, detail] of Object.entries(report.vulnerabilities)) {
+              if (detail.severity === "high" || detail.severity === "critical") {
+                console.error(detail.severity, name, detail.range);
+                process.exitCode = 1;
+              }
             }
           }
           JS
@@ -173,7 +160,7 @@ jobs:
           test "$(sha256sum candidate/app-unsigned.apk | cut -d' ' -f1)" = "$hash"
           bt="$ANDROID_HOME/build-tools/36.0.0"
           "$bt/aapt2" dump badging candidate/app-unsigned.apk > "$RUNNER_TEMP/badging.txt"
-          grep -F "package: name='com.freekiosk.hoerwelt.v03' versionCode='71'" "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='com.freekiosk.hoerwelt.v03' versionCode='72'" "$RUNNER_TEMP/badging.txt"
           test "$(unzip -Z1 candidate/app-unsigned.apk | sed -n 's|^lib/\([^/]*\)/.*|\1|p' | sort -u)" = "arm64-v8a"
           "$bt/zipalign" -f -P 16 4 candidate/app-unsigned.apk "$RUNNER_TEMP/aligned.apk"
           printf '%s' "$KEY_B64" | base64 --decode > "$ks"
@@ -194,7 +181,7 @@ jobs:
           (cd signed && sha256sum app-release.apk > app-release.apk.sha256 && cat app-release.apk.sha256)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: hoerwelt-v18-s11-arm64
+          name: hoerwelt-v19-s11-arm64
           path: |
             signed/app-release.apk
             signed/app-release.apk.sha256

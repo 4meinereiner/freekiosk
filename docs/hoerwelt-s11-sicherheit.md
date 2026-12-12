@@ -1,5 +1,7 @@
 # Hörwelt S1.1 · Sicherheitsbericht und Prüfprotokoll
 
+Dieser Bericht dokumentiert Code 70. Der aktuelle signierte Teststand und die Bewertung der behobenen Befunde stehen in der [Nachprüfung zu Code 72](hoerwelt-s11-nachpruefung.md).
+
 Stand 11.12.2026. Android-Ausgangsstand Code 68, getesteter Code `0e188ae`, Dokumentationsstand `d113506`. Der Android-Prüfstand `2ceefe293a2844afbba9aeab20bf99d967644f94` enthält Code 70, `2.0.0-hoerwelt.17-s11`. Code 69 auf `45e33c6` war der signierte Vorlauf. Home Assistant 0.3.2 auf `c83c9c2` ist der unveränderte H1.2-/H1.3-Referenzstand. Für bestehende Installationen gelten deren Sicherheits- und Migrationsnachweise weiter. [S1](hoerwelt-android-sicherheitsabnahme.md) · [H1.3](https://github.com/4meinereiner/hoerwelt-ha/blob/c83c9c2/docs/h13.md)
 
 ## Signierter Testbuild und automatisierte Abnahme

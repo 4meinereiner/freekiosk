@@ -1,6 +1,13 @@
 # Hörwelt – Projektstatus und Checkpoint
 
-## S1.1 · Abhängigkeiten und Softwarehärtung
+## S1.1 · Nachprüfung · Code 72
+
+- Android `8b8e250`, VersionCode 72, `2.0.0-hoerwelt.19-s11`, ARM64. Der verwaltete PIN-Pfad verwendet native PBKDF2 und belastbare Versuchszählung. Bestehende Verifier werden nach richtiger PIN und bestätigter Keychain-Speicherung migriert.
+- npm meldet weder im vollständigen noch im Produktionsbaum hohe oder kritische Befunde. 80 JavaScript-Tests, 36 native Tests, 12 HA-Vertragstests und die isolierte HA-Prüfung sind bestanden. OSV meldet 0 Advisories für 182 Maven-Koordinaten.
+- [Signierter Testbuild](https://github.com/4meinereiner/freekiosk/actions/runs/48921083333/artifacts/16594650571) · [CI](https://github.com/4meinereiner/freekiosk/actions/runs/48921083333) · [Nachprüfungsbericht](docs/hoerwelt-s11-nachpruefung.md) · [aktualisierte Befundliste](docs/hoerwelt-s11-abhaengigkeitsnachlauf.md).
+- Produktive Freigabe bleibt gesperrt. Offen sind die [Geräte-/Heimnetzabnahme](docs/hoerwelt-s11-abnahme.md), der administrative Schutz des GitHub-Signaturwegs sowie die Teams-Sicherheits- und Gerätenachweise.
+
+## S1.1 · Abhängigkeiten und Softwarehärtung · Vorlauf Code 70
 
 - Android-Prüfstand `2ceefe2`, ARM64, Code 70, `2.0.0-hoerwelt.17-s11`. Die PIN-Prüfung sperrt den verwalteten Build ohne gültigen Nachweis. Die CI trennt Build und Signierung. Die Lockdatei aktualisiert cross-spawn, fast-xml-parser, shell-quote und Nano ID. Netty wird im HiveMQ-Graph auf 4.1.142.Final vereinheitlicht.
 - npm-Produktionsbaum 38 → 41 Meldungen, kritisch 3 → 0, hoch 15 → 14. Der OSV-Lauf meldet 0 bei 182 Maven-Koordinaten nach 7 Netty-Advisories im Vorlauf. [Sicherheitsbericht und Testprotokoll](docs/hoerwelt-s11-sicherheit.md) · [Abhängigkeitsmatrix](docs/hoerwelt-s11-abhaengigkeiten.md)

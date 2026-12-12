@@ -3,7 +3,7 @@ Phasen sind vorgeschlagene Release-Gates, keine zugesagten Termine. Kleine Commi
 
 ## S1.1 · Freigabestand
 
-Die [S1.1-Arbeitsnachweise](docs/hoerwelt-s11-sicherheit.md) dokumentieren die Abhängigkeiten, Build-Kette und Softwarehärtung. Vor einer produktiven Freigabe sind die verbleibenden relevanten npm-/CI-Risiken, der PIN-Altpersistenzpfad und der Signaturschutz abzuschließen. Die [gemeinsame Geräteabnahme](docs/hoerwelt-s11-abnahme.md) bündelt A14, A15 und den vorhandenen HA-Kandidaten. Teams bleibt bis zu Signatur-, Kontakt- und Telefonienachweisen geschlossen.
+Die [S1.1-Nachprüfung](docs/hoerwelt-s11-nachpruefung.md) dokumentiert Code 72 mit nativer PIN-Migration und ohne hohe oder kritische npm-Befunde im Prüflauf. Vor einer produktiven Freigabe sind der administrative Signaturschutz und die praktische Geräteabnahme abzuschließen. Die [gemeinsame Geräteabnahme](docs/hoerwelt-s11-abnahme.md) bündelt A14, A15 und den vorhandenen HA-Kandidaten. Teams bleibt bis zu Signatur-, Kontakt- und Telefonienachweisen geschlossen.
 
 
 | Phase / Ziel | Arbeitspakete in Reihenfolge | Gate |

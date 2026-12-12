@@ -1,6 +1,8 @@
 # Hörwelt S1.1 · Praktische Gesamtabnahme
 
-Auf beiden Samsung-Geräten die bestehende Installation und dieselbe Geräteidentität verwenden. Die Freigabe erfordert einen berechtigten Elternzugang. Teams bleibt geschlossen, bis die eigene Sicherheitsabnahme vollständig vorliegt. Vor Beginn den [S1.1-Sicherheitsbericht](hoerwelt-s11-sicherheit.md) und seine Freigabepunkte prüfen.
+Auf beiden Samsung-Geräten die bestehende Installation und dieselbe Geräteidentität verwenden. Die Freigabe erfordert einen berechtigten Elternzugang. Teams bleibt geschlossen, bis die eigene Sicherheitsabnahme vollständig vorliegt. Vor Beginn den [S1.1-Nachprüfungsbericht zu Code 72](hoerwelt-s11-nachpruefung.md) und seine Freigabepunkte prüfen.
+
+Den ersten erfolgreichen Elternlogin nach dem Update mit der bestehenden PIN protokollieren, einschließlich erneuter Anmeldung nach einem Neustart. Bei fehlgeschlagener PIN-Migration bleibt das zweite Gerät auf seinem bisherigen Stand. Die autorisierte Wiederherstellung richtet sich nach dem Nachprüfungsbericht.
 
 | Nr. | Abnahme | Nachweis |
 |---|---|---|

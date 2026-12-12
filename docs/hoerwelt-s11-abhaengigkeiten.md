@@ -1,5 +1,7 @@
 # Hörwelt S1.1 · JavaScript-Abhängigkeitsbefunde
 
+Die folgenden Belege dokumentieren Code 70. Die [aktualisierte npm-Befundliste](hoerwelt-s11-abhaengigkeitsnachlauf.md) enthält den Nachlauf für Code 72.
+
 Verglichen wurden npm-Audit-Einträge auf Paketebene. Ein Paket kann mehrere Advisories oder nur einen transitiven Folgebefund enthalten. Der Produktionsbaum ist ein npm-Installationsgraph. APK-Paketierung, Erreichbarkeit und Nutzung im CI-Build sind eigenständige Nachweise.
 
 ## Reproduzierbare Quellen

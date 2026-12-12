@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: docs-sync
@@ -18,11 +18,16 @@ concurrency:
 
 jobs:
   sync-docs:
-    runs-on: ubuntu-latest
+    if: github.repository == '4meinereiner/freekiosk' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
 
       - name: Validate docs source
         run: |
@@ -50,7 +55,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          git clone "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.wiki.git" wiki-repo || {
+          gh auth setup-git --hostname github.com
+          git clone "https://github.com/${{ github.repository }}.wiki.git" wiki-repo || {
             echo "Unable to clone wiki repository for ${{ github.repository }}."
             echo "If this is the first wiki sync, create a first wiki page from GitHub UI and re-run."
             exit 1
@@ -68,6 +74,8 @@ jobs:
 
       - name: Commit and push changes
         working-directory: wiki-repo
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ -z "$(git status --porcelain)" ]; then
             echo "No docs changes to publish to wiki"

@@ -1,5 +1,10 @@
 # Hörwelt – Projektstatus und Checkpoint
 
+## S1.2 · Build- und Signaturweg
+
+- Auf `hoerwelt-instandsetzung` vorbereitet und im [CI-Lauf](https://github.com/4meinereiner/freekiosk/actions/runs/48931907351) nachgewiesen. Entwicklungsbuild und Pflichtcheck bestanden. Der Signaturjob wurde übersprungen. Android-Code 72 und HA 0.3.2 sind weiterhin die Prüfbasis.
+- Freigabesperre aktiv. Release-Branch, Environment und Migration der bisherigen produktiven Secrets sind administrativ zu bestätigen. [Befundliste, Testprotokoll und Admin-Abnahme](docs/hoerwelt-s12-signaturweg.md)
+
 ## S1.1 · Nachprüfung · Code 72
 
 - Android `8b8e250`, VersionCode 72, `2.0.0-hoerwelt.19-s11`, ARM64. Der verwaltete PIN-Pfad verwendet native PBKDF2 und belastbare Versuchszählung. Bestehende Verifier werden nach richtiger PIN und bestätigter Keychain-Speicherung migriert.

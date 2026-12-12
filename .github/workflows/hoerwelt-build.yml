@@ -1,18 +1,30 @@
-name: Hörwelt Android release
+name: Hörwelt Android verification and signing
 on:
   push:
-    branches: [hoerwelt-instandsetzung]
+    branches: [hoerwelt-instandsetzung, hoerwelt-release]
+  pull_request:
+    branches: [hoerwelt-release]
   workflow_dispatch:
+    inputs:
+      reviewed_sha:
+        description: Full SHA of the reviewed hoerwelt-release commit
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: hoerwelt-v04-android-test
-  cancel-in-progress: true
+  group: hoerwelt-android-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 jobs:
   build:
+    name: Android build and tests
+    outputs:
+      artifact-id: ${{ steps.candidate.outputs.artifact-id }}
+      apk-sha256: ${{ steps.stage.outputs.apk-sha256 }}
+      build-attempt: ${{ steps.stage.outputs.build-attempt }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -117,47 +129,93 @@ jobs:
           path: ${{ runner.temp }}/android-evidence/
           if-no-files-found: error
       - name: Stage package and build evidence
+        id: stage
         run: |
           mkdir -p candidate
           cp android/app/build/outputs/apk/release/app-release-unsigned.apk candidate/app-unsigned.apk
-          (cd candidate && sha256sum app-unsigned.apk > SHA256SUMS)
+          hash="$(sha256sum candidate/app-unsigned.apk | cut -d' ' -f1)"
+          printf 'apk-sha256=%s\nbuild-attempt=%s\n' "$hash" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          jq -n --arg repo "$GITHUB_REPOSITORY" --arg ref "$GITHUB_REF" \
+            --arg sha "$GITHUB_SHA" --arg workflow "$GITHUB_WORKFLOW_REF" \
+            --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg apk "$hash" \
+            '{repository:$repo, ref:$ref, commit:$sha, workflow:$workflow, run:$run, attempt:$attempt, apk_sha256:$apk}' \
+            > candidate/build.json
+          cp "$RUNNER_TEMP/android-evidence/maven-osv.json" candidate/maven-osv.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        id: candidate
         with:
-          name: hoerwelt-s11-unsigned
+          name: hoerwelt-unsigned-${{ github.run_id }}-${{ github.run_attempt }}
           path: candidate/
           if-no-files-found: error
           retention-days: 7
 
-  sign:
+  verify:
+    name: Hörwelt verification
     needs: [build, check-ha]
-    if: github.ref == 'refs/heads/hoerwelt-instandsetzung'
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require successful Android and Home Assistant checks
+        env:
+          ANDROID_RESULT: ${{ needs.build.result }}
+          HA_RESULT: ${{ needs.check-ha.result }}
+        run: |
+          test "$ANDROID_RESULT" = success
+          test "$HA_RESULT" = success
+
+  sign:
+    name: Sign reviewed Hörwelt APK
+    needs: [build, verify]
+    if: >-
+      github.repository == '4meinereiner/freekiosk' &&
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/hoerwelt-release' &&
+      github.ref_protected &&
+      inputs.reviewed_sha == github.sha &&
+      needs.build.outputs.build-attempt == format('{0}', github.run_attempt)
+    environment: hoerwelt-signing
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: hoerwelt-s11-unsigned
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
           path: candidate
+      - name: Verify candidate identity and native advisory report
+        env:
+          EXPECTED_APK: ${{ needs.build.outputs.apk-sha256 }}
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact-id }}
+        run: |
+          set -euo pipefail
+          [[ "$ARTIFACT_ID" =~ ^[0-9]+$ && "$EXPECTED_APK" =~ ^[0-9a-f]{64}$ ]]
+          test "$(sha256sum candidate/app-unsigned.apk | cut -d' ' -f1)" = "$EXPECTED_APK"
+          jq -e --arg repo "$GITHUB_REPOSITORY" --arg ref "$GITHUB_REF" \
+            --arg sha "$GITHUB_SHA" --arg workflow "$GITHUB_WORKFLOW_REF" \
+            --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg apk "$EXPECTED_APK" \
+            '. == {repository:$repo, ref:$ref, commit:$sha, workflow:$workflow, run:$run, attempt:$attempt, apk_sha256:$apk}' \
+            candidate/build.json >/dev/null
+          jq -e '.status == "available" and (.results | type == "array" and length > 0
+            and all(.[]; (type == "array" and length == 2 and (.[1] == {} or .[1] == {"vulns":[]}))))' \
+            candidate/maven-osv.json >/dev/null
       - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
         with:
           packages: 'build-tools;36.0.0'
           log-accepted-android-sdk-licenses: false
-      - name: Sign and verify test APK
+      - name: Sign and verify approved APK
         shell: bash
         env:
-          KEY_B64: ${{ secrets.HOERWELT_KEYSTORE_B64 }}
-          STORE_PW: ${{ secrets.HOERWELT_STORE_PASSWORD }}
-          KEY_PW: ${{ secrets.HOERWELT_KEY_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.HOERWELT_KEY_ALIAS }}
+          KEY_B64: ${{ secrets.HOERWELT_SIGNING_KEYSTORE_B64 }}
+          STORE_PW: ${{ secrets.HOERWELT_SIGNING_STORE_PASSWORD }}
+          KEY_PW: ${{ secrets.HOERWELT_SIGNING_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.HOERWELT_SIGNING_KEY_ALIAS }}
         run: |
           set -euo pipefail
           umask 077
           ks="$RUNNER_TEMP/hoerwelt.jks"
           trap 'rm -f -- "$ks"' EXIT
           expected="ef4597f1c2e0be478f0b2348a824db722132927ef79cac4ed5f9ba7b464e8582"
-          read -r hash file < candidate/SHA256SUMS
-          test "$file" = app-unsigned.apk
-          test "$(sha256sum candidate/app-unsigned.apk | cut -d' ' -f1)" = "$hash"
           bt="$ANDROID_HOME/build-tools/36.0.0"
           "$bt/aapt2" dump badging candidate/app-unsigned.apk > "$RUNNER_TEMP/badging.txt"
           grep -F "package: name='com.freekiosk.hoerwelt.v03' versionCode='72'" "$RUNNER_TEMP/badging.txt"
@@ -179,14 +237,18 @@ jobs:
           done
           grep -F 'android.intent.category.HOME' signed/manifest.xml >/dev/null
           (cd signed && sha256sum app-release.apk > app-release.apk.sha256 && cat app-release.apk.sha256)
+          jq --arg signed "$(cut -d' ' -f1 signed/app-release.apk.sha256)" \
+            --arg certificate "$expected" \
+            '. + {signed_apk_sha256:$signed, certificate_sha256:$certificate}' candidate/build.json > signed/build.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: hoerwelt-v19-s11-arm64
+          name: hoerwelt-authorized-arm64-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             signed/app-release.apk
             signed/app-release.apk.sha256
             signed/signature.txt
             signed/manifest.xml
+            signed/build.json
           if-no-files-found: error
 
   check-ha:
@@ -218,5 +280,5 @@ jobs:
       - name: Check the isolated configuration
         run: |
           docker run --rm --entrypoint python3 -v "$RUNNER_TEMP/hoerwelt-ha:/config" \
-            ghcr.io/home-assistant/home-assistant:stable \
+            ghcr.io/home-assistant/home-assistant@sha256:03c0f60f78b6957be16883a996aca11ba3b8bb9cdde4110e6f926a85cdcb2c6d \
             -m homeassistant --script check_config --config /config

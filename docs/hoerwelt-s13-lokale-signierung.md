@@ -15,7 +15,7 @@ Die Umstellung erfolgt in [PR 1](https://github.com/4meinereiner/freekiosk/pull/
 | --- | --- | --- |
 | hoerwelt-instandsetzung | S1.2 mit GitHub-Signaturjob im Ausgangsstand. PR 1 entfernt Job, Eingabe und Secret-Referenzen. | Build und Wiki vollständig gepinnt. |
 | main | Kein APK-Workflow. Wiki mit `actions/checkout@v4`. | Erst PR 2 behebt den aktiven ungepinnten Wiki-Aufruf. |
-| hoerwelt-ha-preparation | Älterer Build ohne Signatur-Secret-Referenzen. | Bewegliche Tags in Build und Wiki. |
+| hoerwelt-ha-preparation | Älterer Gradle-Release-Build ohne Signatur-Secret-Referenzen im Workflow. Unsigned nicht belegt. | Bewegliche Tags in Build und Wiki. |
 | hoerwelt-v0.1 und hoerwelt-v0.1-parallel | Ältere Builds ohne Signatur-Secret-Referenzen. Das belegt keine Unsigned-Paketierung. | Bewegliche Tags in Build und Wiki. |
 | hoerwelt-v0.2-parallel | Älterer Build ohne Signatur-Secret-Referenzen. | Bewegliche Tags in Build und Wiki. |
 | hoerwelt-v0.3-parallel und hoerwelt-v0.4-parallel | Historische CI-Signatur mit alten Secret-Namen. | Bewegliche Tags in Build und Wiki. Ohne Schlüsselkopie können diese Jobs nicht mit dem Hörwelt-Schlüssel signieren. |
@@ -64,8 +64,15 @@ if ($approvedCommit -notmatch '^[0-9a-f]{40}$' -or
     throw 'Provenienz oder Prüfsumme weicht von der Freigabe ab.'
 }
 Assert-HoerweltPackage $apk
-$unsignedCheck = & "$bt\apksigner.bat" verify --verbose $apk 2>&1
-if ($LASTEXITCODE -eq 0 -or "$unsignedCheck" -notmatch 'DOES NOT VERIFY') {
+$previousErrorAction = $ErrorActionPreference
+try {
+    $ErrorActionPreference = 'Continue'
+    $unsignedCheck = & "$bt\apksigner.bat" verify --verbose $apk 2>&1
+    $unsignedExit = $LASTEXITCODE
+} finally {
+    $ErrorActionPreference = $previousErrorAction
+}
+if ($unsignedExit -eq 0 -or "$unsignedCheck" -notmatch 'DOES NOT VERIFY') {
     throw 'Unsigned-Prüfung lieferte ein unerwartetes Ergebnis.'
 }
 if ((Test-Path -LiteralPath $aligned) -or (Test-Path -LiteralPath $signed)) {

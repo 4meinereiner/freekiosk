@@ -1,5 +1,10 @@
 # Hörwelt – Projektstatus und Checkpoint
 
+## S1.3 · Lokale APK-Signierung
+
+- Umstellung auf ausschließlich unsignierte GitHub-Builds in [PR 1](https://github.com/4meinereiner/freekiosk/pull/1). App-VersionCode 72 bleibt Prüfbasis. [Windows-Signierung und Admin-Aufgaben](docs/hoerwelt-s13-lokale-signierung.md)
+- SHA-Pflicht nach Prüfung der Altworkflows und der [Wiki-Korrektur auf main in PR 2](https://github.com/4meinereiner/freekiosk/pull/2) entscheiden.
+
 ## S1.2 · Build- und Signaturweg
 
 - Auf `hoerwelt-instandsetzung` vorbereitet und im [CI-Lauf](https://github.com/4meinereiner/freekiosk/actions/runs/48931907351) nachgewiesen. Entwicklungsbuild und Pflichtcheck bestanden. Der Signaturjob wurde übersprungen. Android-Code 72 und HA 0.3.2 sind weiterhin die Prüfbasis.

@@ -2038,7 +2038,14 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
         return <View style={{gap: 8}}><HoerweltParentOverview apps={managedApps} onBonus={() => setActiveTab('bonus')}/>
           {shortcuts([['feedback', 'Sprachwarnungen und Overlay', 'Rückmeldungen zu Hörzeit und Sperren']])}</View>;
       case 'announcements': return <HoerweltAnnouncements isAuthorized={canEdit}/>;
-      case 'mqtt': return <MqttSettingsSection/>;
+      case 'mqtt':
+        return <View style={{gap: 8}}>
+          <Text style={{color: '#233349', fontSize: 16, fontWeight: '700'}}>Hörwelt mit Home Assistant verbinden</Text>
+          <Text style={{color: '#425570'}}>1. Trage hier die Zugangsdaten dieses Geräts ein und verbinde es mit dem MQTT-Broker. Verwende die TLS-Verbindung deines Brokers.</Text>
+          <MqttSettingsSection/>
+          <Text style={{color: '#425570'}}>2. Füge in Home Assistant die Hörwelt-Integration hinzu und wähle dieses Gerät aus.</Text>
+          {shortcuts([['announcements', 'Durchsagen einrichten (optional)', 'Schlüssel aus dem Assistenten in Home Assistant übernehmen']])}
+        </View>;
       case 'expert':
         return <View style={{gap: 8}}>{shortcuts([
           ['general', 'Allgemeine Einstellungen', 'Sprache und Verhalten'],

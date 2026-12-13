@@ -1,5 +1,13 @@
 # Hörwelt – Projektstatus und Checkpoint
 
+## QR-Kopplung für Eltern-Durchsagen · Android 74
+
+- Geschützter APK-Stand `dfa3465bd61492d0771ccaef6ba218ae91ac227c`, VersionCode 74, `2.0.0-hoerwelt.21-qr`. Paket `com.freekiosk.hoerwelt.v03`.
+- Die verschlüsselte PIN-Verwaltung und der bestehende Durchsage-Schlüsselspeicher bleiben kompatibel. Die neue Kopplung erkennt QR-Codes lokal und prüft die vorhandene MQTT-Geräteidentität vor dem Speichern.
+- [Geschützter CI-Build](https://github.com/4meinereiner/freekiosk/actions/runs/49138777623) · [Unsignierte APK](https://github.com/4meinereiner/freekiosk/actions/runs/49138777623/artifacts/16687122090) · [Lokale Windows-Signierung](docs/hoerwelt-signieren-und-aktualisieren.md)
+- Unsignierte APK SHA-256 `d85e57e176198a3812581e7ca25b0aab48768814d36bd83014be8fce75bb6e9b`. 82 JavaScript-Tests, 12 HA-Vertragstests, native Tests und Abhängigkeitsprüfungen bestanden. Samsung A14/A15, Kamera und Bedienzeiten stehen praktisch aus.
+- HA 0.3.4 ist separat geprüft. Die HACS-Pre-Release-Veröffentlichung wartet auf die Bestätigung nach der automatischen Freigabeprüfung.
+
 ## Einfachere Einrichtung und Durchsage-Kopplung
 
 - Android-Kandidat VersionCode 73, `2.0.0-hoerwelt.20-pairing`, für HA 0.3.3. Das Android-Paket bleibt `com.freekiosk.hoerwelt.v03`.

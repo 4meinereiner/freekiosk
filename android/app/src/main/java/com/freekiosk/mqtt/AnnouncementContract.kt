@@ -26,13 +26,22 @@ internal object AnnouncementContract {
 
     private fun hex(value: String) = value.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 
+    fun pairingProof(key: String, target: String, id: String): String {
+        val frame = listOf("hoerwelt-announcement-pairing-v1", target, id).joinToString("\n")
+        return sign(key, frame).joinToString("") { "%02x".format(it.toInt() and 255) }
+    }
+
     fun authenticate(key: String, signature: String, target: String, action: String, job: Announcement): Boolean {
         if (!keyPattern.matches(key) || !keyPattern.matches(signature)) return false
         val data = listOf("hoerwelt-announcement-v1", target, action, job.id, job.expires.toString(),
             job.volume.toString(), if (job.beep) "1" else "0", job.text).joinToString("\n")
+        return MessageDigest.isEqual(sign(key, data), hex(signature))
+    }
+
+    private fun sign(key: String, data: String): ByteArray {
         val mac = Mac.getInstance("HmacSHA256")
         mac.init(SecretKeySpec(hex(key), "HmacSHA256"))
-        return MessageDigest.isEqual(mac.doFinal(data.toByteArray(Charsets.UTF_8)), hex(signature))
+        return mac.doFinal(data.toByteArray(Charsets.UTF_8))
     }
 
     fun wasSeen(journal: Set<String>, id: String) = journal.any { it.substringBefore(':') == id }

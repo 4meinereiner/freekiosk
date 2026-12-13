@@ -1,5 +1,12 @@
 # Hörwelt – Projektstatus und Checkpoint
 
+## Einfachere Einrichtung und Durchsage-Kopplung
+
+- Android-Kandidat VersionCode 73, `2.0.0-hoerwelt.20-pairing`, für HA 0.3.3. Das Android-Paket bleibt `com.freekiosk.hoerwelt.v03`.
+- Die Elternoberfläche führt von der MQTT-Verbindung zur optionalen Durchsage-Kopplung. Eine signierte Antwort bestätigt die Annahme der Testdurchsage. Der Schlüsselspeicher bleibt für bestehende Installationen kompatibel.
+- [Android-Änderungen und CI](https://github.com/4meinereiner/freekiosk/pull/3) · [HA-Änderungen und Anleitung](https://github.com/4meinereiner/hoerwelt-ha/pull/1)
+- Vor Geräteabnahme mit dem bisherigen Zertifikat lokal signieren. Installations- und Updatezeit, Device Owner, LockTask, Schlüsselübernahme und akustische Wiedergabe auf A14 und A15 praktisch prüfen.
+
 ## S1.3 · Lokale APK-Signierung
 
 - Umstellung auf ausschließlich unsignierte GitHub-Builds in [PR 1](https://github.com/4meinereiner/freekiosk/pull/1). App-VersionCode 72 bleibt Prüfbasis. [Windows-Signierung und Admin-Aufgaben](docs/hoerwelt-s13-lokale-signierung.md)

@@ -299,9 +299,10 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
                         "screenOn" -> ScreenController.turnScreenOn(reactApplicationContext)
                         "screenOff" -> ScreenController.turnScreenOff(reactApplicationContext)
                         "announcement" -> {
-                            hoerweltAudio.announce(params?.optString("action").orEmpty(), client.deviceTopicPrefix, params) { id, status, error ->
+                            hoerweltAudio.announce(params?.optString("action").orEmpty(), client.deviceTopicPrefix, params) { id, status, error, proof ->
                                 client.publish("${client.deviceTopicPrefix}/announcement/status",
                                     JSONObject().put("id", id).put("status", status).put("error", error ?: JSONObject.NULL)
+                                        .put("pairing_proof", proof ?: JSONObject.NULL)
                                         .put("at_ms", System.currentTimeMillis()).toString(), qos = 1, retained = false)
                             }
                         }

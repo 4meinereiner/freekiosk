@@ -66,23 +66,24 @@ internal class HoerweltAudio private constructor(private val context: Context) {
     }
     fun hasKey() = prefs.getString("key", "").orEmpty().isNotEmpty()
 
-    fun announce(action: String, target: String, data: JSONObject?, report: (String, String, String?) -> Unit) {
+    fun announce(action: String, target: String, data: JSONObject?, report: (String, String, String?, String?) -> Unit) {
         val fields = data ?: return
         val id = fields.optString("id")
+        fun emit(status: String, error: String?) = report(id, status, error, null)
         val job = Announcement(id, fields.optLong("expires_ms", -1L), fields.optInt("volume", -1),
             fields.optBoolean("beep", false), fields.optString("text"))
         val key = prefs.getString("key", "").orEmpty()
         if (!AnnouncementContract.authenticate(key, fields.optString("signature"), target, action, job)) {
-            if (AnnouncementContract.idPattern.matches(id)) report(id, "failed", if (key.isEmpty()) "not_paired" else "unauthorized")
+            if (AnnouncementContract.idPattern.matches(id)) emit("failed", if (key.isEmpty()) "not_paired" else "unauthorized")
             return
         }
         val now = System.currentTimeMillis()
-        AnnouncementContract.reject(job, action, now)?.let { report(id, "failed", it); return }
+        AnnouncementContract.reject(job, action, now)?.let { emit("failed", it); return }
         val journal = prefs.getStringSet("seen", emptySet()).orEmpty()
         if (AnnouncementContract.wasSeen(journal, id)) return
         val recent = journal.filter { it.split(':').getOrNull(1)?.toLongOrNull()?.let { timestamp -> timestamp >= now - 60_000L } == true }
         if (recent.size >= 18 || (action == "speak" && recent.count { it.endsWith(":speak") } >= 3)) {
-            report(id, "failed", "rate_limited")
+            emit("failed", "rate_limited")
             return
         }
         // Keep only identifiers and timestamps, including after process death. Never persist speech text.
@@ -90,20 +91,20 @@ internal class HoerweltAudio private constructor(private val context: Context) {
             it.split(':').getOrNull(1)?.toLongOrNull()?.let { timestamp -> timestamp >= now - 300_000L } == true
         }.sortedByDescending { it.split(':')[1].toLong() }.take(255) + "$id:$now:$action").toSet()
         if (!prefs.edit().putStringSet("seen", next).commit()) {
-            report(id, "failed", "journal_unavailable"); return
+            emit("failed", "journal_unavailable"); return
         }
-        report(id, "received", null)
+        report(id, "received", null, AnnouncementContract.pairingProof(key, target, id))
         if (action == "stop") {
             if (current?.kind == Kind.PARENT) finish("cancelled", "stopped", true)
-            report(id, "completed", null)
+            emit("completed", null)
             return
         }
-        if (current?.kind == Kind.PARENT) { report(id, "failed", "busy"); return }
+        if (current?.kind == Kind.PARENT) { emit("failed", "busy"); return }
         if (current != null) finish("cancelled", "parent_priority", false)
         val local = SystemClock.elapsedRealtime()
         start(Task(id, Kind.PARENT, "mqtt", job.volume, text = job.text, beep = job.beep,
             deadline = local + AnnouncementContract.MAX_PLAY_MS, startBy = local + job.expires - now,
-            result = { status, error -> report(id, status, error) }))
+            result = { status, error -> emit(status, error) }))
     }
 
     fun legacy(command: String, params: JSONObject?, source: String, report: (String, String?) -> Unit = { _, _ -> }): String? {

@@ -20,6 +20,13 @@ class AnnouncementContractTest {
         assertFalse(AnnouncementContract.authenticate(key, signature, target, "speak", job.copy(text = "anders")))
     }
 
+    @Test fun pairingProofMatchesHomeAssistantVector() {
+        assertEquals("05ddff22b94fda091a8e380ecb6789b01b65ab238dff7d47c5eaf3dd3c4617e4",
+            AnnouncementContract.pairingProof(key, target, job.id))
+        assertNotEquals(AnnouncementContract.pairingProof(key, target, job.id),
+            AnnouncementContract.pairingProof(key, "$target-other", job.id))
+    }
+
     @Test fun expirationAndRetainNeverAuthorizePlayback() {
         assertNull(AnnouncementContract.reject(job, "speak", 1))
         assertEquals("expired", AnnouncementContract.reject(job, "speak", 30_000))

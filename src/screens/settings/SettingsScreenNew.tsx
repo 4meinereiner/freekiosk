@@ -102,7 +102,7 @@ const TIME_AREAS = ['today', 'limits', 'bonus', 'schedule', 'feedback', 'diagnos
 const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route }) => {
   const { t } = useTranslation();
   const pinSession = useRef(hasSettingsAccess());
-  const canEdit = () => pinSession.current;
+  const canEdit = useCallback(() => pinSession.current, []);
   // Active tab: the welcome screen can open Settings straight on a given tab
   const [activeTab, setActiveTab] = useState(() => {
     const requested = route?.params?.initialTab;

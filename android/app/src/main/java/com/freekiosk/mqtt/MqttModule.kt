@@ -143,6 +143,19 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
         Handler(Looper.getMainLooper()).post { promise.resolve(hoerweltAudio.setKey(value.trim())) }
     }
 
+    @ReactMethod
+    fun hoerweltAnnouncementDevicePrefix(promise: Promise) {
+        promise.resolve(mqttClient?.deviceTopicPrefix)
+    }
+
+    @ReactMethod
+    fun hoerweltSetAnnouncementQrKey(prefix: String, key: String, promise: Promise) {
+        Handler(Looper.getMainLooper()).post {
+            promise.resolve(prefix == mqttClient?.deviceTopicPrefix && AnnouncementContract.keyPattern.matches(key) &&
+                hoerweltAudio.setKey(key))
+        }
+    }
+
     private fun showToastMessage(text: String) {
         try {
             Handler(Looper.getMainLooper()).post {

@@ -150,8 +150,7 @@ internal class ManagedPinConfirmation(private val currentActivity: () -> MainAct
                     Log.w(TAG, "platform_error code=$errorCode")
                     val reason = when (errorCode) {
                         BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED,
-                        BiometricPrompt.BIOMETRIC_ERROR_CANCELED,
-                        BiometricPrompt.BIOMETRIC_ERROR_NEGATIVE_BUTTON -> "confirmation_cancelled"
+                        BiometricPrompt.BIOMETRIC_ERROR_CANCELED -> "confirmation_cancelled"
                         BiometricPrompt.BIOMETRIC_ERROR_NO_DEVICE_CREDENTIAL -> "device_credential_required"
                         BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT,
                         BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT_PERMANENT -> "confirmation_locked_out"

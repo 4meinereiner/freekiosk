@@ -3,7 +3,8 @@
 ## Eltern-PIN-Anmeldung · Android 79
 
 - VersionCode 79, `2.0.0-hoerwelt.26-pin-login`, `com.freekiosk.hoerwelt.v03`. Falsche PINs, Sperrzeit und technische Fehler sind unterscheidbar. Bestehende Sperrzeiten gelten weiter.
-- [PIN-Änderung und Geräteabnahme](docs/hoerwelt-pin-anmeldung-79.md). Das direkte Update nutzt dieselbe Paket-ID und dasselbe Signaturzertifikat. HA 0.3.4 behält die bestehenden Schnittstellen.
+- Build-Commit `87388a94c0b6d617f08098af1055403937961b92`. [Geschützter Push-Build](https://github.com/4meinereiner/freekiosk/actions/runs/49587370453) und [unsignierte ARM64-APK](https://github.com/4meinereiner/freekiosk/actions/runs/49587370453/artifacts/16904097677). APK-SHA-256 `1308cc8acdd846a9b04bf759c942ed9af8f9c92d4045d1acf01682932e129441`.
+- 120 JavaScript-Tests, native Android-Unit-Tests, 12 MQTT-Vertragstests, Signaturworkflow und HA-Konfigurationsprüfung bestanden. Lokale Signierung und Android-Geräteabnahme stehen aus. HA 0.3.4 behält die bestehenden Schnittstellen. [PIN-Änderung und Geräteabnahme](docs/hoerwelt-pin-anmeldung-79.md)
 
 ## Android-Bestätigungsdialog · Android 78
 

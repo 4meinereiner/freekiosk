@@ -1,5 +1,13 @@
 # Hörwelt – Projektstatus und Checkpoint
 
+## QR-Scanner unter LockTask · Android 75
+
+- Build-Commit `8027b324eaa03d03c09165f1885587a294b532bf`, Android VersionCode 75, `2.0.0-hoerwelt.22-qr-fix`. Paket `com.freekiosk.hoerwelt.v03`, ARM64.
+- Der PIN-geschützte Scanner nutzt die erteilte Kameraberechtigung, ohne `GrantPermissionsActivity` zu starten. Bei fehlender Berechtigung wird unter LockTask kein Systemdialog ausgelöst. Der bisherige Kioskschutz bleibt aktiv.
+- [A15-Diagnose und Korrektur](docs/hoerwelt-qr-kamera-locktask.md) · [Pull Request](https://github.com/4meinereiner/freekiosk/pull/5) · [Build vom Entwicklungsbranch](https://github.com/4meinereiner/freekiosk/actions/runs/49511881641) · [Unsignierte APK](https://github.com/4meinereiner/freekiosk/actions/runs/49511881641/artifacts/16866876058)
+- 86 JavaScript-Tests, 12 HA-Vertragstests, native Tests und Buildprüfungen bestanden. Eine Gerätemessung des korrigierten Scanners steht aus. Kein lokaler Android-Emulator verfügbar.
+- SHA-256 der unsignierten APK `00b27a7db6f46bbeb779f10fc7b5d194d60f2400422ddb4025df3d9404ae26de`. [Universelle Windows-Signierung](docs/hoerwelt-signieren-und-aktualisieren.md)
+
 ## QR-Kopplung für Eltern-Durchsagen · Android 74
 
 - Geschützter APK-Stand `dfa3465bd61492d0771ccaef6ba218ae91ac227c`, VersionCode 74, `2.0.0-hoerwelt.21-qr`. Paket `com.freekiosk.hoerwelt.v03`.

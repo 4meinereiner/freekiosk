@@ -20,7 +20,18 @@ Android dokumentiert die [Geräteanmeldeinformation als Authentifikator](https:/
 Auf dem A15 mit Device Owner, eingerichteter Android-Displaysperre und LockTask NONE das lokal signierte Update installieren. Teste die Ersteinrichtung jeweils mit sichtbarer und vorher geschlossener Samsung-Tastatur. Der beste Logfilter für die neue Version ist:
 
 ```powershell
-..\adb.exe logcat -v brief -s HoerweltPinSetup:I ReactNativeJS:I
+..\adb.exe logcat -T 1 -v brief -s HoerweltPinSetup:I ReactNativeJS:I | Select-String 'HoerweltPinSetup'
 ```
 
 Die erwartete positive Reihenfolge ist `requesting_android_confirmation`, `prompt_requested`, `device_credential_confirmed`, `confirmed`, `saved`. Beim Abbrechen der Android-Bestätigung muss die Elternwelt geschlossen bleiben. Einen zweiten gültigen Versuch durchführen und danach die neue Eltern-PIN durch erneutes Öffnen der Elternwelt prüfen. Auf einem separaten bereits eingerichteten Testgerät das Update über die bestehende Installation testen. Der vorhandene PIN muss weiter funktionieren und der Erstvergabe-Dialog darf nicht angeboten werden. Die Prüfung erfolgt mit unverändertem Device Owner und bestehenden Kioskdaten.
+
+## Build und Nachweis
+
+Der [geschützte Push-Build](https://github.com/4meinereiner/freekiosk/actions/runs/49558854479) bestand 115 JavaScript-Tests in 16 Suiten, 12 MQTT-Vertragstests, die nativen Android-Unit-Tests, die isolierte Home-Assistant-Konfigurationsprüfung und vier Prüfungen des Signaturworkflows. Die Emulator- und A15-Abnahme des Android-Systemdialogs bleiben offen. Über ADB war in dieser Sitzung kein Testgerät erreichbar.
+
+- [hoerwelt-unsigned-49558854479-1.zip](https://github.com/4meinereiner/freekiosk/actions/runs/49558854479/artifacts/16888777816)
+- Paket `com.freekiosk.hoerwelt.v03`, ARM64, VersionCode 78, Version `2.0.0-hoerwelt.25-setup-dialog`
+- Build-Commit `1433bedd0eb014ce462db6aec5492d88fb54a000`
+- SHA-256 von `app-unsigned.apk` `46ff22f10824fa0499db768f2abf3c64ed8654669a02596d9c1ab41f10b63274`
+
+Das [vorhandene Windows-Signierungsskript](hoerwelt-signieren-und-aktualisieren.md) verwendet diese beiden Freigabewerte im entpackten Ordner.

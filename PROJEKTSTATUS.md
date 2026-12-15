@@ -3,7 +3,8 @@
 ## Android-Bestätigungsdialog · Android 78
 
 - VersionCode 78, `2.0.0-hoerwelt.25-setup-dialog`, `com.freekiosk.hoerwelt.v03`. Ein fokussiertes Vordergrundfenster mit geschlossener Tastatur ist Voraussetzung für die Android-Gerätebestätigung. Abbruchzustände und Plattformfehler sind einzeln nachvollziehbar.
-- [A15-Befund, Ablauf und Testprotokoll](docs/hoerwelt-ersteinrichtung-78.md). HA 0.3.4 behält dieselben Schnittstellen. Die Geräteprüfung der Systembestätigung steht aus.
+- Build-Commit `1433bedd0eb014ce462db6aec5492d88fb54a000`. [Geschützter Push-Build](https://github.com/4meinereiner/freekiosk/actions/runs/49558854479) und [unsignierte ARM64-APK](https://github.com/4meinereiner/freekiosk/actions/runs/49558854479/artifacts/16888777816). APK-SHA-256 `46ff22f10824fa0499db768f2abf3c64ed8654669a02596d9c1ab41f10b63274`.
+- 115 JavaScript-Tests, 12 MQTT-Vertragstests, native Android-Unit-Tests, Signaturworkflow und HA-Konfigurationsprüfung bestanden. HA 0.3.4 behält dieselben Schnittstellen. Der Android-Systemdialog auf dem A15 ist als Geräteprüfung offen. [A15-Befund, Ablauf und Testprotokoll](docs/hoerwelt-ersteinrichtung-78.md)
 
 ## Geschützte Ersteinrichtung · Android 77
 

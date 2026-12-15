@@ -52,6 +52,7 @@ internal class HoerweltMonitor(
     private val rules = HoerweltRules(prefs)
     private val feedback = HoerweltFeedback(context)
     private val foreground = HoerweltForeground(context)
+    private val foregroundRetry = HoerweltForegroundRetry()
     private val observationGuard = HoerweltObservationGuard(context, prefs)
     private val unconfirmedSince = mutableMapOf<String, Long>()
     private val unreliableMediaHeld = mutableSetOf<String>()
@@ -61,6 +62,8 @@ internal class HoerweltMonitor(
     private var sample: Sample? = null
     private var lastExit = -5_000L
     private var lastExitReason: String? = null
+    private var lastExitSource: String? = null
+    private var lastStartBlockReason: String? = null
     private var lastConfirmedPackage: String? = null
     private var lastPublished = -5_000L
     private var observation = foreground.read()
@@ -122,6 +125,7 @@ internal class HoerweltMonitor(
         handler.removeCallbacks(tick)
         handler.removeCallbacks(eventTick)
         eventPending = false
+        foregroundRetry.blockReason(null, SystemClock.elapsedRealtime())
         sample = null
         if (listening) runCatching { manager.removeOnActiveSessionsChangedListener(activeListener) }
         listening = false
@@ -199,11 +203,19 @@ internal class HoerweltMonitor(
             return HoerweltTeams.installBlock(context) ?: teamsPolicyError(day())
         }
         if (pkg !in allowed) return if (isRestrictedKiosk(context)) "app_not_allowed" else null
-        val permission = runCatching { HoerweltMediaControl.sessions(context) }.isSuccess
-        return decision(pkg, day(), permission).reasons.firstOrNull()
+        val today = day()
+        val permission = if (rules.category(pkg) == TimeCategory.HEARING && rules.needsObservation(pkg, today))
+            runCatching { HoerweltMediaControl.sessions(context) }.isSuccess else permissionAvailable
+        return decision(pkg, today, permission).reasons.firstOrNull()
     }
 
-    private fun scopeState(scope: String?, today: String, installed: Boolean = true): JSONObject {
+    fun recordStartBlock(pkg: String, reason: String) {
+        lastStartBlockReason = reason
+        android.util.Log.w("HoerweltMonitor", "Start denied: package=$pkg reason=$reason")
+    }
+
+    private fun scopeState(scope: String?, today: String, installed: Boolean = true,
+                           mediaAccess: Boolean = permissionAvailable): JSONObject {
         val app = scope != null && scope != SCREEN_SCOPE
         val state = JSONObject().put("package", if (app) scope else "").put("app", when (scope) {
             null -> "Hörzeit"
@@ -214,7 +226,7 @@ internal class HoerweltMonitor(
             .put("listened_seconds", if (scope == SCREEN_SCOPE) 0 else rules.listened(scope, today) / 1000)
             .put("installed", installed)
         if (scope != null && app) {
-            val result = decision(scope, today)
+            val result = decision(scope, today, mediaAccess)
             val blocked = if (scope == HoerweltTeams.PACKAGE && !HoerweltTeams.active())
                 listOf("teams_supervision_required") + result.reasons else result.reasons
             state.put("category", rules.category(scope).wire)
@@ -232,12 +244,12 @@ internal class HoerweltMonitor(
         val today = day()
         val allowed = remoteApps.readAllowedPackages() ?: error("App list unavailable")
         val installed = allowed.filter(remoteApps::installed).toSet()
+        val sessions = runCatching { HoerweltMediaControl.sessions(context) }.getOrNull()
         val states = installed.map { pkg ->
             // Use PackageManager's update stamp to invalidate the visual icon cache.
             val stamp = runCatching { context.packageManager.getPackageInfo(pkg, 0).lastUpdateTime.toString() }.getOrNull()
-            scopeState(pkg, today).put("version_stamp", stamp ?: JSONObject.NULL)
+            scopeState(pkg, today, mediaAccess = sessions != null).put("version_stamp", stamp ?: JSONObject.NULL)
         }
-        val sessions = runCatching { HoerweltMediaControl.sessions(context) }.getOrNull()
         val last = prefs.getString("launcher_last_media", null)?.takeIf { it in installed }
         val playing = sessions.orEmpty().filter {
             it.packageName in installed && it.playbackState?.state == PlaybackState.STATE_PLAYING
@@ -294,6 +306,8 @@ internal class HoerweltMonitor(
                 .put("fallback_failed", JSONArray(observationGuard.failures.sorted()))
                 .put("last_confirmed_app", lastConfirmedPackage ?: JSONObject.NULL)
                 .put("last_exit_reason", lastExitReason ?: JSONObject.NULL)
+                .put("last_exit_source", lastExitSource ?: JSONObject.NULL)
+                .put("last_start_block_reason", lastStartBlockReason ?: JSONObject.NULL)
                 .put("category", pkg?.takeIf { it in allowed }?.let { rules.category(it).wire } ?: JSONObject.NULL)
                 .put("block_reasons", JSONArray(pkg?.takeIf { it in allowed }?.let { decision(it, today).reasons } ?: emptyList<String>())))
             .put("teams", teamsStatus())
@@ -516,20 +530,30 @@ internal class HoerweltMonitor(
 
     private fun enforceForeground(allowed: Set<String>, today: String, now: Long) {
         val active = observation
-        if (!active.kiosk || !active.interactive || active.locked) return
         val pkg = active.packageName
-        val reason = when {
+        val candidate = when {
+            !active.kiosk || !active.interactive || active.locked -> null
             pkg == context.packageName -> null
             pkg == HoerweltTeams.PACKAGE -> launchError(pkg)
+            active.source == "picture_in_picture" -> "picture_in_picture"
             active.source == "multiple_windows" -> "multiple_windows"
-            !active.reliable && allowed.any { rules.needsObservation(it, today) } -> "foreground_unconfirmed"
+            !active.reliable && allowed.any { rules.needsObservation(it, today) } ->
+                if (active.accessibility) "foreground_unconfirmed" else "foreground_access_required"
             pkg != null && pkg !in allowed -> "app_not_allowed"
             pkg != null -> decision(pkg, today).reasons.firstOrNull()
             else -> null
         }
-        if (reason == null || now - lastExit < 2_500L) return
+        val reason = foregroundRetry.blockReason(candidate, now)
+        if (reason == null) {
+            if (candidate != null) requestRefresh()
+            return
+        }
+        if (now - lastExit < 2_500L) return
         lastExit = now
         lastExitReason = reason
+        lastExitSource = active.source
+        android.util.Log.w("HoerweltMonitor",
+            "Returning to Hörwelt: reason=$reason source=${active.source} package=$pkg accessibility=${active.accessibility}")
         val shown = hoerweltBlockMessage(reason)
         runCatching {
             MainActivity.blockAutoRelaunch = true
@@ -899,5 +923,9 @@ internal fun hoerweltBlockMessage(reason: String): String = when {
     reason.endsWith("_manual") || reason == "app_not_allowed" -> "Diese App ist gesperrt."
     reason.endsWith("_schedule") -> "Diese App ist gerade nicht dran."
     reason.endsWith("_daily_limit") -> "Deine Zeit für diese App ist aufgebraucht."
+    reason == "foreground_access_required" -> "Die App-Überwachung ist ausgefallen. Bitte sag deinen Eltern Bescheid."
+    reason == "media_access_required" -> "Die Hörzeit kann gerade nicht erfasst werden. Bitte sag deinen Eltern Bescheid."
+    reason == "foreground_unconfirmed" -> "Hörwelt konnte die offene App nicht erkennen. Öffne sie bitte erneut."
+    reason == "multiple_windows" || reason == "picture_in_picture" -> "Bitte verwende immer nur eine App auf dem Bildschirm."
     else -> "Diese App kann gerade nicht sicher überwacht werden."
 }

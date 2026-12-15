@@ -1,5 +1,10 @@
 # Hörwelt – Projektstatus und Checkpoint
 
+## App-Überwachung · Android 76
+
+- VersionCode 76, `2.0.0-hoerwelt.23-monitor`. Paketreferenz `com.freekiosk.hoerwelt.v03`, ARM64. Einzelne unbestätigte Fensterbefunde lösen eine kurze Nachmessung aus. Technische Startgründe werden beim Antippen nativ erneut geprüft.
+- [Ursache, Schutzwirkung und offene Tests](docs/hoerwelt-app-ueberwachung-76.md). Keine HA-Änderung. Die praktische A14/A15-Abnahme und lokale Signierung des neuen Builds stehen aus.
+
 ## QR-Scanner unter LockTask · Android 75
 
 - Build-Commit `8027b324eaa03d03c09165f1885587a294b532bf`, Android VersionCode 75, `2.0.0-hoerwelt.22-qr-fix`. Paket `com.freekiosk.hoerwelt.v03`, ARM64.

@@ -146,8 +146,13 @@ export default function HoerweltLauncher({apps, focused = true, onLaunch, onPare
   const [sending, setSending] = useState(false);
   useEffect(() => {if (!focused || !data.screenAwake) setQuick(false);}, [focused, data.screenAwake]);
   const launch = (pkg: string) => {
-    const status = timeStatus(data.state?.apps.find(app => app.package === pkg));
-    if (status.blocked) Alert.alert('Diese App ist gerade nicht verfügbar', status.label);
+    const scope = data.state?.apps.find(app => app.package === pkg);
+    const status = timeStatus(scope);
+    const reasons = scope?.combined_block_reasons ?? [];
+    // Recheck technical access in the native launcher, since the display snapshot can be stale.
+    const recheckAccess = reasons.length > 0 && reasons.every(reason =>
+      reason === 'media_access_required' || reason === 'foreground_access_required');
+    if (status.blocked && !recheckAccess) Alert.alert('Diese App ist gerade nicht verfügbar', status.label);
     else onLaunch(pkg);
   };
   const transport = async (player: Player) => {

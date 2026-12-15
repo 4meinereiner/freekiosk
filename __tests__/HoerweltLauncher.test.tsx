@@ -61,6 +61,24 @@ test('blocked tile gives a reason without launching an app', async () => {
   alert.mockRestore();
 });
 
+test('a cached monitoring error still goes through the native launch check', async () => {
+  const pkg = 'org.hoerwelt.game';
+  const launch = jest.fn();
+  NativeModules.MqttModule = {hoerweltLauncherState: jest.fn().mockResolvedValue(JSON.stringify({
+    apps: [{package: pkg, app: 'Spiel', combined_remaining_seconds: 0,
+      combined_block_reasons: ['foreground_access_required']}],
+  }))};
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  await act(async () => {renderer = ReactTestRenderer.create(<HoerweltLauncher
+    apps={[createManagedApp(pkg, 'Spiel')]} onLaunch={launch} onParents={jest.fn()}/>);});
+  const tile = renderer.root.findAllByProps({accessibilityLabel: 'Spiel, Überwachung fehlt'})
+    .find(node => typeof node.props.onPress === 'function');
+  expect(tile).toBeDefined();
+  await act(async () => tile?.props.onPress());
+  expect(launch).toHaveBeenCalledWith(pkg);
+  await act(async () => {renderer.unmount();});
+});
+
 test('shared renderer shows confirmed media but preview has no launch or transport callback', async () => {
   const pkg = 'de.ph1b.audiobook';
   const play = jest.fn();

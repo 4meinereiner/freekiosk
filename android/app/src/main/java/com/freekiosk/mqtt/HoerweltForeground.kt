@@ -33,23 +33,35 @@ internal class HoerweltForeground(private val context: Context) {
             Observation(interactive, locked, kiosk, pkg, source, confirmed, service != null, usage)
         if (!interactive || locked) return result(null, if (locked) "locked" else "screen_off")
         if (!kiosk) return result(null, "parent_or_unlocked_kiosk")
-        if (service != null) {
-            val windows = runCatching { service.windows }.getOrNull().orEmpty()
+        if (service == null) return result(null, "accessibility_unavailable")
+        val windows = runCatching { service.windows }.getOrNull()
+        if (!windows.isNullOrEmpty()) {
             val active = windows.firstOrNull { it.isActive } ?: windows.firstOrNull { it.isFocused }
-            if (active != null && active.type != AccessibilityWindowInfo.TYPE_APPLICATION)
-                return result(null, "system_window", true)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
                 windows.any { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isInPictureInPictureMode })
-                return result(null, "multiple_windows")
-            val candidates = windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
-                .mapNotNull { window -> runCatching { window.root?.packageName?.toString() }.getOrNull() }
-                .toSet()
-            if (candidates.size > 1) return result(null, "multiple_windows")
-            val pkg = runCatching { active?.root?.packageName?.toString() }.getOrNull()
+                return result(null, "picture_in_picture")
+            if (active != null && active.type != AccessibilityWindowInfo.TYPE_APPLICATION)
+                return result(null, "system_window", true)
+            val packages = windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.mapNotNull { window ->
+                runCatching { window.root?.packageName?.toString() }.getOrNull()
+                    ?.takeIf { it.isNotBlank() }?.let { window.id to it }
+            }.toMap()
+            val pkg = active?.let { window ->
+                packages[window.id] ?: runCatching {
+                    service.rootInActiveWindow?.takeIf { it.windowId == window.id }?.packageName?.toString()
+                }.getOrNull()?.takeIf { it.isNotBlank() }
+            }
+            if ((packages.values + listOfNotNull(pkg)).toSet().size > 1) return result(null, "multiple_windows")
             if (pkg != null) return result(pkg, "accessibility_window", true)
         }
         val hint = if (usage && includeUsageHint) usageHint() else null
-        return result(hint, if (hint == null) "unconfirmed" else "usage_events_hint")
+        val source = when {
+            hint != null -> "usage_events_hint"
+            windows == null -> "window_query_failed"
+            windows.isEmpty() -> "windows_empty"
+            else -> "active_application_unconfirmed"
+        }
+        return result(hint, source)
     }
 
     private fun usageHint(): String? = runCatching {

@@ -689,6 +689,7 @@ class FreeKioskAccessibilityService : AccessibilityService() {
         }
         
         Log.i(TAG, "FreeKiosk Accessibility Service connected (API ${Build.VERSION.SDK_INT})")
+        com.freekiosk.mqtt.HoerweltMonitor.get(this).requestRefresh()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -721,7 +722,8 @@ class FreeKioskAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         super.onDestroy()
-        instance = null
+        if (instance === this) instance = null
         Log.i(TAG, "FreeKiosk Accessibility Service disconnected")
+        com.freekiosk.mqtt.HoerweltMonitor.get(this).requestRefresh()
     }
 }

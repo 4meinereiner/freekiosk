@@ -10,6 +10,7 @@ import {
   ScrollView,
   TouchableOpacity,
   NativeModules,
+  Platform,
   Alert,
   Linking,
   FlatList,
@@ -102,6 +103,7 @@ const TIME_AREAS = ['today', 'limits', 'bonus', 'schedule', 'feedback', 'diagnos
 const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route }) => {
   const { t } = useTranslation();
   const pinSession = useRef(hasSettingsAccess());
+  const preserveParentPin = Platform.OS === 'android' && NativeModules.KioskModule?.HOERWELT_MANAGED_BUILD !== false;
   const canEdit = useCallback(() => pinSession.current, []);
   // Active tab: the welcome screen can open Settings straight on a given tab
   const [activeTab, setActiveTab] = useState(() => {
@@ -1515,12 +1517,11 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
     setPinMaxAttempts(pinMaxAttemptsNumber);
 
     // Save all settings
-    if (displayMode === 'webview') {
-      await StorageService.saveUrl(finalUrl);
-    }
-
     if (pin && pin.length >= 4) {
-      await saveSecurePin(pin);
+      if (!(await saveSecurePin(pin))) {
+        Alert.alert(t('screens.settingsMain.error'), 'Die Eltern-PIN konnte nicht sicher gespeichert werden.');
+        return;
+      }
       await StorageService.savePin('');
       setIsPinConfigured(true);
       // Reset mode change tracking after successful password save
@@ -1528,6 +1529,9 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
       setPinModeChanged(false);
     }
 
+    if (displayMode === 'webview') {
+      await StorageService.saveUrl(finalUrl);
+    }
     await StorageService.savePinMaxAttempts(pinMaxAttemptsNumber);
     await StorageService.savePinMode(pinMode);
 
@@ -1817,7 +1821,7 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
                 await AutoBrightnessModule.stopAutoBrightness();
               } catch {}
               
-              await StorageService.clearAll();
+              await StorageService.clearAll(preserveParentPin);
               await CertificateModuleTyped.clearAcceptedCertificates();
               await clearSecurePin();
               await CookieManager.clearAll();
@@ -1825,9 +1829,9 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
               // Reset all state
               setUrl('');
               setPin('');
-              setIsPinConfigured(false);
-              setPinMode('numeric');
-              setInitialPinMode('numeric');
+              setIsPinConfigured(preserveParentPin);
+              setPinMode(preserveParentPin ? initialPinMode : 'numeric');
+              if (!preserveParentPin) setInitialPinMode('numeric');
               setPinModeChanged(false);
               setPinMaxAttempts(5);
               setPinMaxAttemptsText('5');
@@ -1943,7 +1947,7 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
               } catch {}
 
               await KioskModule.removeDeviceOwner();
-              await StorageService.clearAll();
+              await StorageService.clearAll(preserveParentPin);
               await CertificateModuleTyped.clearAcceptedCertificates();
               await clearSecurePin();
               await CookieManager.clearAll();

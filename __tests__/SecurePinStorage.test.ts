@@ -1,19 +1,20 @@
 import * as Keychain from 'react-native-keychain';
 import { NativeModules } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { saveSecurePin, verifySecurePin } from '../src/utils/secureStorage';
+import { getParentPinState, saveSecurePin, setUpParentPin, verifySecurePin } from '../src/utils/secureStorage';
 
 jest.mock('react-native', () => ({ Platform: { OS: 'android' }, NativeModules: {
   KioskModule: {
     HOERWELT_MANAGED_BUILD: true, createManagedPinVerifier: jest.fn(),
     verifyManagedPinVerifier: jest.fn(), clearAdbPinHash: jest.fn(),
+    hasManagedPinHistory: jest.fn(), markManagedPinConfigured: jest.fn(), confirmManagedPinSetup: jest.fn(),
   },
 } }));
 jest.mock('react-native-keychain', () => ({
   getGenericPassword: jest.fn(), setGenericPassword: jest.fn(), ACCESSIBLE: { WHEN_UNLOCKED: 'fixture' },
 }));
 jest.mock('@react-native-async-storage/async-storage', () => ({
-  getItem: jest.fn(), setItem: jest.fn(), multiRemove: jest.fn(),
+  getItem: jest.fn(), setItem: jest.fn(), multiGet: jest.fn(), multiRemove: jest.fn(),
 }));
 jest.mock('../src/utils/storage', () => ({ StorageService: { getPinMaxAttempts: jest.fn(async () => 5) } }));
 
@@ -30,6 +31,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   store.clear();
   jest.mocked(AsyncStorage.getItem).mockImplementation(async key => store.get(key) ?? null);
+  jest.mocked(AsyncStorage.multiGet).mockImplementation(async keys => keys.map(key => [key, store.get(key) ?? null]));
   jest.mocked(AsyncStorage.setItem).mockImplementation(async (key, value) => { store.set(key, value); });
   jest.mocked(AsyncStorage.multiRemove).mockImplementation(async keys => keys.forEach(key => store.delete(key)));
   jest.mocked(Keychain.getGenericPassword).mockResolvedValue(false);
@@ -37,6 +39,9 @@ beforeEach(() => {
   native.createManagedPinVerifier.mockResolvedValue(record);
   native.verifyManagedPinVerifier.mockResolvedValue(false);
   native.clearAdbPinHash.mockResolvedValue(true);
+  native.hasManagedPinHistory.mockResolvedValue(false);
+  native.markManagedPinConfigured.mockResolvedValue(true);
+  native.confirmManagedPinSetup.mockResolvedValue('confirmation_failed');
 });
 
 test('missing managed PIN data fails closed', async () => {
@@ -99,4 +104,90 @@ test('failed migration keeps the legacy record and denies access', async () => {
 test('managed PIN creation never writes an AsyncStorage verifier', async () => {
   await expect(saveSecurePin('9876')).resolves.toBe(false);
   expect(store.has(fallback)).toBe(false);
+});
+
+const stillActive = () => true;
+const newPin = '586403';
+
+test('a fresh device needs positive Android confirmation and a verified PIN write', async () => {
+  await expect(getParentPinState()).resolves.toBe('fresh');
+  await expect(setUpParentPin(newPin, newPin, stillActive)).resolves.toBe('confirmation_failed');
+  expect(Keychain.setGenericPassword).not.toHaveBeenCalled();
+
+  native.confirmManagedPinSetup.mockResolvedValueOnce('confirmed');
+  jest.mocked(Keychain.setGenericPassword).mockImplementationOnce(async (_username, password) => {
+    jest.mocked(Keychain.getGenericPassword).mockResolvedValue(credential(password));
+    return { service: 'pin', storage: 'fixture' } as Exclude<Awaited<ReturnType<typeof Keychain.setGenericPassword>>, false>;
+  });
+  await expect(setUpParentPin(newPin, newPin, stillActive)).resolves.toBe('saved');
+  expect(native.markManagedPinConfigured).toHaveBeenCalledTimes(1);
+  expect(Keychain.setGenericPassword).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(jest.mocked(Keychain.setGenericPassword).mock.calls[0][1])).toEqual({ version: 3, ...record });
+  await expect(getParentPinState()).resolves.toBe('configured');
+  await expect(setUpParentPin(newPin, newPin, stillActive)).resolves.toBe('not_fresh');
+  expect(Keychain.setGenericPassword).toHaveBeenCalledTimes(1);
+});
+
+test.each(['provisioning_required', 'device_credential_required'])('blocked Android prerequisite %s prevents setup', async reason => {
+  native.confirmManagedPinSetup.mockResolvedValueOnce(reason);
+  await expect(setUpParentPin(newPin, newPin, stillActive)).resolves.toBe(reason);
+  expect(Keychain.setGenericPassword).not.toHaveBeenCalled();
+});
+
+test('an update keeps the current verifier and denies bootstrap even to a device admin', async () => {
+  jest.mocked(Keychain.getGenericPassword).mockResolvedValue(credential(JSON.stringify({ version: 3, ...record })));
+  native.verifyManagedPinVerifier.mockResolvedValue(true);
+  native.confirmManagedPinSetup.mockResolvedValue('confirmed');
+  await expect(getParentPinState()).resolves.toBe('configured');
+  await expect(setUpParentPin(newPin, newPin, stillActive)).resolves.toBe('not_fresh');
+  await expect(verifySecurePin('9876')).resolves.toEqual({ success: true });
+  expect(native.confirmManagedPinSetup).not.toHaveBeenCalled();
+  expect(Keychain.setGenericPassword).not.toHaveBeenCalled();
+});
+
+test.each(['keychain_failure', 'broken_record', 'prior_pin', 'prior_configuration', 'native_history'])(
+  '%s is a storage problem, never a fresh setup', async situation => {
+    if (situation === 'keychain_failure') jest.mocked(Keychain.getGenericPassword).mockRejectedValue(new Error('keystore'));
+    if (situation === 'broken_record') jest.mocked(Keychain.getGenericPassword).mockResolvedValue(credential('{'));
+    if (situation === 'prior_pin') store.set('@kiosk_pin', '');
+    if (situation === 'prior_configuration') store.set('@kiosk_managed_apps', '[]');
+    if (situation === 'native_history') native.hasManagedPinHistory.mockResolvedValue(true);
+    await expect(getParentPinState()).resolves.toBe('unavailable');
+    await expect(setUpParentPin(newPin, newPin, stillActive)).resolves.toBe('not_fresh');
+    expect(native.confirmManagedPinSetup).not.toHaveBeenCalled();
+    expect(Keychain.setGenericPassword).not.toHaveBeenCalled();
+  },
+);
+
+test('a verified legacy PIN offers login rather than fresh setup', async () => {
+  store.set(fallback, JSON.stringify(record));
+  await expect(getParentPinState()).resolves.toBe('configured');
+  await expect(setUpParentPin(newPin, newPin, stillActive)).resolves.toBe('not_fresh');
+  expect(native.confirmManagedPinSetup).not.toHaveBeenCalled();
+});
+
+test('setup checks again after Android confirmation and blocks concurrent submissions', async () => {
+  native.confirmManagedPinSetup.mockImplementationOnce(async () => {
+    await expect(setUpParentPin(newPin, newPin, stillActive)).resolves.toBe('busy');
+    store.set('@kiosk_pin_mode', 'numeric');
+    return 'confirmed';
+  });
+  await expect(setUpParentPin(newPin, newPin, stillActive)).resolves.toBe('not_fresh');
+  expect(Keychain.setGenericPassword).not.toHaveBeenCalled();
+});
+
+test('a confirmation that returns after leaving the screen does not save', async () => {
+  let active = true;
+  native.confirmManagedPinSetup.mockImplementationOnce(async () => {
+    active = false;
+    return 'confirmed';
+  });
+  await expect(setUpParentPin(newPin, newPin, () => active)).resolves.toBe('not_fresh');
+  expect(Keychain.setGenericPassword).not.toHaveBeenCalled();
+});
+
+test('a failed Keychain write grants no access and records no successful setup', async () => {
+  native.confirmManagedPinSetup.mockResolvedValueOnce('confirmed');
+  await expect(setUpParentPin(newPin, newPin, stillActive)).resolves.toBe('unavailable');
+  expect(native.markManagedPinConfigured).not.toHaveBeenCalled();
 });

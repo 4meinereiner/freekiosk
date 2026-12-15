@@ -156,6 +156,76 @@ class KioskModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaM
         mapOf("HOERWELT_MANAGED_BUILD" to BuildConfig.HOERWELT_MANAGED_BUILD)
 
     @ReactMethod
+    fun hasManagedPinHistory(promise: Promise) {
+        try {
+            val prefs = reactApplicationContext.getSharedPreferences("hoerwelt_pin_setup", Context.MODE_PRIVATE)
+            val legacy = reactApplicationContext.getSharedPreferences("FreeKioskAdbConfig", Context.MODE_PRIVATE)
+            val keyStore = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            promise.resolve(prefs.contains("configured") || legacy.contains("pin_hash") ||
+                keyStore.containsAlias("freekiosk_pin"))
+        } catch (_: Exception) {
+            promise.reject("PIN_STORAGE_UNAVAILABLE", "Android PIN storage unavailable")
+        }
+    }
+
+    @ReactMethod
+    fun markManagedPinConfigured(promise: Promise) {
+        try {
+            val prefs = reactApplicationContext.getSharedPreferences("hoerwelt_pin_setup", Context.MODE_PRIVATE)
+            promise.resolve(prefs.contains("configured") || prefs.edit().putBoolean("configured", true).commit())
+        } catch (_: Exception) {
+            promise.reject("PIN_STORAGE_UNAVAILABLE", "Android PIN storage unavailable")
+        }
+    }
+
+    @ReactMethod
+    fun confirmManagedPinSetup(promise: Promise) {
+        UiThreadUtil.runOnUiThread {
+            val activity = reactApplicationContext.currentActivity as? MainActivity
+            if (!BuildConfig.HOERWELT_MANAGED_BUILD || Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
+                activity == null || !activity.hasWindowFocus() || !isManagedPinSetupAllowed(activity)) {
+                promise.resolve("provisioning_required")
+                return@runOnUiThread
+            }
+            val keyguard = activity.getSystemService(android.app.KeyguardManager::class.java)
+            if (keyguard?.isDeviceSecure != true) {
+                promise.resolve("device_credential_required")
+                return@runOnUiThread
+            }
+            try {
+                val prompt = android.hardware.biometrics.BiometricPrompt.Builder(activity)
+                    .setTitle("Hörwelt einrichten")
+                    .setDescription("Bestätige die Android-Displaysperre als Geräteadministrator.")
+                    .setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+                    .build()
+                prompt.authenticate(android.os.CancellationSignal(), activity.mainExecutor,
+                    object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                        override fun onAuthenticationSucceeded(
+                            result: android.hardware.biometrics.BiometricPrompt.AuthenticationResult
+                        ) {
+                            val confirmed = result.authenticationType ==
+                                android.hardware.biometrics.BiometricPrompt.AUTHENTICATION_RESULT_TYPE_DEVICE_CREDENTIAL
+                            val valid = confirmed && reactApplicationContext.currentActivity === activity &&
+                                isManagedPinSetupAllowed(activity)
+                            promise.resolve(if (valid) "confirmed" else "provisioning_required")
+                        }
+
+                        override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                            promise.resolve("confirmation_failed")
+                        }
+                    })
+            } catch (_: Exception) {
+                promise.resolve("confirmation_failed")
+            }
+        }
+    }
+
+    private fun isManagedPinSetupAllowed(activity: MainActivity): Boolean =
+        !activity.isFinishing && !activity.isDestroyed &&
+            activity.getSystemService(DevicePolicyManager::class.java)?.isDeviceOwnerApp(activity.packageName) == true &&
+            activity.getSystemService(ActivityManager::class.java)?.lockTaskModeState == ActivityManager.LOCK_TASK_MODE_NONE
+
+    @ReactMethod
     fun createManagedPinVerifier(pin: String, promise: Promise) {
         try {
             val salt = ManagedPinCrypto.newSalt()

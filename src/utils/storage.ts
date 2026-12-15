@@ -481,11 +481,11 @@ export const StorageService = {
   },
 
   //CLEAR ALL
-  async clearAll(): Promise<void> {
+  async clearAll(preservePin = false): Promise<void> {
     try {
       await AsyncStorage.multiRemove([
         KEYS.URL,
-        KEYS.PIN,
+        ...(preservePin ? [] : [KEYS.PIN]),
         KEYS.AUTO_RELOAD,
         KEYS.KIOSK_ENABLED,
         KEYS.AUTO_LAUNCH,
@@ -509,7 +509,7 @@ export const StorageService = {
         KEYS.OVERLAY_BUTTON_VISIBLE,
         KEYS.OVERLAY_BUTTON_POSITION,
         KEYS.PIN_MAX_ATTEMPTS,
-        KEYS.PIN_MODE,
+        ...(preservePin ? [] : [KEYS.PIN_MODE]),
         KEYS.STATUS_BAR_ENABLED,
         KEYS.STATUS_BAR_ON_OVERLAY,
         KEYS.STATUS_BAR_ON_RETURN,

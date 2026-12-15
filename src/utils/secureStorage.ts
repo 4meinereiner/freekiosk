@@ -231,6 +231,62 @@ const isManagedPin = () =>
 const LEGACY_PIN_KEY = '@kiosk_pin';
 const SHA256_HEX = /^[a-f0-9]{64}$/;
 let managedVerificationInProgress = false;
+let managedSetupInProgress = false;
+let managedPinWriteInProgress = false;
+
+// Older releases save these when the PIN or parent configuration has already been set.
+const PRIOR_CONFIGURATION_KEYS = [
+  '@kiosk_pin_mode', '@kiosk_pin_max_attempts', '@kiosk_display_mode', '@kiosk_enabled',
+  '@kiosk_url', '@kiosk_managed_apps', '@kiosk_mqtt_broker_url',
+];
+
+export type ParentPinState = 'configured' | 'fresh' | 'unavailable';
+
+export async function getParentPinState(): Promise<ParentPinState> {
+  if (!isManagedPin()) return 'configured';
+  try {
+    const credential = await Keychain.getGenericPassword({ service: PIN_SERVICE });
+    const payload = credential ? credential.password : await AsyncStorage.getItem(PIN_FALLBACK_KEY);
+    if (payload !== null) {
+      const { version, salt, hash } = JSON.parse(payload);
+      const validHash = typeof hash === 'string' && (version === undefined
+        ? SHA256_HEX.test(hash) || /^[a-z0-9-]{24,30}$/.test(hash)
+        : version === 3 && !!credential && SHA256_HEX.test(hash));
+      return typeof salt === 'string' && SHA256_HEX.test(salt) && validHash ? 'configured' : 'unavailable';
+    }
+    const legacy = await AsyncStorage.getItem(LEGACY_PIN_KEY);
+    if (legacy && legacy !== '1234') return 'configured';
+    if (legacy !== null || await KioskModule.hasManagedPinHistory()) return 'unavailable';
+    const config = await AsyncStorage.multiGet(PRIOR_CONFIGURATION_KEYS);
+    return config.some(([, value]) => value !== null) ? 'unavailable' : 'fresh';
+  } catch {
+    return 'unavailable';
+  }
+}
+
+type PinSetupResult = 'saved' | 'invalid_pin' | 'not_fresh' | 'busy' |
+  'provisioning_required' | 'device_credential_required' | 'confirmation_failed' | 'unavailable';
+
+export async function setUpParentPin(pin: string, repeatedPin: string,
+                                    isActive: () => boolean): Promise<PinSetupResult> {
+  if (!/^\d{6}$/.test(pin) || pin !== repeatedPin || pin === '123456') return 'invalid_pin';
+  if (managedSetupInProgress || managedVerificationInProgress || managedPinWriteInProgress) return 'busy';
+  managedSetupInProgress = true;
+  try {
+    if (!isActive() || await getParentPinState() !== 'fresh') return 'not_fresh';
+    const approval = await KioskModule.confirmManagedPinSetup();
+    if (approval !== 'confirmed') return approval === 'provisioning_required' ||
+      approval === 'device_credential_required' ? approval : 'confirmation_failed';
+    if (await getParentPinState() !== 'fresh' || !isActive()) return 'not_fresh';
+    await writeManagedPin(pin);
+    await AsyncStorage.multiRemove([ATTEMPTS_KEY, LOCKOUT_KEY]);
+    return 'saved';
+  } catch {
+    return 'unavailable';
+  } finally {
+    managedSetupInProgress = false;
+  }
+}
 
 async function removeManagedPinBackups(): Promise<void> {
   // Only called after a version-3 record has been read back from the Keychain.
@@ -251,6 +307,9 @@ async function writeManagedPin(pin: string): Promise<void> {
   const readback = await Keychain.getGenericPassword({ service: PIN_SERVICE });
   if (!saved || !readback || readback.password !== payload) {
     throw new Error('PIN Keychain write could not be verified');
+  }
+  if (await KioskModule.markManagedPinConfigured() !== true) {
+    throw new Error('PIN setup history could not be persisted');
   }
   await removeManagedPinBackups();
 }
@@ -277,7 +336,7 @@ async function getManagedPinAttempts(now: number): Promise<PinAttempts> {
 }
 
 async function verifyManagedPin(pin: string) {
-  if (managedVerificationInProgress) {
+  if (managedVerificationInProgress || managedSetupInProgress || managedPinWriteInProgress) {
     return { success: false };
   }
   managedVerificationInProgress = true;
@@ -352,9 +411,15 @@ async function verifyManagedPin(pin: string) {
 export async function saveSecurePin(pin: string): Promise<boolean> {
   try {
     if (isManagedPin()) {
-      await writeManagedPin(pin);
-      await AsyncStorage.multiRemove([ATTEMPTS_KEY, LOCKOUT_KEY]);
-      return true;
+      if (managedSetupInProgress || managedVerificationInProgress || managedPinWriteInProgress) return false;
+      managedPinWriteInProgress = true;
+      try {
+        await writeManagedPin(pin);
+        await AsyncStorage.multiRemove([ATTEMPTS_KEY, LOCKOUT_KEY]);
+        return true;
+      } finally {
+        managedPinWriteInProgress = false;
+      }
     }
     const salt = generateSalt();
     const hashedPin = await hashPin(pin, salt);
@@ -717,6 +782,7 @@ export async function getLockoutStatus(): Promise<{
  * Returns true if there's a PIN in Keychain OR a legacy PIN in AsyncStorage
  */
 export async function hasSecurePin(): Promise<boolean> {
+  if (isManagedPin()) return await getParentPinState() === 'configured';
   try {
     // Check Keychain first (may throw on a broken keystore — treat as absent)
     try {
@@ -758,6 +824,7 @@ export async function migrateOldPin(oldPin: string | null): Promise<void> {
  * Clear all PIN data (for reset)
  */
 export async function clearSecurePin(): Promise<void> {
+  if (isManagedPin()) return;
   try {
     await Keychain.resetGenericPassword({ service: PIN_SERVICE });
     await resetPinAttempts();

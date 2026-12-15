@@ -1,5 +1,10 @@
 # Hörwelt – Projektstatus und Checkpoint
 
+## Geschützte Ersteinrichtung · Android 77
+
+- VersionCode 77, `2.0.0-hoerwelt.24-setup`, Paket `com.freekiosk.hoerwelt.v03`, ARM64. Separate PIN-Ersteinrichtung mit Android-Gerätebestätigung, bestehendem Eltern-Login und eigener Anzeige bei unlesbarem Speicher.
+- [Einrichtung und Prüfumfang](docs/hoerwelt-ersteinrichtung-77.md). HA 0.3.4 verwendet dieselben MQTT-Schnittstellen. Buildnachweis und Samsung-Abnahme werden getrennt festgehalten.
+
 ## App-Überwachung · Android 76
 
 - VersionCode 76, `2.0.0-hoerwelt.23-monitor`. Paketreferenz `com.freekiosk.hoerwelt.v03`, ARM64. Einzelne unbestätigte Fensterbefunde lösen eine kurze Nachmessung aus. Technische Startgründe werden beim Antippen nativ erneut geprüft.

@@ -1,5 +1,10 @@
 # Hörwelt – Projektstatus und Checkpoint
 
+## Eltern-PIN-Anmeldung · Android 79
+
+- VersionCode 79, `2.0.0-hoerwelt.26-pin-login`, `com.freekiosk.hoerwelt.v03`. Falsche PINs, Sperrzeit und technische Fehler sind unterscheidbar. Bestehende Sperrzeiten gelten weiter.
+- [PIN-Änderung und Geräteabnahme](docs/hoerwelt-pin-anmeldung-79.md). Das direkte Update nutzt dieselbe Paket-ID und dasselbe Signaturzertifikat. HA 0.3.4 behält die bestehenden Schnittstellen.
+
 ## Android-Bestätigungsdialog · Android 78
 
 - VersionCode 78, `2.0.0-hoerwelt.25-setup-dialog`, `com.freekiosk.hoerwelt.v03`. Ein fokussiertes Vordergrundfenster mit geschlossener Tastatur ist Voraussetzung für die Android-Gerätebestätigung. Abbruchzustände und Plattformfehler sind einzeln nachvollziehbar.

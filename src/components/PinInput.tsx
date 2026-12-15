@@ -156,7 +156,16 @@ const PinInput: React.FC<PinInputProps> = ({ onSuccess }) => {
       } else {
         setPin('');
 
-        if (result.lockoutTimeRemaining) {
+        if (result.reason) {
+          const messages = {
+            verification_busy: 'Die Eltern-PIN wird bereits geprüft. Warte einen Moment.',
+            attempt_storage_error: 'Der Versuchszähler konnte nicht sicher verarbeitet werden. Bitte versuche es später erneut.',
+            credential_storage_error: 'Der sichere PIN-Speicher konnte nicht gelesen werden. Bitte versuche es erneut.',
+            verification_error: 'Die PIN-Prüfung konnte technisch nicht abgeschlossen werden. Bitte versuche es erneut.',
+            credential_update_error: 'Die Anmeldung konnte nach der PIN-Prüfung nicht sicher abgeschlossen werden. Bitte versuche es erneut.',
+          };
+          Alert.alert('PIN-Anmeldung vorübergehend nicht möglich', messages[result.reason]);
+        } else if (result.lockoutTimeRemaining) {
           setIsLockedOut(true);
           setLockoutTimeRemaining(result.lockoutTimeRemaining);
           Alert.alert(
@@ -173,8 +182,8 @@ const PinInput: React.FC<PinInputProps> = ({ onSuccess }) => {
           );
         }
       }
-    } catch (error) {
-      console.error('[PinInput] Error verifying PIN:', error);
+    } catch {
+      console.warn('[HoerweltPinLogin] reason=unexpected_error');
       Alert.alert(t('components.pinInput.error'), t('components.pinInput.genericError'));
     } finally {
       setIsLoading(false);

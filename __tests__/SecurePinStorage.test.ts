@@ -1,3 +1,4 @@
+import { pbkdf2Sync, randomBytes } from 'node:crypto';
 import * as Keychain from 'react-native-keychain';
 import { NativeModules } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -60,11 +61,12 @@ test('corrupt PIN data cannot authorize', async () => {
   await expect(verifySecurePin('1234')).resolves.toMatchObject({ success: false });
 });
 
-test('unavailable and silently discarded attempt writes block credential access', async () => {
+test('unavailable and silently discarded attempt writes block PIN comparison', async () => {
+  jest.mocked(Keychain.getGenericPassword).mockResolvedValue(credential(JSON.stringify({ version: 3, ...record })));
   jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error('write failed')).mockResolvedValueOnce();
-  await expect(verifySecurePin('9876')).resolves.toMatchObject({ success: false });
-  await expect(verifySecurePin('9876')).resolves.toMatchObject({ success: false });
-  expect(Keychain.getGenericPassword).not.toHaveBeenCalled();
+  await expect(verifySecurePin('9876')).resolves.toEqual({ success: false, reason: 'attempt_storage_error' });
+  await expect(verifySecurePin('9876')).resolves.toEqual({ success: false, reason: 'attempt_storage_error' });
+  expect(native.verifyManagedPinVerifier).not.toHaveBeenCalled();
 });
 
 test('a corrupt attempt counter does not provide a fresh attempt', async () => {
@@ -74,6 +76,7 @@ test('a corrupt attempt counter does not provide a fresh attempt', async () => {
 });
 
 test('five failures lock subsequent verification', async () => {
+  jest.mocked(Keychain.getGenericPassword).mockResolvedValue(credential(JSON.stringify({ version: 3, ...record })));
   for (let i = 0; i < 5; i++) {
     await expect(verifySecurePin('9876')).resolves.toMatchObject({ success: false });
   }
@@ -208,4 +211,74 @@ test('a failed Android bridge and unknown platform result cannot authorize setup
   await expect(setUpParentPin(newPin, newPin, stillActive)).resolves.toBe('bridge_unavailable');
   await expect(setUpParentPin(newPin, newPin, stillActive)).resolves.toBe('platform_confirmation_failed');
   expect(Keychain.setGenericPassword).not.toHaveBeenCalled();
+});
+
+test('technical Keychain failures keep the remaining attempts and never report a mismatch', async () => {
+  const prior = JSON.stringify({ count: 4, lastAttempt: Date.now(), lockoutUntil: null });
+  store.set(attempts, prior);
+  jest.mocked(Keychain.getGenericPassword).mockRejectedValue(new Error('test storage failure'));
+  for (let index = 0; index < 5; index++) {
+    await expect(verifySecurePin('058642')).resolves.toEqual({ success: false, reason: 'credential_storage_error' });
+  }
+  expect(store.get(attempts)).toBe(prior);
+  expect(AsyncStorage.setItem).not.toHaveBeenCalled();
+  expect(native.verifyManagedPinVerifier).not.toHaveBeenCalled();
+});
+
+test('a comparison error restores the prior state, and a genuine fifth mismatch still locks', async () => {
+  const prior = JSON.stringify({ count: 4, lastAttempt: Date.now(), lockoutUntil: null });
+  store.set(attempts, prior);
+  jest.mocked(Keychain.getGenericPassword).mockResolvedValue(credential(JSON.stringify({ version: 3, ...record })));
+  native.verifyManagedPinVerifier.mockRejectedValueOnce(new Error('test compare failure'));
+  await expect(verifySecurePin('058642')).resolves.toEqual({ success: false, reason: 'verification_error' });
+  expect(store.get(attempts)).toBe(prior);
+  await expect(verifySecurePin('658245')).resolves.toMatchObject({ success: false, lockoutTimeRemaining: expect.any(Number) });
+  await expect(verifySecurePin('058642')).resolves.toMatchObject({ success: false, lockoutTimeRemaining: expect.any(Number) });
+  expect(native.verifyManagedPinVerifier).toHaveBeenCalledTimes(2);
+});
+
+test('a failed rollback keeps the durable lockout and still reports a technical error', async () => {
+  jest.mocked(Keychain.getGenericPassword).mockResolvedValue(credential(JSON.stringify({ version: 3, ...record })));
+  store.set(attempts, JSON.stringify({ count: 4, lastAttempt: Date.now(), lockoutUntil: null }));
+  native.verifyManagedPinVerifier.mockRejectedValueOnce(new Error('test compare failure'));
+  jest.mocked(AsyncStorage.setItem).mockImplementationOnce(async (key, value) => { store.set(key, value); })
+    .mockRejectedValueOnce(new Error('test write failure'));
+  await expect(verifySecurePin('058642')).resolves.toEqual({ success: false, reason: 'attempt_storage_error' });
+  await expect(verifySecurePin('058642')).resolves.toMatchObject({ success: false, lockoutTimeRemaining: expect.any(Number) });
+  expect(native.verifyManagedPinVerifier).toHaveBeenCalledTimes(1);
+});
+
+test('setup produces a persistent verifier and the same six-digit PIN logs in after the JS module reloads', async () => {
+  const pin = '058642';
+  const derive = (value: string, salt: string, legacy = false) =>
+    pbkdf2Sync(value, Buffer.from(salt, 'hex'), legacy ? 100_000 : 600_000, 32, 'sha256').toString('hex');
+  native.createManagedPinVerifier.mockImplementation(async (value: string) => {
+    const salt = randomBytes(32).toString('hex');
+    return { salt, hash: derive(value, salt) };
+  });
+  native.verifyManagedPinVerifier.mockImplementation(async (value: string, salt: string, hash: string, legacy: boolean) =>
+    derive(value, salt, legacy) === hash);
+  native.confirmManagedPinSetup.mockResolvedValueOnce('confirmed');
+  const persisted = new Map<string, Awaited<ReturnType<typeof Keychain.getGenericPassword>>>();
+  jest.mocked(Keychain.setGenericPassword).mockImplementation(async (_username, password, options) => {
+    const service = options?.service ?? '';
+    persisted.set(service, credential(password));
+    return { service, storage: 'fixture' } as Exclude<Awaited<ReturnType<typeof Keychain.setGenericPassword>>, false>;
+  });
+  jest.mocked(Keychain.getGenericPassword).mockImplementation(async options => persisted.get(options?.service ?? '') ?? false);
+
+  await expect(setUpParentPin(pin, pin, stillActive)).resolves.toBe('saved');
+  await expect(verifySecurePin(pin)).resolves.toEqual({ success: true });
+  const stored = Array.from(persisted.values())[0];
+
+  await jest.isolateModulesAsync(async () => {
+    const restarted = await import('../src/utils/secureStorage');
+    await expect(restarted.getParentPinState()).resolves.toBe('configured');
+    await expect(restarted.verifySecurePin(pin)).resolves.toEqual({ success: true });
+    expect(Array.from(persisted.values())[0]).toEqual(stored);
+    const deadline = Date.now() + 900_000;
+    store.set(attempts, JSON.stringify({ count: 5, lastAttempt: Date.now(), lockoutUntil: deadline }));
+    await expect(restarted.verifySecurePin(pin)).resolves.toMatchObject({ success: false, lockoutTimeRemaining: expect.any(Number) });
+    expect(JSON.parse(store.get(attempts)!).lockoutUntil).toBe(deadline);
+  });
 });

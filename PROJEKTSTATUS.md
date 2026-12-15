@@ -3,7 +3,8 @@
 ## Geschützte Ersteinrichtung · Android 77
 
 - VersionCode 77, `2.0.0-hoerwelt.24-setup`, Paket `com.freekiosk.hoerwelt.v03`, ARM64. Separate PIN-Ersteinrichtung mit Android-Gerätebestätigung, bestehendem Eltern-Login und eigener Anzeige bei unlesbarem Speicher.
-- [Einrichtung und Prüfumfang](docs/hoerwelt-ersteinrichtung-77.md). HA 0.3.4 verwendet dieselben MQTT-Schnittstellen. Buildnachweis und Samsung-Abnahme werden getrennt festgehalten.
+- Build-Commit `0afb48d6f20fa7fe4c277e550bf764353121ba71`. [Geschützter Build](https://github.com/4meinereiner/freekiosk/actions/runs/49546080103) und [unsignierte ARM64-APK](https://github.com/4meinereiner/freekiosk/actions/runs/49546080103/artifacts/16881909332). APK-SHA-256 `8c34f3c5cf5e4907ce60103d2ca1889984cb32ac07013e100d53d3454ce1ed7c`.
+- 103 JavaScript-Tests, 12 HA-MQTT-Vertragstests, native Android-Tests, vier Signaturworkflow-Prüfungen und isolierte HA-Konfiguration bestanden. HA 0.3.4 verwendet dieselben MQTT-Schnittstellen. Lokale Signierung und Samsung-Geräteabnahme stehen aus. [Einrichtung und Prüfumfang](docs/hoerwelt-ersteinrichtung-77.md)
 
 ## App-Überwachung · Android 76
 

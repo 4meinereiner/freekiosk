@@ -3,7 +3,9 @@
 ## App-Überwachung · Android 76
 
 - VersionCode 76, `2.0.0-hoerwelt.23-monitor`. Paketreferenz `com.freekiosk.hoerwelt.v03`, ARM64. Einzelne unbestätigte Fensterbefunde lösen eine kurze Nachmessung aus. Technische Startgründe werden beim Antippen nativ erneut geprüft.
-- [Ursache, Schutzwirkung und offene Tests](docs/hoerwelt-app-ueberwachung-76.md). Keine HA-Änderung. Die praktische A14/A15-Abnahme und lokale Signierung des neuen Builds stehen aus.
+- Build-Commit `293fb85d3867e19407e79f4286af46de357ea2cf`. [Geschützter Push-Build](https://github.com/4meinereiner/freekiosk/actions/runs/49523926909) und [unsignierte APK](https://github.com/4meinereiner/freekiosk/actions/runs/49523926909/artifacts/16870418034). APK-SHA-256 `9b1d2149ceeac7df8fb73d677388b9fc965976ff3e057329b819e962eb5d63ac`.
+- 87 JavaScript-Tests, 12 HA-MQTT-Vertragstests, native Zeit- und Kiosktests, vier Signaturworkflow-Prüfungen, HA-Konfigurationsprüfung und Paketprüfung bestanden. [Ursache, Schutzwirkung und offene Geräteprüfungen](docs/hoerwelt-app-ueberwachung-76.md).
+- Home Assistant 0.3.4 ist der kompatible Release-Kandidat. Lokale Signierung und Abnahme auf A14/A15 stehen aus.
 
 ## QR-Scanner unter LockTask · Android 75
 

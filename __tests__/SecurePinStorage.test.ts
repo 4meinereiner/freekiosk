@@ -272,7 +272,7 @@ test('setup produces a persistent verifier and the same six-digit PIN logs in af
   const stored = Array.from(persisted.values())[0];
 
   await jest.isolateModulesAsync(async () => {
-    const restarted = await import('../src/utils/secureStorage');
+    const restarted = require('../src/utils/secureStorage') as typeof import('../src/utils/secureStorage');
     await expect(restarted.getParentPinState()).resolves.toBe('configured');
     await expect(restarted.verifySecurePin(pin)).resolves.toEqual({ success: true });
     expect(Array.from(persisted.values())[0]).toEqual(stored);

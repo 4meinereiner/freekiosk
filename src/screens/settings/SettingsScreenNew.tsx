@@ -26,7 +26,7 @@ import { Camera } from 'react-native-vision-camera';
 import { StorageService } from '../../utils/storage';
 import i18n, { setAppLanguage, resolveSupportedLanguage, SupportedLanguage } from '../../i18n';
 import { useTranslation } from 'react-i18next';
-import { saveSecurePin, hasSecurePin, clearSecurePin, saveSecureBasicAuthPassword, getSecureBasicAuthPassword } from '../../utils/secureStorage';
+import { saveSecurePin, hasSecurePin, clearSecurePin, saveSecureBasicAuthPassword, getSecureBasicAuthPassword, validateNewParentPin } from '../../utils/secureStorage';
 import CertificateModuleTyped, { CertificateInfo } from '../../utils/CertificateModule';
 import AppLauncherModule, { AppInfo } from '../../utils/AppLauncherModule';
 import OverlayPermissionModule from '../../utils/OverlayPermissionModule';
@@ -1477,6 +1477,13 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
     }
 
     if (pin && pin.length > 0) {
+      const pinIssue = preserveParentPin ? validateNewParentPin(pin) : null;
+      if (pinIssue) {
+        Alert.alert(t('screens.settingsMain.error'), pinIssue === 'invalid_format'
+          ? 'Gib genau sechs Ziffern für die neue Eltern-PIN ein.'
+          : 'Wähle eine andere Eltern-PIN. Diese Ziffernfolge ist zu leicht zu erraten.');
+        return;
+      }
       if (pin.length < 4) {
         Alert.alert(t('screens.settingsMain.error'), t('screens.settingsMain.passwordMinLength'));
         return;
@@ -1522,10 +1529,11 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
         Alert.alert(t('screens.settingsMain.error'), 'Die Eltern-PIN konnte nicht sicher gespeichert werden.');
         return;
       }
-      await StorageService.savePin('');
+      if (!preserveParentPin) await StorageService.savePin('');
       setIsPinConfigured(true);
+      if (preserveParentPin) setPinMode('numeric');
       // Reset mode change tracking after successful password save
-      setInitialPinMode(pinMode);
+      setInitialPinMode(preserveParentPin ? 'numeric' : pinMode);
       setPinModeChanged(false);
     }
 
@@ -1533,7 +1541,7 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
       await StorageService.saveUrl(finalUrl);
     }
     await StorageService.savePinMaxAttempts(pinMaxAttemptsNumber);
-    await StorageService.savePinMode(pinMode);
+    await StorageService.savePinMode(preserveParentPin && pin ? 'numeric' : pinMode);
 
     // Save brightness management setting (applies to ALL modes)
     await StorageService.saveBrightnessManagementEnabled(brightnessManagementEnabled);
@@ -1934,7 +1942,9 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
   const handleRemoveDeviceOwner = async (): Promise<void> => {
     Alert.alert(
       t('screens.settingsMain.removeDeviceOwnerTitle'),
-      t('screens.settingsMain.removeDeviceOwnerMessage'),
+      preserveParentPin
+        ? 'Hörwelt entfernt seine Android-Geräteverwaltung und setzt seine Einstellungen zurück. Deinstalliere Hörwelt anschließend in Android, um auch die gespeicherte Eltern-PIN und die App-Daten endgültig zu löschen.'
+        : t('screens.settingsMain.removeDeviceOwnerMessage'),
       [
         { text: t('screens.settingsMain.cancel'), style: 'cancel' },
         {
@@ -2096,6 +2106,7 @@ const SettingsScreenNew: React.FC<SettingsScreenProps> = ({ navigation, route })
             onRequestUsageStatsPermission={requestUsageStatsPermission}
             isDeviceOwner={isDeviceOwner}
             pin={pin}
+            managedParentPin={preserveParentPin}
             onPinChange={setPin}
             isPinConfigured={isPinConfigured}
             pinModeChanged={pinModeChanged}

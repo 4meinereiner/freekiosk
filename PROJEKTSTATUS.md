@@ -1,5 +1,10 @@
 # Hörwelt – Projektstatus und Checkpoint
 
+## Eltern-PIN-Wiederherstellung · Android 80
+
+- VersionCode 80, `2.0.0-hoerwelt.27-pin-recovery`, `com.freekiosk.hoerwelt.v03`. Geschützte Wiederherstellung per Android-Displaysperre und einheitliche sechsstellige Neuvergabe. Bestehende PINs bleiben gültig.
+- [Wiederherstellung, Außerbetriebnahme und Geräteabnahme](docs/hoerwelt-pin-wiederherstellung-80.md). GitHub-Build und Samsung-Abnahme stehen aus. HA bleibt bei 0.3.4.
+
 ## Eltern-PIN-Anmeldung · Android 79
 
 - VersionCode 79, `2.0.0-hoerwelt.26-pin-login`, `com.freekiosk.hoerwelt.v03`. Falsche PINs, Sperrzeit und technische Fehler sind unterscheidbar. Bestehende Sperrzeiten gelten weiter.

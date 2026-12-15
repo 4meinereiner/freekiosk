@@ -182,7 +182,12 @@ class KioskModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaM
 
     @ReactMethod
     fun confirmManagedPinSetup(promise: Promise) {
-        UiThreadUtil.runOnUiThread { pinConfirmation.start(promise::resolve) }
+        UiThreadUtil.runOnUiThread { pinConfirmation.start(recovery = false, complete = promise::resolve) }
+    }
+
+    @ReactMethod
+    fun confirmManagedPinRecovery(promise: Promise) {
+        UiThreadUtil.runOnUiThread { pinConfirmation.start(recovery = true, complete = promise::resolve) }
     }
 
     @ReactMethod

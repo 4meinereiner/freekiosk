@@ -20,11 +20,15 @@ internal class ManagedPinConfirmation(private val currentActivity: () -> MainAct
     private val handler = Handler(Looper.getMainLooper())
     private var active: Request? = null
 
-    private class Request(val host: MainActivity, val complete: (String) -> Unit) {
+    private class Request(
+        val host: MainActivity,
+        val recovery: Boolean,
+        val complete: (String) -> Unit
+    ) {
         val signal = CancellationSignal()
     }
 
-    fun start(complete: (String) -> Unit) {
+    fun start(recovery: Boolean, complete: (String) -> Unit) {
         if (active != null) {
             Log.w(TAG, "result=busy")
             complete("busy")
@@ -35,7 +39,7 @@ internal class ManagedPinConfirmation(private val currentActivity: () -> MainAct
             !BuildConfig.HOERWELT_MANAGED_BUILD -> "not_managed_build"
             Build.VERSION.SDK_INT < Build.VERSION_CODES.R -> "android_unsupported"
             host == null -> "activity_unavailable"
-            else -> policyBlock(host)
+            else -> policyBlock(host, recovery)
         }
         if (blocked != null || host == null) {
             val reason = blocked ?: "activity_unavailable"
@@ -44,7 +48,7 @@ internal class ManagedPinConfirmation(private val currentActivity: () -> MainAct
             return
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val request = Request(host, complete)
+            val request = Request(host, recovery, complete)
             active = request
             try {
                 host.currentFocus?.takeIf { it.onCheckIsTextEditor() }?.clearFocus()
@@ -60,11 +64,12 @@ internal class ManagedPinConfirmation(private val currentActivity: () -> MainAct
         active?.let { finish(it, "setup_cancelled") }
     }
 
-    private fun policyBlock(host: MainActivity): String? = when {
+    private fun policyBlock(host: MainActivity, recovery: Boolean): String? = when {
         host.isFinishing || host.isDestroyed || currentActivity() !== host -> "activity_unavailable"
         host.getSystemService(DevicePolicyManager::class.java)?.isDeviceOwnerApp(host.packageName) != true ->
             "provisioning_required"
-        host.getSystemService(ActivityManager::class.java)?.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE ->
+        !recovery && host.getSystemService(ActivityManager::class.java)?.lockTaskModeState !=
+            ActivityManager.LOCK_TASK_MODE_NONE ->
             "kiosk_active"
         host.getSystemService(KeyguardManager::class.java)?.isDeviceSecure != true ->
             "device_credential_required"
@@ -81,7 +86,7 @@ internal class ManagedPinConfirmation(private val currentActivity: () -> MainAct
             override fun run() {
                 if (active !== request) return
                 val host = request.host
-                policyBlock(host)?.let { finish(request, it); return }
+                policyBlock(host, request.recovery)?.let { finish(request, it); return }
                 val resumed = host.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
                 val focused = host.hasWindowFocus()
                 val insets = host.window.decorView.rootWindowInsets
@@ -127,7 +132,7 @@ internal class ManagedPinConfirmation(private val currentActivity: () -> MainAct
         val host = request.host
         try {
             val prompt = BiometricPrompt.Builder(host)
-                .setTitle("Hörwelt einrichten")
+                .setTitle(if (request.recovery) "Hörwelt-Eltern-PIN wiederherstellen" else "Hörwelt einrichten")
                 .setDescription("Bestätige die Android-Displaysperre als Geräteadministrator.")
                 .setAllowedAuthenticators(BiometricManager.Authenticators.DEVICE_CREDENTIAL)
                 .build()

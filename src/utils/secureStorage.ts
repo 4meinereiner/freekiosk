@@ -276,26 +276,37 @@ type PinSetupResult = typeof androidConfirmationFailures[number] | 'saved' | 'in
   'pin_mismatch' | 'pin_disallowed' | 'not_fresh' | 'storage_unavailable' | 'pin_write_failed' |
   'bridge_unavailable';
 
+export function validateNewParentPin(pin: string): 'invalid_format' | 'pin_disallowed' | null {
+  if (!/^[0-9]{6}$/.test(pin)) return 'invalid_format';
+  return pin === '123456' ? 'pin_disallowed' : null;
+}
+
 export async function setUpParentPin(pin: string, repeatedPin: string,
-                                    isActive: () => boolean): Promise<PinSetupResult> {
+                                    isActive: () => boolean,
+                                    recovery = false): Promise<PinSetupResult> {
   const result = (status: PinSetupResult): PinSetupResult => {
     console.info('[HoerweltPinSetup] result=' + status);
     return status;
   };
-  if (!/^\d{6}$/.test(pin) || !/^\d{6}$/.test(repeatedPin)) return result('invalid_format');
+  const validation = validateNewParentPin(pin);
+  if (validation) return result(validation);
+  if (!/^[0-9]{6}$/.test(repeatedPin)) return result('invalid_format');
   if (pin !== repeatedPin) return result('pin_mismatch');
-  if (pin === '123456') return result('pin_disallowed');
   if (managedSetupInProgress || managedVerificationInProgress || managedPinWriteInProgress) return result('busy');
-  if (!KioskModule?.confirmManagedPinSetup) return result('bridge_unavailable');
+  if (!isManagedPin() || (recovery ? !KioskModule?.confirmManagedPinRecovery : !KioskModule?.confirmManagedPinSetup)) {
+    return result('bridge_unavailable');
+  }
   managedSetupInProgress = true;
   try {
-    const before = await getParentPinState();
+    if (!recovery) {
+      const before = await getParentPinState();
+      if (before !== 'fresh') return result(before === 'unavailable' ? 'storage_unavailable' : 'not_fresh');
+    }
     if (!isActive()) return result('setup_cancelled');
-    if (before !== 'fresh') return result(before === 'unavailable' ? 'storage_unavailable' : 'not_fresh');
     console.info('[HoerweltPinSetup] requesting_android_confirmation');
     let approval: unknown;
     try {
-      approval = await KioskModule.confirmManagedPinSetup();
+      approval = recovery ? await KioskModule.confirmManagedPinRecovery() : await KioskModule.confirmManagedPinSetup();
     } catch {
       return result('bridge_unavailable');
     }
@@ -303,12 +314,14 @@ export async function setUpParentPin(pin: string, repeatedPin: string,
       const reason = androidConfirmationFailures.find(code => code === approval);
       return result(reason ?? 'platform_confirmation_failed');
     }
-    const after = await getParentPinState();
+    if (!recovery) {
+      const after = await getParentPinState();
+      if (after !== 'fresh') return result(after === 'unavailable' ? 'storage_unavailable' : 'not_fresh');
+    }
     if (!isActive()) return result('setup_cancelled');
-    if (after !== 'fresh') return result(after === 'unavailable' ? 'storage_unavailable' : 'not_fresh');
     try {
       await writeManagedPin(pin);
-      await AsyncStorage.multiRemove([ATTEMPTS_KEY, LOCKOUT_KEY]);
+      await clearManagedPinAttempts();
       return result('saved');
     } catch {
       return result('pin_write_failed');
@@ -411,6 +424,13 @@ async function persistManagedPinAttempts(attempts: PinAttempts): Promise<void> {
   }
 }
 
+async function clearManagedPinAttempts(): Promise<void> {
+  await AsyncStorage.multiRemove([ATTEMPTS_KEY, LOCKOUT_KEY]);
+  if (await AsyncStorage.getItem(ATTEMPTS_KEY) !== null) {
+    throw new Error('PIN attempt reset could not be verified');
+  }
+}
+
 async function verifyManagedPin(pin: string): Promise<PinVerificationResult> {
   if (managedVerificationInProgress || managedSetupInProgress || managedPinWriteInProgress) {
     return { success: false, reason: 'verification_busy' };
@@ -452,10 +472,7 @@ async function verifyManagedPin(pin: string): Promise<PinVerificationResult> {
       await writeManagedPin(pin);
     }
     stage = 'attempt_storage_error';
-    await AsyncStorage.multiRemove([ATTEMPTS_KEY, LOCKOUT_KEY]);
-    if (await AsyncStorage.getItem(ATTEMPTS_KEY) !== null) {
-      throw new Error('PIN attempt reset could not be verified');
-    }
+    await clearManagedPinAttempts();
     return { success: true };
   } catch {
     // Restore the exact effective attempt state only when there was no mismatch.
@@ -485,7 +502,7 @@ export async function saveSecurePin(pin: string): Promise<boolean> {
       managedPinWriteInProgress = true;
       try {
         await writeManagedPin(pin);
-        await AsyncStorage.multiRemove([ATTEMPTS_KEY, LOCKOUT_KEY]);
+        await clearManagedPinAttempts();
         return true;
       } finally {
         managedPinWriteInProgress = false;

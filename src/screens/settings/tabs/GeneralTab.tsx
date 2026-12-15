@@ -67,6 +67,7 @@ interface GeneralTabProps {
   
   // PIN
   pin: string;
+  managedParentPin?: boolean;
   onPinChange: (pin: string) => void;
   isPinConfigured: boolean;
   pinModeChanged: boolean;
@@ -207,6 +208,7 @@ const GeneralTab: React.FC<GeneralTabProps> = ({
   onRequestUsageStatsPermission,
   isDeviceOwner,
   pin,
+  managedParentPin = false,
   onPinChange,
   isPinConfigured,
   pinModeChanged,
@@ -865,12 +867,12 @@ const GeneralTab: React.FC<GeneralTabProps> = ({
       
       {/* Password Configuration */}
       <SettingsSection title={t('general.password.title')} icon="pin">
-        <SettingsSwitch
+        {!managedParentPin && <SettingsSwitch
           label={t('general.password.advancedMode')}
           hint={t('general.password.advancedModeHint')}
           value={pinMode === 'alphanumeric'}
           onValueChange={(enabled) => onPinModeChange(enabled ? 'alphanumeric' : 'numeric')}
-        />
+        />}
 
         <SettingsInput
           label=""
@@ -879,12 +881,12 @@ const GeneralTab: React.FC<GeneralTabProps> = ({
           // Not '1234': greyed, it read as a PIN already filled in, and a beta tester
           // hunted for a missing password in a field that looked set.
           placeholder={isPinConfigured && !pinModeChanged ? '••••' : t('general.password.notSetPlaceholder')}
-          keyboardType={pinMode === 'alphanumeric' ? 'default' : 'numeric'}
+          keyboardType={!managedParentPin && pinMode === 'alphanumeric' ? 'default' : 'numeric'}
           secureTextEntry
-          maxLength={pinMode === 'alphanumeric' ? undefined : 6}
+          maxLength={!managedParentPin && pinMode === 'alphanumeric' ? undefined : 6}
           autoCapitalize={pinMode === 'alphanumeric' ? 'none' : undefined}
           error={pinModeChanged && !pin ? t('general.password.errorNewRequired') : undefined}
-          hint={pinModeChanged
+          hint={managedParentPin ? 'Für eine neue Eltern-PIN sechs Ziffern eingeben.' : pinModeChanged
             ? t('general.password.hintModeChanged')
             : isPinConfigured
               ? t('general.password.hintConfigured')

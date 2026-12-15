@@ -24,6 +24,7 @@ const PinScreen: React.FC<PinScreenProps> = ({ navigation, route }) => {
   const [externalAppPackage, setExternalAppPackage] = useState<string | null>(null);
 
   const [pinState, setPinState] = useState<ParentPinState | 'checking'>('checking');
+  const [recovering, setRecovering] = useState(false);
   const [newPin, setNewPin] = useState('');
   const [repeatedPin, setRepeatedPin] = useState('');
   const [setupMessage, setSetupMessage] = useState('');
@@ -77,7 +78,7 @@ const PinScreen: React.FC<PinScreenProps> = ({ navigation, route }) => {
     setSettingUp(true);
     setSetupMessage('');
     const isActive = () => mounted.current && navigation.isFocused();
-    const result = await setUpParentPin(newPin, repeatedPin, isActive);
+    const result = await setUpParentPin(newPin, repeatedPin, isActive, recovering);
     setupPending.current = false;
     if (!mounted.current) return;
     if (!isActive()) {
@@ -91,7 +92,12 @@ const PinScreen: React.FC<PinScreenProps> = ({ navigation, route }) => {
     setRepeatedPin('');
     if (result === 'saved') {
       setPinState('configured');
-      handleSuccess();
+      if (recovering) {
+        setRecovering(false);
+        setSetupMessage('Die neue Eltern-PIN wurde gespeichert. Melde dich damit an.');
+      } else {
+        handleSuccess();
+      }
       return;
     }
     if (result === 'not_fresh' || result === 'storage_unavailable' || result === 'pin_write_failed') {
@@ -177,8 +183,8 @@ const PinScreen: React.FC<PinScreenProps> = ({ navigation, route }) => {
 
       {!!setupMessage && <Text accessibilityRole="alert" style={styles.setupStatus}>{setupMessage}</Text>}
       {pinState === 'checking' && <ActivityIndicator accessibilityLabel="PIN-Status wird geprüft" />}
-      {pinState === 'configured' && <PinInput onSuccess={handleSuccess} />}
-      {pinState === 'unavailable' && (
+      {pinState === 'configured' && !recovering && <PinInput onSuccess={handleSuccess} />}
+      {pinState === 'unavailable' && !recovering && (
         <View style={styles.setup}>
           <Text accessibilityRole="header" style={styles.setupTitle}>PIN-Speicher nicht verfügbar</Text>
           <Text>Ein vorhandener PIN-Eintrag oder eine bestehende Einrichtung konnte nicht sicher gelesen werden.</Text>
@@ -191,10 +197,23 @@ const PinScreen: React.FC<PinScreenProps> = ({ navigation, route }) => {
           </TouchableOpacity>
         </View>
       )}
-      {pinState === 'fresh' && (
+      {(pinState === 'configured' || pinState === 'unavailable') && !recovering &&
+        NativeModules.KioskModule?.confirmManagedPinRecovery && (
+          <TouchableOpacity accessibilityRole="button" style={styles.recoveryLink} onPress={() => {
+            setSetupMessage('');
+            setRecovering(true);
+          }}>
+            <Text style={styles.recoveryLinkText}>Eltern-PIN vergessen?</Text>
+          </TouchableOpacity>
+      )}
+      {(pinState === 'fresh' || recovering) && (
         <View style={styles.setup}>
-          <Text accessibilityRole="header" style={styles.setupTitle}>Eltern-PIN einrichten</Text>
-          <Text>Wähle eine sechsstellige Eltern-PIN. Android fragt anschließend nach der Displaysperre des Geräteadministrators.</Text>
+          <Text accessibilityRole="header" style={styles.setupTitle}>
+            {recovering ? 'Eltern-PIN wiederherstellen' : 'Eltern-PIN einrichten'}
+          </Text>
+          <Text>{recovering
+            ? 'Wähle eine neue sechsstellige Eltern-PIN. Bestätige danach die Android-Displaysperre des Geräteadministrators. Hörwelt-Einstellungen und Medien bleiben erhalten.'
+            : 'Wähle eine sechsstellige Eltern-PIN. Android fragt anschließend nach der Displaysperre des Geräteadministrators.'}</Text>
           <TextInput accessibilityLabel="Neue Eltern-PIN" placeholder="Neue Eltern-PIN"
             style={styles.setupInput} value={newPin} onChangeText={setNewPin} keyboardType="number-pad"
             secureTextEntry autoComplete="off" importantForAutofill="no" maxLength={6} editable={!settingUp} />
@@ -206,6 +225,16 @@ const PinScreen: React.FC<PinScreenProps> = ({ navigation, route }) => {
             {settingUp ? <ActivityIndicator color="#fff" /> :
               <Text style={styles.setupButtonText}>Mit Android bestätigen</Text>}
           </TouchableOpacity>
+          {recovering && !settingUp && (
+            <TouchableOpacity accessibilityRole="button" style={styles.recoveryLink} onPress={() => {
+              setRecovering(false);
+              setNewPin('');
+              setRepeatedPin('');
+              setSetupMessage('');
+            }}>
+              <Text style={styles.recoveryLinkText}>Zur PIN-Anmeldung</Text>
+            </TouchableOpacity>
+          )}
         </View>
       )}
     </View>
@@ -220,6 +249,8 @@ const styles = StyleSheet.create({
   setup: {
     alignSelf: 'center', width: '90%', maxWidth: 460, gap: 14, padding: 20,
   },
+  recoveryLink: { alignSelf: 'center', padding: 12 },
+  recoveryLinkText: { color: '#245493', fontWeight: '600' },
   setupStatus: { alignSelf: 'center', width: '90%', maxWidth: 460, paddingHorizontal: 20, color: '#9A3520' },
   setupTitle: { fontSize: 22, fontWeight: '600' },
   setupInput: { borderWidth: 1, borderColor: '#777', borderRadius: 6, padding: 12 },

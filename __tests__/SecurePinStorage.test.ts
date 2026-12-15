@@ -9,6 +9,7 @@ jest.mock('react-native', () => ({ Platform: { OS: 'android' }, NativeModules: {
     HOERWELT_MANAGED_BUILD: true, createManagedPinVerifier: jest.fn(),
     verifyManagedPinVerifier: jest.fn(), clearAdbPinHash: jest.fn(),
     hasManagedPinHistory: jest.fn(), markManagedPinConfigured: jest.fn(), confirmManagedPinSetup: jest.fn(),
+    confirmManagedPinRecovery: jest.fn(),
   },
 } }));
 jest.mock('react-native-keychain', () => ({
@@ -281,4 +282,41 @@ test('setup produces a persistent verifier and the same six-digit PIN logs in af
     await expect(restarted.verifySecurePin(pin)).resolves.toMatchObject({ success: false, lockoutTimeRemaining: expect.any(Number) });
     expect(JSON.parse(store.get(attempts)!).lockoutUntil).toBe(deadline);
   });
+});
+
+test('recovery replaces a configured PIN only after Android approval and clears its lockout', async () => {
+  let saved = credential(JSON.stringify({ version: 3, ...record }));
+  jest.mocked(Keychain.getGenericPassword).mockImplementation(async () => saved);
+  jest.mocked(Keychain.setGenericPassword).mockImplementation(async (_user, password) => {
+    saved = credential(password);
+    return { service: 'pin', storage: 'fixture' } as Exclude<Awaited<ReturnType<typeof Keychain.setGenericPassword>>, false>;
+  });
+  store.set(attempts, JSON.stringify({ count: 5, lastAttempt: Date.now(), lockoutUntil: Date.now() + 60_000 }));
+  store.set('@kiosk_mqtt_broker_url', 'mqtts://fixture.invalid');
+  native.confirmManagedPinRecovery.mockResolvedValueOnce('confirmation_cancelled');
+
+  await expect(setUpParentPin('042681', '042681', () => true, true)).resolves.toBe('confirmation_cancelled');
+  expect(Keychain.setGenericPassword).not.toHaveBeenCalled();
+  expect(store.has(attempts)).toBe(true);
+
+  native.confirmManagedPinRecovery.mockResolvedValueOnce('confirmed');
+  native.createManagedPinVerifier.mockResolvedValueOnce({ ...record, hash: 'c'.repeat(64) });
+  await expect(setUpParentPin('042681', '042681', () => true, true)).resolves.toBe('saved');
+  expect(native.confirmManagedPinSetup).not.toHaveBeenCalled();
+  expect(native.createManagedPinVerifier).toHaveBeenCalledWith('042681');
+  expect(store.has(attempts)).toBe(false);
+  expect(store.get('@kiosk_mqtt_broker_url')).toBe('mqtts://fixture.invalid');
+  native.verifyManagedPinVerifier.mockResolvedValueOnce(true);
+  await expect(verifySecurePin('042681')).resolves.toEqual({ success: true });
+  expect(native.verifyManagedPinVerifier).toHaveBeenCalledWith('042681', record.salt, 'c'.repeat(64), false);
+});
+
+test('a recovery approval that arrives after the PIN screen was left does not write', async () => {
+  let active = true;
+  native.confirmManagedPinRecovery.mockImplementationOnce(async () => {
+    active = false;
+    return 'confirmed';
+  });
+  await expect(setUpParentPin('042681', '042681', () => active, true)).resolves.toBe('setup_cancelled');
+  expect(Keychain.setGenericPassword).not.toHaveBeenCalled();
 });

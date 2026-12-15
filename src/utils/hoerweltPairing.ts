@@ -21,3 +21,17 @@ export function readAnnouncementQr(value: string, expectedPrefix: string): strin
   if (data.prefix !== expectedPrefix) throw new Error('device');
   return data.key;
 }
+
+/** A runtime permission activity is a separate foreground window under LockTask. */
+export async function prepareAnnouncementCamera(
+  getPermission: () => string,
+  isKioskLocked: () => Promise<boolean>,
+  requestPermission: () => Promise<string>,
+  isAuthorized: () => boolean,
+): Promise<'granted' | 'locked' | 'denied' | 'cancelled'> {
+  if (!isAuthorized()) return 'cancelled';
+  if (getPermission() === 'granted') return 'granted';
+  if (await isKioskLocked()) return 'locked';
+  if (!isAuthorized()) return 'cancelled';
+  return await requestPermission() === 'granted' ? 'granted' : 'denied';
+}

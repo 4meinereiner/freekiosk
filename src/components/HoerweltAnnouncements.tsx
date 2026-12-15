@@ -3,7 +3,8 @@ import {Alert, AppState, Button, NativeModules, Text, TextInput, TouchableOpacit
 import {Camera, useCameraDevice, useCodeScanner} from 'react-native-vision-camera';
 
 import Icon from './Icon';
-import {isAnnouncementKey, normalizeAnnouncementKey, readAnnouncementQr} from '../utils/hoerweltPairing';
+import KioskModule from '../utils/KioskModule';
+import {isAnnouncementKey, normalizeAnnouncementKey, prepareAnnouncementCamera, readAnnouncementQr} from '../utils/hoerweltPairing';
 import {hasSecurePin} from '../utils/secureStorage';
 
 export default function HoerweltAnnouncements({isAuthorized}: {isAuthorized: () => boolean}) {
@@ -16,6 +17,7 @@ export default function HoerweltAnnouncements({isAuthorized}: {isAuthorized: () 
   const [feedback, setFeedback] = useState('');
   const scan = useRef<string | null>(null);
   const mounted = useRef(true);
+  const startingScan = useRef(false);
   const foreground = useRef(AppState.currentState === 'active');
   const native = NativeModules.MqttModule;
   const camera = useCameraDevice('back');
@@ -95,7 +97,8 @@ export default function HoerweltAnnouncements({isAuthorized}: {isAuthorized: () 
   }
 
   async function startScan() {
-    if (!canChange() || !camera) return;
+    if (!canChange() || !camera || startingScan.current) return;
+    startingScan.current = true;
     setFeedback('');
     try {
       const prefix = await native.hoerweltAnnouncementDevicePrefix();
@@ -103,16 +106,32 @@ export default function HoerweltAnnouncements({isAuthorized}: {isAuthorized: () 
         setFeedback('Verbinde dieses Gerät zuerst mit MQTT.');
         return;
       }
-      if (await Camera.requestCameraPermission() !== 'granted') {
-        setFeedback('Die Kameraberechtigung fehlt. Du kannst den Schlüssel weiterhin manuell eingeben.');
+      const permission = await prepareAnnouncementCamera(
+        () => Camera.getCameraPermissionStatus(),
+        () => KioskModule.isInLockTaskMode(),
+        () => Camera.requestCameraPermission(),
+        canChange,
+      );
+      if (permission === 'cancelled' || !mounted.current || !isAuthorized()) return;
+      if (permission !== 'granted') {
+        setFeedback(permission === 'locked'
+          ? 'Hörwelt hat keine Kameraberechtigung. Erlaube sie in den Android-App-Einstellungen im Elternbereich oder gib den Schlüssel manuell ein.'
+          : 'Die Kameraberechtigung fehlt. Du kannst den Schlüssel weiterhin manuell eingeben.');
         return;
       }
-      if (!canChange()) return;
+      if (!canChange()) {
+        setFeedback('Die Kameraberechtigung ist erteilt. Tippe erneut auf „QR-Code scannen“, sobald der Elternbereich im Vordergrund ist.');
+        return;
+      }
       clearTemporary();
       scan.current = prefix;
       setScanPrefix(prefix);
     } catch {
-      setFeedback('Die Kamera konnte nicht geöffnet werden. Die manuelle Eingabe bleibt verfügbar.');
+      if (mounted.current && isAuthorized()) {
+        setFeedback('Die Kamera konnte nicht geöffnet werden. Die manuelle Eingabe bleibt verfügbar.');
+      }
+    } finally {
+      startingScan.current = false;
     }
   }
 

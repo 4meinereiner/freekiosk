@@ -3,7 +3,8 @@
 ## Eltern-PIN-Wiederherstellung · Android 80
 
 - VersionCode 80, `2.0.0-hoerwelt.27-pin-recovery`, `com.freekiosk.hoerwelt.v03`. Geschützte Wiederherstellung per Android-Displaysperre und einheitliche sechsstellige Neuvergabe. Bestehende PINs bleiben gültig.
-- [Wiederherstellung, Außerbetriebnahme und Geräteabnahme](docs/hoerwelt-pin-wiederherstellung-80.md). GitHub-Build und Samsung-Abnahme stehen aus. HA bleibt bei 0.3.4.
+- Build-Commit `1a45458ffd08214e6211bc65857fc707556f9d3f`. [Geschützter Push-Build](https://github.com/4meinereiner/freekiosk/actions/runs/49613034016) und [unsignierte ARM64-APK](https://github.com/4meinereiner/freekiosk/actions/runs/49613034016/artifacts/16915788400). APK-SHA-256 `37735438b481ab3b74eeb7644905c931a3f7964189985bbebe5e03bf33341e1d`. Artefakt verfügbar bis 22.12.2026, 19:31 Uhr (MEZ).
+- 122 JavaScript-Tests, native Android-Unit-Tests, 12 MQTT-Vertragstests, Signaturworkflow und HA-Konfigurationsprüfung bestanden. Samsung-Abnahme und lokale Signierung stehen aus. HA bleibt bei 0.3.4. [Wiederherstellung, Außerbetriebnahme und Geräteabnahme](docs/hoerwelt-pin-wiederherstellung-80.md)
 
 ## Eltern-PIN-Anmeldung · Android 79
 

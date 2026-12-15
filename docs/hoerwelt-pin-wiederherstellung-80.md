@@ -1,5 +1,13 @@
 # Hörwelt 80 · Eltern-PIN und Wiederherstellung
 
+## Geprüfter Build
+
+- [Unsignierte ARM64-APK als ZIP](https://github.com/4meinereiner/freekiosk/actions/runs/49613034016/artifacts/16915788400) · [GitHub-Prüflauf](https://github.com/4meinereiner/freekiosk/actions/runs/49613034016)
+- Build-Commit `1a45458ffd08214e6211bc65857fc707556f9d3f`
+- SHA-256 von `app-unsigned.apk` `37735438b481ab3b74eeb7644905c931a3f7964189985bbebe5e03bf33341e1d`
+- GitHub stellt das ZIP bis zum 22.12.2026 um 19:31 Uhr (MEZ) bereit. Für die Abnahme bis Weihnachten vorher herunterladen.
+- 122 JavaScript-Tests in 17 Suiten, native Android-Unit-Tests, 12 MQTT-Vertragstests, Signatur- und Paketprüfung sowie HA-Konfigurationsprüfung bestanden.
+
 ## Direktes Update auf Gerät 2
 
 Die ARM64-APK aus dem geprüften GitHub-Lauf mit dem [vorhandenen Windows-Skript](hoerwelt-signieren-und-aktualisieren.md) und dem ursprünglichen Hörwelt-Zertifikat lokal signieren. Anschließend über Version 79 installieren. Dasselbe Vorgehen gilt für Version 76. Ein Update erhält App-Daten und Geräteverwaltung.

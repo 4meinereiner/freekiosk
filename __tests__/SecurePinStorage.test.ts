@@ -41,7 +41,7 @@ beforeEach(() => {
   native.clearAdbPinHash.mockResolvedValue(true);
   native.hasManagedPinHistory.mockResolvedValue(false);
   native.markManagedPinConfigured.mockResolvedValue(true);
-  native.confirmManagedPinSetup.mockResolvedValue('confirmation_failed');
+  native.confirmManagedPinSetup.mockResolvedValue('confirmation_cancelled');
 });
 
 test('missing managed PIN data fails closed', async () => {
@@ -111,7 +111,7 @@ const newPin = '586403';
 
 test('a fresh device needs positive Android confirmation and a verified PIN write', async () => {
   await expect(getParentPinState()).resolves.toBe('fresh');
-  await expect(setUpParentPin(newPin, newPin, stillActive)).resolves.toBe('confirmation_failed');
+  await expect(setUpParentPin(newPin, newPin, stillActive)).resolves.toBe('confirmation_cancelled');
   expect(Keychain.setGenericPassword).not.toHaveBeenCalled();
 
   native.confirmManagedPinSetup.mockResolvedValueOnce('confirmed');
@@ -128,7 +128,9 @@ test('a fresh device needs positive Android confirmation and a verified PIN writ
   expect(Keychain.setGenericPassword).toHaveBeenCalledTimes(1);
 });
 
-test.each(['provisioning_required', 'device_credential_required'])('blocked Android prerequisite %s prevents setup', async reason => {
+test.each(['provisioning_required', 'device_credential_required', 'kiosk_active', 'keyboard_visible',
+  'window_not_focused', 'activity_not_resumed', 'prompt_start_failed', 'confirmation_timeout',
+  'unexpected_authentication_type', 'platform_confirmation_failed'])('blocked Android prerequisite %s prevents setup', async reason => {
   native.confirmManagedPinSetup.mockResolvedValueOnce(reason);
   await expect(setUpParentPin(newPin, newPin, stillActive)).resolves.toBe(reason);
   expect(Keychain.setGenericPassword).not.toHaveBeenCalled();
@@ -153,7 +155,7 @@ test.each(['keychain_failure', 'broken_record', 'prior_pin', 'prior_configuratio
     if (situation === 'prior_configuration') store.set('@kiosk_managed_apps', '[]');
     if (situation === 'native_history') native.hasManagedPinHistory.mockResolvedValue(true);
     await expect(getParentPinState()).resolves.toBe('unavailable');
-    await expect(setUpParentPin(newPin, newPin, stillActive)).resolves.toBe('not_fresh');
+    await expect(setUpParentPin(newPin, newPin, stillActive)).resolves.toBe('storage_unavailable');
     expect(native.confirmManagedPinSetup).not.toHaveBeenCalled();
     expect(Keychain.setGenericPassword).not.toHaveBeenCalled();
   },
@@ -172,7 +174,7 @@ test('setup checks again after Android confirmation and blocks concurrent submis
     store.set('@kiosk_pin_mode', 'numeric');
     return 'confirmed';
   });
-  await expect(setUpParentPin(newPin, newPin, stillActive)).resolves.toBe('not_fresh');
+  await expect(setUpParentPin(newPin, newPin, stillActive)).resolves.toBe('storage_unavailable');
   expect(Keychain.setGenericPassword).not.toHaveBeenCalled();
 });
 
@@ -182,12 +184,28 @@ test('a confirmation that returns after leaving the screen does not save', async
     active = false;
     return 'confirmed';
   });
-  await expect(setUpParentPin(newPin, newPin, () => active)).resolves.toBe('not_fresh');
+  await expect(setUpParentPin(newPin, newPin, () => active)).resolves.toBe('setup_cancelled');
   expect(Keychain.setGenericPassword).not.toHaveBeenCalled();
 });
 
 test('a failed Keychain write grants no access and records no successful setup', async () => {
   native.confirmManagedPinSetup.mockResolvedValueOnce('confirmed');
-  await expect(setUpParentPin(newPin, newPin, stillActive)).resolves.toBe('unavailable');
+  await expect(setUpParentPin(newPin, newPin, stillActive)).resolves.toBe('pin_write_failed');
   expect(native.markManagedPinConfigured).not.toHaveBeenCalled();
+});
+
+test.each([
+  ['12345', '12345', 'invalid_format'],
+  ['586403', '586404', 'pin_mismatch'],
+  ['123456', '123456', 'pin_disallowed'],
+])('invalid input is distinguished before requesting Android confirmation (%#)', async (pin, repeat, reason) => {
+  await expect(setUpParentPin(pin, repeat, stillActive)).resolves.toBe(reason);
+  expect(native.confirmManagedPinSetup).not.toHaveBeenCalled();
+});
+
+test('a failed Android bridge and unknown platform result cannot authorize setup', async () => {
+  native.confirmManagedPinSetup.mockRejectedValueOnce(new Error('bridge')).mockResolvedValueOnce('unexpected');
+  await expect(setUpParentPin(newPin, newPin, stillActive)).resolves.toBe('bridge_unavailable');
+  await expect(setUpParentPin(newPin, newPin, stillActive)).resolves.toBe('platform_confirmation_failed');
+  expect(Keychain.setGenericPassword).not.toHaveBeenCalled();
 });

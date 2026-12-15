@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, StyleSheet, TouchableOpacity, Text, NativeModules, BackHandler,
-  TextInput, ActivityIndicator } from 'react-native';
+  TextInput, ActivityIndicator, Keyboard } from 'react-native';
 import PinInput from '../components/PinInput';
 import { StorageService } from '../utils/storage';
 import AppLauncherModule from '../utils/AppLauncherModule';
@@ -29,6 +29,7 @@ const PinScreen: React.FC<PinScreenProps> = ({ navigation, route }) => {
   const [setupMessage, setSetupMessage] = useState('');
   const [settingUp, setSettingUp] = useState(false);
   const mounted = useRef(false);
+  const setupPending = useRef(false);
 
   useEffect(() => {
     mounted.current = true;
@@ -36,12 +37,16 @@ const PinScreen: React.FC<PinScreenProps> = ({ navigation, route }) => {
     getParentPinState().then(state => {
       if (mounted.current) setPinState(state);
     });
-    return () => { mounted.current = false; };
+    return () => {
+      mounted.current = false;
+      if (setupPending.current) NativeModules.KioskModule?.cancelManagedPinSetup?.();
+    };
   }, []);
 
   // Block Android back gesture/button on PIN screen to prevent bypassing PIN (#93)
   useEffect(() => {
     const backHandler = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (setupPending.current) NativeModules.KioskModule?.cancelManagedPinSetup?.();
       // Navigate back to Kiosk instead of allowing default back behavior
       navigation.navigate('Kiosk');
       return true;
@@ -66,11 +71,21 @@ const PinScreen: React.FC<PinScreenProps> = ({ navigation, route }) => {
   };
 
   const submitNewPin = async (): Promise<void> => {
+    if (setupPending.current) return;
+    setupPending.current = true;
+    Keyboard.dismiss();
     setSettingUp(true);
     setSetupMessage('');
     const isActive = () => mounted.current && navigation.isFocused();
     const result = await setUpParentPin(newPin, repeatedPin, isActive);
-    if (!isActive()) return;
+    setupPending.current = false;
+    if (!mounted.current) return;
+    if (!isActive()) {
+      setSettingUp(false);
+      setNewPin('');
+      setRepeatedPin('');
+      return;
+    }
     setSettingUp(false);
     setNewPin('');
     setRepeatedPin('');
@@ -79,24 +94,44 @@ const PinScreen: React.FC<PinScreenProps> = ({ navigation, route }) => {
       handleSuccess();
       return;
     }
-    if (result === 'not_fresh' || result === 'unavailable') {
+    if (result === 'not_fresh' || result === 'storage_unavailable' || result === 'pin_write_failed') {
       const state = await getParentPinState();
       if (!isActive()) return;
       setPinState(state);
     }
     const messages = {
-      invalid_pin: 'Gib zweimal dieselbe sechsstellige, selbst gewählte Eltern-PIN ein.',
-      not_fresh: 'Der PIN-Status hat sich geändert.',
-      busy: 'Die PIN wird bereits geprüft.',
-      provisioning_required: 'Die Einrichtung benötigt Hörwelt als Geräteinhaber und erfolgt vor dem Aktivieren des Kioskmodus.',
-      device_credential_required: 'Richte zuerst in Android eine Displaysperre ein, die nur der Geräteadministrator kennt.',
-      confirmation_failed: 'Die Android-Displaysperre wurde nicht bestätigt. Versuche es erneut.',
-      unavailable: 'Die Eltern-PIN konnte nicht sicher gespeichert werden. Prüfe den PIN-Status erneut.',
+      invalid_format: 'Gib in beide Felder genau sechs Ziffern ein.',
+      pin_mismatch: 'Die eingegebenen Eltern-PINs stimmen nicht überein.',
+      pin_disallowed: 'Wähle eine andere Eltern-PIN. Diese Ziffernfolge ist zu leicht zu erraten.',
+      not_fresh: 'Auf diesem Gerät ist jetzt ein Eltern-PIN eingerichtet. Melde dich mit diesem PIN an.',
+      busy: 'Eine Android-Bestätigung läuft bereits.',
+      not_managed_build: 'Dieser Hörwelt-Build unterstützt die verwaltete PIN-Einrichtung nicht.',
+      android_unsupported: 'Die verwaltete PIN-Einrichtung benötigt Android 11 oder höher.',
+      activity_unavailable: 'Das Hörwelt-Fenster wurde geschlossen oder neu gestartet. Öffne die PIN-Einrichtung erneut.',
+      provisioning_required: 'Hörwelt muss als Android-Geräteinhaber eingerichtet sein.',
+      kiosk_active: 'Die Ersteinrichtung der Eltern-PIN erfolgt vor dem Aktivieren des Kioskmodus.',
+      device_credential_required: 'Android meldet keine eingerichtete Displaysperre. Richte zuerst eine Administrator-Displaysperre ein.',
+      activity_not_resumed: 'Hörwelt ist noch im Hintergrund. Wechsle zurück und versuche es erneut.',
+      window_not_focused: 'Ein anderes Fenster hat den Fokus. Schließe es und versuche es erneut.',
+      window_unavailable: 'Android konnte das Hörwelt-Fenster für die Bestätigung nicht vorbereiten.',
+      keyboard_visible: 'Die Android-Tastatur blieb geöffnet. Schließe sie und versuche es erneut.',
+      window_unstable: 'Das Hörwelt-Fenster wechselte während der Vorbereitung. Versuche es erneut.',
+      prompt_start_failed: 'Der Android-Bestätigungsdialog konnte nicht gestartet werden.',
+      confirmation_cancelled: 'Die Android-Bestätigung wurde abgebrochen.',
+      confirmation_locked_out: 'Android hat weitere Bestätigungsversuche gesperrt. Entsperre das Gerät und versuche es später erneut.',
+      confirmation_timeout: 'Die Zeit für die Android-Bestätigung ist abgelaufen.',
+      platform_confirmation_failed: 'Android konnte die Displaysperre nicht bestätigen. Die Diagnose enthält den Android-Fehlercode, falls einer gemeldet wurde.',
+      unexpected_authentication_type: 'Android hat keine Bestätigung mit der Geräte-PIN, dem Muster oder dem Gerätepasswort geliefert.',
+      setup_cancelled: 'Die PIN-Einrichtung wurde verlassen.',
+      storage_unavailable: 'Hörwelt konnte den sicheren PIN-Speicher nicht eindeutig prüfen.',
+      pin_write_failed: 'Hörwelt konnte die neue Eltern-PIN nicht sicher speichern oder zurücklesen.',
+      bridge_unavailable: 'Die Android-Bestätigungsfunktion ist gerade nicht erreichbar.',
     };
     setSetupMessage(messages[result]);
   };
 
   const handleBack = async (): Promise<void> => {
+    if (setupPending.current) NativeModules.KioskModule?.cancelManagedPinSetup?.();
     // If in external app mode, relaunch the external app with overlay service
     if (displayMode === 'external_app' && externalAppPackage) {
       try {
@@ -140,6 +175,7 @@ const PinScreen: React.FC<PinScreenProps> = ({ navigation, route }) => {
         <Text style={styles.backButtonText}>{t('general.backToKiosk')}</Text>
       </TouchableOpacity>
 
+      {!!setupMessage && <Text accessibilityRole="alert" style={styles.setupStatus}>{setupMessage}</Text>}
       {pinState === 'checking' && <ActivityIndicator accessibilityLabel="PIN-Status wird geprüft" />}
       {pinState === 'configured' && <PinInput onSuccess={handleSuccess} />}
       {pinState === 'unavailable' && (
@@ -165,7 +201,6 @@ const PinScreen: React.FC<PinScreenProps> = ({ navigation, route }) => {
           <TextInput accessibilityLabel="Eltern-PIN wiederholen" placeholder="Eltern-PIN wiederholen"
             style={styles.setupInput} value={repeatedPin} onChangeText={setRepeatedPin} keyboardType="number-pad"
             secureTextEntry autoComplete="off" importantForAutofill="no" maxLength={6} editable={!settingUp} />
-          {!!setupMessage && <Text accessibilityRole="alert">{setupMessage}</Text>}
           <TouchableOpacity accessibilityRole="button" style={styles.setupButton}
             accessibilityState={{ disabled: settingUp }} disabled={settingUp} onPress={submitNewPin}>
             {settingUp ? <ActivityIndicator color="#fff" /> :
@@ -185,6 +220,7 @@ const styles = StyleSheet.create({
   setup: {
     alignSelf: 'center', width: '90%', maxWidth: 460, gap: 14, padding: 20,
   },
+  setupStatus: { alignSelf: 'center', width: '90%', maxWidth: 460, paddingHorizontal: 20, color: '#9A3520' },
   setupTitle: { fontSize: 22, fontWeight: '600' },
   setupInput: { borderWidth: 1, borderColor: '#777', borderRadius: 6, padding: 12 },
   setupButton: { backgroundColor: '#245493', borderRadius: 6, padding: 12, alignItems: 'center' },

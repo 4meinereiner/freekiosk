@@ -32,7 +32,7 @@ test.each([['configured', true], ['unavailable', false]] as const)(
 
 test('only a saved PIN opens the existing parent Settings entry point', async () => {
   jest.mocked(getParentPinState).mockResolvedValue('fresh');
-  jest.mocked(setUpParentPin).mockResolvedValueOnce('confirmation_failed').mockResolvedValueOnce('saved');
+  jest.mocked(setUpParentPin).mockResolvedValueOnce('keyboard_visible').mockResolvedValueOnce('saved');
   const navigation = {navigate: jest.fn(), isFocused: () => true};
   let view!: ReactTestRenderer.ReactTestRenderer;
   await act(async () => {
@@ -50,6 +50,10 @@ test('only a saved PIN opens the existing parent Settings entry point', async ()
     await act(async () => submit().props.onPress());
     expect(navigation.navigate).toHaveBeenCalledTimes(index);
     expect(grantSettingsAccess).toHaveBeenCalledTimes(index);
+    if (index === 0) {
+      expect(view.root.findAllByProps({accessibilityRole: 'alert'})
+        .some(node => node.props.children === 'Die Android-Tastatur blieb geöffnet. Schließe sie und versuche es erneut.')).toBe(true);
+    }
   }
   expect(navigation.navigate).toHaveBeenCalledWith('Settings', undefined);
   expect(setUpParentPin).toHaveBeenCalledWith('586403', '586403', expect.any(Function));

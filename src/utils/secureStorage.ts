@@ -264,25 +264,55 @@ export async function getParentPinState(): Promise<ParentPinState> {
   }
 }
 
-type PinSetupResult = 'saved' | 'invalid_pin' | 'not_fresh' | 'busy' |
-  'provisioning_required' | 'device_credential_required' | 'confirmation_failed' | 'unavailable';
+const androidConfirmationFailures = [
+  'busy', 'not_managed_build', 'android_unsupported', 'activity_unavailable', 'provisioning_required',
+  'kiosk_active', 'device_credential_required', 'activity_not_resumed', 'window_not_focused',
+  'window_unavailable', 'keyboard_visible', 'window_unstable', 'prompt_start_failed',
+  'confirmation_cancelled', 'confirmation_locked_out', 'confirmation_timeout',
+  'platform_confirmation_failed', 'unexpected_authentication_type', 'setup_cancelled',
+] as const;
+
+type PinSetupResult = typeof androidConfirmationFailures[number] | 'saved' | 'invalid_format' |
+  'pin_mismatch' | 'pin_disallowed' | 'not_fresh' | 'storage_unavailable' | 'pin_write_failed' |
+  'bridge_unavailable';
 
 export async function setUpParentPin(pin: string, repeatedPin: string,
                                     isActive: () => boolean): Promise<PinSetupResult> {
-  if (!/^\d{6}$/.test(pin) || pin !== repeatedPin || pin === '123456') return 'invalid_pin';
-  if (managedSetupInProgress || managedVerificationInProgress || managedPinWriteInProgress) return 'busy';
+  const result = (status: PinSetupResult): PinSetupResult => {
+    console.info('[HoerweltPinSetup] result=' + status);
+    return status;
+  };
+  if (!/^\d{6}$/.test(pin) || !/^\d{6}$/.test(repeatedPin)) return result('invalid_format');
+  if (pin !== repeatedPin) return result('pin_mismatch');
+  if (pin === '123456') return result('pin_disallowed');
+  if (managedSetupInProgress || managedVerificationInProgress || managedPinWriteInProgress) return result('busy');
+  if (!KioskModule?.confirmManagedPinSetup) return result('bridge_unavailable');
   managedSetupInProgress = true;
   try {
-    if (!isActive() || await getParentPinState() !== 'fresh') return 'not_fresh';
-    const approval = await KioskModule.confirmManagedPinSetup();
-    if (approval !== 'confirmed') return approval === 'provisioning_required' ||
-      approval === 'device_credential_required' ? approval : 'confirmation_failed';
-    if (await getParentPinState() !== 'fresh' || !isActive()) return 'not_fresh';
-    await writeManagedPin(pin);
-    await AsyncStorage.multiRemove([ATTEMPTS_KEY, LOCKOUT_KEY]);
-    return 'saved';
-  } catch {
-    return 'unavailable';
+    const before = await getParentPinState();
+    if (!isActive()) return result('setup_cancelled');
+    if (before !== 'fresh') return result(before === 'unavailable' ? 'storage_unavailable' : 'not_fresh');
+    console.info('[HoerweltPinSetup] requesting_android_confirmation');
+    let approval: unknown;
+    try {
+      approval = await KioskModule.confirmManagedPinSetup();
+    } catch {
+      return result('bridge_unavailable');
+    }
+    if (approval !== 'confirmed') {
+      const reason = androidConfirmationFailures.find(code => code === approval);
+      return result(reason ?? 'platform_confirmation_failed');
+    }
+    const after = await getParentPinState();
+    if (!isActive()) return result('setup_cancelled');
+    if (after !== 'fresh') return result(after === 'unavailable' ? 'storage_unavailable' : 'not_fresh');
+    try {
+      await writeManagedPin(pin);
+      await AsyncStorage.multiRemove([ATTEMPTS_KEY, LOCKOUT_KEY]);
+      return result('saved');
+    } catch {
+      return result('pin_write_failed');
+    }
   } finally {
     managedSetupInProgress = false;
   }

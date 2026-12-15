@@ -1,5 +1,10 @@
 # Hörwelt – Projektstatus und Checkpoint
 
+## Android-Bestätigungsdialog · Android 78
+
+- VersionCode 78, `2.0.0-hoerwelt.25-setup-dialog`, `com.freekiosk.hoerwelt.v03`. Ein fokussiertes Vordergrundfenster mit geschlossener Tastatur ist Voraussetzung für die Android-Gerätebestätigung. Abbruchzustände und Plattformfehler sind einzeln nachvollziehbar.
+- [A15-Befund, Ablauf und Testprotokoll](docs/hoerwelt-ersteinrichtung-78.md). HA 0.3.4 behält dieselben Schnittstellen. Die Geräteprüfung der Systembestätigung steht aus.
+
 ## Geschützte Ersteinrichtung · Android 77
 
 - VersionCode 77, `2.0.0-hoerwelt.24-setup`, Paket `com.freekiosk.hoerwelt.v03`, ARM64. Separate PIN-Ersteinrichtung mit Android-Gerätebestätigung, bestehendem Eltern-Login und eigener Anzeige bei unlesbarem Speicher.

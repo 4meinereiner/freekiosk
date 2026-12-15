@@ -78,7 +78,9 @@ const PinScreen: React.FC<PinScreenProps> = ({ navigation, route }) => {
     setSettingUp(true);
     setSetupMessage('');
     const isActive = () => mounted.current && navigation.isFocused();
-    const result = await setUpParentPin(newPin, repeatedPin, isActive, recovering);
+    const result = recovering
+      ? await setUpParentPin(newPin, repeatedPin, isActive, true)
+      : await setUpParentPin(newPin, repeatedPin, isActive);
     setupPending.current = false;
     if (!mounted.current) return;
     if (!isActive()) {

@@ -1,0 +1,21 @@
+// GitHub-hosted runners hit Central's shared IP rate limit. Redirect only
+// Maven Central repositories, including the React Native composite build.
+// Keep all other repositories, content filters and their ordering intact.
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+def useCentralMirror = { repositories ->
+    repositories.withType(MavenArtifactRepository).all { repo ->
+        if (repo.url?.host == 'repo.maven.apache.org' && repo.url.path in ['/maven2', '/maven2/']) {
+            repo.url = URI.create('https://maven-central.storage-download.googleapis.com/maven2/')
+        }
+    }
+}
+
+beforeSettings { settings ->
+    useCentralMirror(settings.pluginManagement.repositories)
+    useCentralMirror(settings.dependencyResolutionManagement.repositories)
+}
+beforeProject { project ->
+    useCentralMirror(project.buildscript.repositories)
+    useCentralMirror(project.repositories)
+}

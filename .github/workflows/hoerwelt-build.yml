@@ -97,16 +97,16 @@ jobs:
           printf '\nnewArchEnabled=true\nhermesEnabled=true\nreactNativeArchitectures=arm64-v8a\n' >> android/gradle.properties
       - name: Run native time and policy unit tests
         working-directory: android
-        run: bash gradlew :app:testReleaseUnitTest -PhoerweltStable -PhoerweltUnsigned --no-daemon --stacktrace
+        run: bash gradlew --init-script ../scripts/hoerwelt-central.gradle :app:testReleaseUnitTest -PhoerweltStable -PhoerweltUnsigned --no-daemon --stacktrace
       - name: Assemble unsigned managed APK
         working-directory: android
-        run: bash gradlew :app:assembleRelease -PhoerweltStable -PhoerweltUnsigned --no-daemon --stacktrace
+        run: bash gradlew --init-script ../scripts/hoerwelt-central.gradle :app:assembleRelease -PhoerweltStable -PhoerweltUnsigned --no-daemon --stacktrace
       - name: Collect native and packaged dependency evidence
         shell: bash
         run: |
           out="$RUNNER_TEMP/android-evidence"
           mkdir -p "$out"
-          (cd android && bash gradlew :app:dependencies -PhoerweltStable -PhoerweltUnsigned --no-daemon --console=plain) > "$out/gradle-dependencies.txt"
+          (cd android && bash gradlew --init-script ../scripts/hoerwelt-central.gradle :app:dependencies -PhoerweltStable -PhoerweltUnsigned --no-daemon --console=plain) > "$out/gradle-dependencies.txt"
           unzip -Z1 android/app/build/outputs/apk/release/app-release-unsigned.apk > "$out/apk-entries.txt"
           cp -R android/app/build/test-results/testReleaseUnitTest "$out/native-unit-tests"
           python3 scripts/hoerwelt-native-evidence.py "$out" android/app/build

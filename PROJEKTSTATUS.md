@@ -4,7 +4,8 @@
 
 - VersionCode 81, `2.0.0-hoerwelt.28-boot-pin`, unverändertes Produktivpaket und unveränderte PIN- und MQTT-Datenformate. Secure Direct Boot wartet im verwalteten Build unabhängig von der Wake-PIN-Einstellung; die bisherige Wake-PIN-Auswahl bleibt bestehen.
 - Migration Code 76 → 81 ohne Android-PIN im Quellcode geprüft: vorhandener Verifier und Versuchszähler bleiben gültig; Android-PIN ist für Wiederherstellung/Erstvergabe weiterhin erforderlich. Neue native Policy- und JS-Migrationstests ergänzt.
-- [Befund, Installation und Samsung-Abnahmereihenfolge](docs/hoerwelt-boot-pin-81.md). CI-/APK-Ergebnis steht beim Entwicklungscommit aus. Keine lokale Signierung oder Geräteänderung; keine HA-Änderung.
+- [Befund, Installation und Samsung-Abnahmereihenfolge](docs/hoerwelt-boot-pin-81.md). [Geschützter Push-Build](https://github.com/4meinereiner/freekiosk/actions/runs/51178711220) für `878dd8eb2f0aeef913b05ce187661ee6294ca994` erfolgreich. [Unsigniertes ARM64-Paket](https://github.com/4meinereiner/freekiosk/actions/runs/51178711220/artifacts/17598833284) bis 29.12.2026, 22:58 MEZ. SHA-256 von `app-unsigned.apk` ist `b24819fb2cdd51323e0f2e8371527253de7e16dd6f262cd00fa099c00abaeaba`.
+- 123 JS-Tests in 17 Suiten, 12 MQTT-Vertragstests, native Android-Tests, vier Signaturworkflow-Tests, Paket- und Abhängigkeitsprüfungen sowie isolierte HA-Konfiguration bestanden. Lokale Signierung und beide Samsung-Abnahmen offen. Keine lokale Signierung oder Geräteänderung; keine HA-Änderung.
 
 ## Eltern-PIN-Wiederherstellung · Android 80
 

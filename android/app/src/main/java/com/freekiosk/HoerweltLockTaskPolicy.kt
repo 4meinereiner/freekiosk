@@ -11,6 +11,14 @@ import android.provider.Settings
 internal object HoerweltLockTaskPolicy {
     private const val ANDROID_SETTINGS_PACKAGE = "com.android.settings"
 
+    /**
+     * A managed device with a credential (or an indeterminate credential state)
+     * must let Android complete the first unlock before the kiosk covers keyguard.
+     * This is independent of the optional keyguard during an already-running kiosk.
+     */
+    fun waitForFirstUnlock(deviceSecure: Boolean?, userUnlocked: Boolean): Boolean =
+        deviceSecure != false && !userUnlocked
+
     fun childFeatures(sdk: Int, configuredFeatures: Int): Int {
         return if (sdk >= Build.VERSION_CODES.R) {
             configuredFeatures or DevicePolicyManager.LOCK_TASK_FEATURE_BLOCK_ACTIVITY_START_IN_TASK

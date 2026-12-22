@@ -26,10 +26,9 @@ class BootReceiver : BroadcastReceiver() {
         const val DE_KEY_FAST_BOOT_LOCK = "fast_boot_lock_enabled"
 
         /**
-         * #199 — Opt-in "system screen-lock compatibility". Cached in DE storage (like the
-         * fast-boot flag) so it is readable at ACTION_LOCKED_BOOT_COMPLETED, before the user
-         * unlocks and CE storage (AsyncStorage) becomes available. Default false → no behavior
-         * change for anyone who hasn't enabled it.
+         * #199/#208 — Opt-in keyguard while the kiosk is running. Cached in DE storage
+         * for native LockTask entry and external app launches. For managed Hörwelt,
+         * waiting for the first Android unlock is independent of this preference.
          */
         const val DE_KEY_SCREEN_LOCK_COMPAT = "screen_lock_compat_enabled"
 
@@ -80,19 +79,44 @@ class BootReceiver : BroadcastReceiver() {
 
         /** True when a secure lock screen (PIN / pattern / password) is configured on the device.
          *  Queryable early at boot — it does not depend on CE storage being unlocked. */
-        fun isDeviceSecure(context: Context): Boolean {
-            return try {
-                val km = context.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
-                km.isDeviceSecure
+        fun isDeviceSecure(context: Context): Boolean = readDeviceSecure(context) == true
+
+        private fun readDeviceSecure(context: Context): Boolean? =
+            try {
+                context.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure
+            } catch (e: Exception) {
+                null
+            }
+
+        /**
+         * Production Hörwelt must not cover the secure first-unlock screen, even when
+         * the administrator chose not to show keyguard on subsequent screen wakes.
+         * Credential-encrypted storage remains unlocked across ordinary screen-off/on.
+         * If a platform query fails, defer rather than risk occluding a secure keyguard.
+         */
+        internal fun shouldWaitForFirstUnlock(context: Context): Boolean {
+            if (!BuildConfig.HOERWELT_MANAGED_BUILD ||
+                android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.N) return false
+            val unlocked = try {
+                context.getSystemService(android.os.UserManager::class.java)?.isUserUnlocked == true
             } catch (e: Exception) {
                 false
             }
+            return HoerweltLockTaskPolicy.waitForFirstUnlock(readDeviceSecure(context), unlocked)
         }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action in setOf(Intent.ACTION_LOCKED_BOOT_COMPLETED, Intent.ACTION_BOOT_COMPLETED,
                 Intent.ACTION_MY_PACKAGE_REPLACED)) HoerweltTeams.closeWindow(context)
+
+        // Guard all boot entry paths (including OEM quickboot), not just LOCKED_BOOT.
+        // On a secure managed device BOOT_COMPLETED will run after the first unlock.
+        if (shouldWaitForFirstUnlock(context)) {
+            DebugLog.d("BootReceiver", "Waiting for first Android unlock before launching Hörwelt")
+            return
+        }
+
         if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
             handlePackageReplaced(context)
             return
@@ -110,12 +134,9 @@ class BootReceiver : BroadcastReceiver() {
             // We instead read the DE SharedPreferences flag that was saved on the previous
             // BOOT_COMPLETED and is still readable because DE storage is always unlocked.
             if (intent.action == Intent.ACTION_LOCKED_BOOT_COMPLETED) {
-                // #199 — When screen-lock compatibility is opt-in ON *and* a secure lock screen is
-                // actually set, do NOT fast-boot-lock: let the secure keyguard own the boot so the
-                // user can enter their password (CE then unlocks) and FreeKiosk starts cleanly at
-                // BOOT_COMPLETED. Without this, the kiosk lock-task fights the secure keyguard here
-                // and the device can dead-loop. Gated on both conditions → zero change when the
-                // setting is off or no screen-lock is configured.
+                // The managed build has already checked first unlock above. Retain the
+                // historical opt-in behavior for FreeKiosk/test builds and for the
+                // explicit screen-wake PIN preference.
                 val compatActive = readScreenLockCompatFlag(context) && isDeviceSecure(context)
                 if (readDeBootFlag(context) && !compatActive) {
                     DebugLog.d("BootReceiver", "LOCKED_BOOT: DE flag=true — launching BootLockActivity immediately")
@@ -153,10 +174,10 @@ class BootReceiver : BroadcastReceiver() {
             val compatSetting = isScreenLockCompatSetting(context)
             updateScreenLockCompatFlag(context, compatSetting)
 
-            // Persist current "fast boot lock" eligibility to DE storage for next boot.
-            // When compatibility mode is on AND a secure screen-lock is set, suppress fast-boot-lock
-            // so we don't fight the secure keyguard at boot; FreeKiosk still starts via the normal
-            // path below (this BOOT_COMPLETED fires after the user unlocks). Off → unchanged.
+            // Persist fast-boot eligibility. The independent first-unlock guard protects
+            // secure managed devices even if this flag is true at the next LOCKED_BOOT.
+            // Once Android is unlocked, the existing fast path can run with wake PIN off.
+            // Preserve the legacy delayed path for the explicit wake-PIN preference.
             val screenLockCompatActive = compatSetting && isDeviceSecure(context)
             val fastLock = shouldUseFastBootLock(context) && !screenLockCompatActive
             updateDeBootFlag(context, fastLock)

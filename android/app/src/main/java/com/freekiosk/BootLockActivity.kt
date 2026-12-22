@@ -103,6 +103,14 @@ class BootLockActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // Defense in depth: never cover a secure managed device's first Android
+        // unlock, even if a stale boot flag or an alternate launch path reaches us.
+        if (BootReceiver.shouldWaitForFirstUnlock(this)) {
+            DebugLog.d(TAG, "Waiting for first Android unlock; not entering LockTask")
+            finish()
+            return
+        }
+
         // Keep screen on & make full-screen immediately
         window.addFlags(
             WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or

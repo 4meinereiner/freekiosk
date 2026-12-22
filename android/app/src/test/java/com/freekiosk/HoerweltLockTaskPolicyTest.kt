@@ -8,6 +8,20 @@ import org.junit.Test
 
 class HoerweltLockTaskPolicyTest {
     @Test
+    fun secureOrUnknownCredentialStateWaitsUntilFirstUnlock() {
+        for (secure in listOf(true, null)) {
+            assertEquals(true, HoerweltLockTaskPolicy.waitForFirstUnlock(secure, false))
+            assertEquals(false, HoerweltLockTaskPolicy.waitForFirstUnlock(secure, true))
+        }
+    }
+
+    @Test
+    fun existingCredentialFreeDevicesCanUseFastBootLock() {
+        assertEquals(false, HoerweltLockTaskPolicy.waitForFirstUnlock(false, false))
+        assertEquals(false, HoerweltLockTaskPolicy.waitForFirstUnlock(false, true))
+    }
+
+    @Test
     fun keepsNotificationsHomeStatusAndOtherConfiguredFlags() {
         val configured = DevicePolicyManager.LOCK_TASK_FEATURE_HOME or
             DevicePolicyManager.LOCK_TASK_FEATURE_NOTIFICATIONS or

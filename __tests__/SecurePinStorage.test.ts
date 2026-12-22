@@ -151,6 +151,39 @@ test('an update keeps the current verifier and denies bootstrap even to a device
   expect(Keychain.setGenericPassword).not.toHaveBeenCalled();
 });
 
+test('version 76 four-digit PIN and durable lockout survive update without an Android credential', async () => {
+  // Version 76 used the same version-3 Keychain record and native PBKDF2
+  // (600,000 iterations), before setup/recovery and the native PIN history existed.
+  const oldPin = '7482';
+  const salt = '71'.repeat(32);
+  const derive = (pin: string) => pbkdf2Sync(pin, Buffer.from(salt, 'hex'), 600_000, 32, 'sha256').toString('hex');
+  const oldCredential = credential(JSON.stringify({version: 3, salt, hash: derive(oldPin)}));
+  jest.mocked(Keychain.getGenericPassword).mockResolvedValue(oldCredential);
+  native.verifyManagedPinVerifier.mockImplementation(async (pin: string, storedSalt: string, hash: string, legacy: boolean) =>
+    !legacy && storedSalt === salt && derive(pin) === hash);
+  native.confirmManagedPinRecovery.mockResolvedValueOnce('device_credential_required');
+  store.set('@kiosk_enabled', 'true');
+  store.set('@kiosk_mqtt_broker_url', 'mqtts://fixture.invalid');
+  const time = Date.now();
+  store.set(attempts, JSON.stringify({count: 5, lastAttempt: time, lockoutUntil: time + 60_000}));
+
+  await expect(getParentPinState()).resolves.toBe('configured');
+  await expect(setUpParentPin(newPin, newPin, stillActive)).resolves.toBe('not_fresh');
+  await expect(verifySecurePin(oldPin)).resolves.toMatchObject({success: false, lockoutTimeRemaining: expect.any(Number)});
+  const locked = store.get(attempts);
+  await expect(setUpParentPin(newPin, newPin, stillActive, true)).resolves.toBe('device_credential_required');
+  expect(store.get(attempts)).toBe(locked);
+  expect(native.verifyManagedPinVerifier).not.toHaveBeenCalled();
+
+  // Simulate the old, persisted lockout elapsing without altering the verifier.
+  store.set(attempts, JSON.stringify({count: 5, lastAttempt: time - 120_000, lockoutUntil: time - 60_000}));
+  await expect(verifySecurePin(oldPin)).resolves.toEqual({success: true});
+  expect(native.confirmManagedPinSetup).not.toHaveBeenCalled();
+  expect(Keychain.setGenericPassword).not.toHaveBeenCalled();
+  expect(store.get('@kiosk_enabled')).toBe('true');
+  expect(store.get('@kiosk_mqtt_broker_url')).toBe('mqtts://fixture.invalid');
+});
+
 test.each(['keychain_failure', 'broken_record', 'prior_pin', 'prior_configuration', 'native_history'])(
   '%s is a storage problem, never a fresh setup', async situation => {
     if (situation === 'keychain_failure') jest.mocked(Keychain.getGenericPassword).mockRejectedValue(new Error('keystore'));

@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { View, Text, StyleSheet, Linking } from 'react-native';
+import { View, Text, StyleSheet, Linking, NativeModules, Platform } from 'react-native';
 import {
   SettingsSection,
   SettingsSwitch,
@@ -188,6 +188,7 @@ const SecurityTab: React.FC<SecurityTabProps> = ({
   lockscreenRotationLockAvailable,
 }) => {
   const { t } = useTranslation();
+  const managedBuild = Platform.OS === 'android' && NativeModules.KioskModule?.HOERWELT_MANAGED_BUILD !== false;
 
   return (
     <View>
@@ -355,16 +356,20 @@ const SecurityTab: React.FC<SecurityTabProps> = ({
           <>
             <View style={styles.divider} />
             <SettingsSwitch
-              label={t('security.autoLaunch.screenLockCompat')}
+              label={managedBuild ? 'Android-PIN auch beim Aufwecken' : t('security.autoLaunch.screenLockCompat')}
               icon="shield-lock"
-              hint={t('security.autoLaunch.screenLockCompatHint')}
+              hint={managedBuild
+                ? 'Aus: im aktiven Hörwelt-Kiosk keine Android-PIN beim normalen Einschalten des Displays. Eine eingerichtete Android-PIN bleibt nach einem Neustart und zur Eltern-PIN-Wiederherstellung nötig. Einstellung speichern und Kiosk neu starten.'
+                : t('security.autoLaunch.screenLockCompatHint')}
               value={screenLockCompatEnabled}
               onValueChange={onScreenLockCompatChange}
             />
             {screenLockCompatEnabled && (
               <SettingsInfoBox variant="warning">
                 <Text style={styles.infoText}>
-                  {t('security.autoLaunch.screenLockCompatWarning')}
+                  {managedBuild
+                    ? 'An: Android darf auch beim normalen Einschalten des Displays die PIN abfragen. Die Android-PIN muss den Eltern vorbehalten bleiben.'
+                    : t('security.autoLaunch.screenLockCompatWarning')}
                 </Text>
               </SettingsInfoBox>
             )}

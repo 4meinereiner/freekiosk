@@ -1,5 +1,11 @@
 # Hörwelt – Projektstatus und Checkpoint
 
+## Android-PIN beim Neustart · Android 81 (Kandidat)
+
+- VersionCode 81, `2.0.0-hoerwelt.28-boot-pin`, unverändertes Produktivpaket und unveränderte PIN- und MQTT-Datenformate. Secure Direct Boot wartet im verwalteten Build unabhängig von der Wake-PIN-Einstellung; die bisherige Wake-PIN-Auswahl bleibt bestehen.
+- Migration Code 76 → 81 ohne Android-PIN im Quellcode geprüft: vorhandener Verifier und Versuchszähler bleiben gültig; Android-PIN ist für Wiederherstellung/Erstvergabe weiterhin erforderlich. Neue native Policy- und JS-Migrationstests ergänzt.
+- [Befund, Installation und Samsung-Abnahmereihenfolge](docs/hoerwelt-boot-pin-81.md). CI-/APK-Ergebnis steht beim Entwicklungscommit aus. Keine lokale Signierung oder Geräteänderung; keine HA-Änderung.
+
 ## Eltern-PIN-Wiederherstellung · Android 80
 
 - VersionCode 80, `2.0.0-hoerwelt.27-pin-recovery`, `com.freekiosk.hoerwelt.v03`. Geschützte Wiederherstellung per Android-Displaysperre und einheitliche sechsstellige Neuvergabe. Bestehende PINs bleiben gültig.

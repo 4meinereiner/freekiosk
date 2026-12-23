@@ -125,6 +125,7 @@ internal class HoerweltMonitor(
         handler.removeCallbacks(tick)
         handler.removeCallbacks(eventTick)
         eventPending = false
+        foregroundRetry.resetLaunch()
         foregroundRetry.blockReason(null, SystemClock.elapsedRealtime())
         sample = null
         if (listening) runCatching { manager.removeOnActiveSessionsChangedListener(activeListener) }
@@ -207,6 +208,18 @@ internal class HoerweltMonitor(
         val permission = if (rules.category(pkg) == TimeCategory.HEARING && rules.needsObservation(pkg, today))
             runCatching { HoerweltMediaControl.sessions(context) }.isSuccess else permissionAvailable
         return decision(pkg, today, permission).reasons.firstOrNull()
+    }
+
+    fun recordApprovedLaunch(pkg: String) {
+        val started = SystemClock.elapsedRealtime()
+        handler.post {
+            foregroundRetry.resetLaunch()
+            if (running && pkg != HoerweltTeams.PACKAGE && isRestrictedKiosk(context) &&
+                pkg in remoteApps.allowedPackages() && launchError(pkg) == null) {
+                foregroundRetry.beginLaunch(pkg, started)
+                requestRefresh()
+            }
+        }
     }
 
     fun recordStartBlock(pkg: String, reason: String) {
@@ -393,6 +406,7 @@ internal class HoerweltMonitor(
         launchError(pkg)?.let { return commandError(params, "playback_blocked", pkg).put("reason", it) }
         val error = remoteApps.open(pkg, launcher)
         if (error != null) return commandError(params, error, pkg)
+        recordApprovedLaunch(pkg)
         return JSONObject().put("executed", true).put("confirmed", false).put("package", pkg)
             .put("action", "open").put("request_id", params?.optString("request_id").orEmpty().take(128))
     }
@@ -542,6 +556,12 @@ internal class HoerweltMonitor(
             pkg != null && pkg !in allowed -> "app_not_allowed"
             pkg != null -> decision(pkg, today).reasons.firstOrNull()
             else -> null
+        }
+        val pending = foregroundRetry.pendingLaunch(now)
+        if (pending != null && (!active.kiosk || !active.interactive || active.locked ||
+                !active.accessibility || (pkg != null && pkg != context.packageName) ||
+                pending !in allowed || decision(pending, today).reasons.isNotEmpty())) {
+            foregroundRetry.resetLaunch()
         }
         val reason = foregroundRetry.blockReason(candidate, now)
         if (reason == null) {

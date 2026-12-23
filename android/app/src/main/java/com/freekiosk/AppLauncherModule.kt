@@ -132,6 +132,7 @@ class AppLauncherModule(reactContext: ReactApplicationContext) : ReactContextBas
 
                 // Lancer l'app via le context
                 reactApplicationContext.startActivity(launchIntent)
+                monitor.recordApprovedLaunch(packageName)
                 DebugLog.d("AppLauncherModule", "External app launched: $packageName")
 
                 // Send event to React Native

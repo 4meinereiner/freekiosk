@@ -1,5 +1,10 @@
 # Hörwelt – Projektstatus und Checkpoint
 
+## App-Start · Android 82 (Kandidat)
+
+- Nach erfolgreichem Start über AppLauncherModule oder HA für freigegebene Apps im Kiosk bis 4 Sekunden ab Start bei unbestätigtem Vordergrund. Bestehende 750 ms Mindestfrist ab unklarem Fenster bleibt bestehen. Bestätigtes externes Paket beendet die Startfrist. Keine verlängerte Frist für Mehrfenster, fehlenden Dienst, Teams-Start oder eindeutige Sperrgründe.
+- Ursache am Samsung noch unbestätigt. Unbestätigte Zeit wird weiterhin nicht als bestätigte Bildschirmzeit gezählt. Testfälle für Frist, Wiederholung, Rückkehr zur Normalfrist und Sperren ergänzt. CI und Geräteabnahme offen. PIN, MQTT-Vertrag und HA unverändert.
+
 ## Android-PIN beim Neustart · Android 81 (Kandidat)
 
 - VersionCode 81, `2.0.0-hoerwelt.28-boot-pin`, unverändertes Produktivpaket und unveränderte PIN- und MQTT-Datenformate. Secure Direct Boot wartet im verwalteten Build unabhängig von der Wake-PIN-Einstellung; die bisherige Wake-PIN-Auswahl bleibt bestehen.

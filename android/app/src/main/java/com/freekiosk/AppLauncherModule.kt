@@ -112,7 +112,7 @@ class AppLauncherModule(reactContext: ReactApplicationContext) : ReactContextBas
                                         DebugLog.d("AppLauncherModule", "Could not read settings, keeping current lock task features: ${e.message}")
                                     }
 
-                                    dpm.setHoerweltLockTaskFeatures(adminComponent, lockTaskFeatures)
+                                    dpm.setHoerweltLockTaskFeatures(adminComponent, lockTaskFeatures, reactApplicationContext)
                                     DebugLog.d("AppLauncherModule", "Lock task features applied before launching external app")
                                 }
                                 

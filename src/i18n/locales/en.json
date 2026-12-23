@@ -419,7 +419,7 @@
       "blockPowerMenu": "Block Power Menu",
       "blockPowerMenuHint": "When enabled, long-pressing the power button has no effect — it can only turn the screen on/off with a short press. When disabled, long-pressing shows the power menu (Restart/Shutdown). Blocking the power menu may cause audio to be muted on some Samsung/OneUI devices.",
       "allowNotifications": "Allow Notifications (NFC)",
-      "allowNotificationsHint": "Enable notification dispatch to allow NFC tag reading in external apps. Note: Android will show the Home button (non-functional) and make the notification panel accessible when this is enabled.",
+      "allowNotificationsHint": "Enable notification dispatch to allow NFC tag reading in external apps. Android also makes the notification panel accessible. Home can return to Hörwelt independently when Hörwelt is the active default launcher.",
       "showSystemInfo": "Show System Info Bar",
       "showSystemInfoHint": "Displays the native Android status bar (time, battery, connectivity) in the locked app. This also fixes audio being muted on some Samsung/OneUI devices in lock mode.",
       "blockFactoryReset": "Block Factory Reset",

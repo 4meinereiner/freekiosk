@@ -19,13 +19,29 @@ internal object HoerweltLockTaskPolicy {
     fun waitForFirstUnlock(deviceSecure: Boolean?, userUnlocked: Boolean): Boolean =
         deviceSecure != false && !userUnlocked
 
-    fun childFeatures(sdk: Int, configuredFeatures: Int): Int {
-        return if (sdk >= Build.VERSION_CODES.R) {
-            configuredFeatures or DevicePolicyManager.LOCK_TASK_FEATURE_BLOCK_ACTIVITY_START_IN_TASK
+    fun childFeatures(sdk: Int, configuredFeatures: Int, homeResolvesToHoerwelt: Boolean = false): Int {
+        val features = if (sdk >= Build.VERSION_CODES.P && homeResolvesToHoerwelt) {
+            configuredFeatures or DevicePolicyManager.LOCK_TASK_FEATURE_HOME
         } else {
             configuredFeatures
         }
+        return if (sdk >= Build.VERSION_CODES.R) {
+            features or DevicePolicyManager.LOCK_TASK_FEATURE_BLOCK_ACTIVITY_START_IN_TASK
+        } else {
+            features
+        }
     }
+
+    /** Only add Home independently of notifications when Android resolves Home to our UI.
+     * A chooser, the OEM launcher or the transparent HomeActivity must not qualify.
+     * No additional packages are allowlisted. Direct Boot does not use this path.
+     */
+    @Suppress("DEPRECATION")
+    fun homeResolvesToHoerwelt(context: Context): Boolean = runCatching {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val activity = context.packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
+        activity != null && activity.packageName == context.packageName && activity.name == MainActivity::class.java.name
+    }.getOrDefault(false)
 
     fun isSettingsPackage(packageName: String, systemSettingsPackages: Set<String>): Boolean =
         packageName == ANDROID_SETTINGS_PACKAGE || packageName in systemSettingsPackages
@@ -43,8 +59,13 @@ internal object HoerweltLockTaskPolicy {
         .toSet()
 }
 
-internal fun DevicePolicyManager.setHoerweltLockTaskFeatures(admin: ComponentName, features: Int) {
-    setLockTaskFeatures(admin, HoerweltLockTaskPolicy.childFeatures(Build.VERSION.SDK_INT, features))
+internal fun DevicePolicyManager.setHoerweltLockTaskFeatures(
+    admin: ComponentName,
+    features: Int,
+    context: Context? = null,
+) {
+    val home = context?.let(HoerweltLockTaskPolicy::homeResolvesToHoerwelt) ?: false
+    setLockTaskFeatures(admin, HoerweltLockTaskPolicy.childFeatures(Build.VERSION.SDK_INT, features, home))
 }
 
 internal fun DevicePolicyManager.setHoerweltLockTaskPackages(

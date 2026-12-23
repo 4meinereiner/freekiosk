@@ -305,8 +305,8 @@ class MainActivity : ReactActivity() {
     readExternalAppConfig()
     ensureBootReceiverEnabled()
     hideSystemUI()
-    checkAndStartLockTask()
     applyDefaultLauncherPolicy()
+    checkAndStartLockTask()
 
     // Start KioskWatchdogService (#96) — survives OOM kills via START_STICKY
     startKioskWatchdogIfNeeded()
@@ -712,7 +712,7 @@ class MainActivity : ReactActivity() {
           lockTaskFeatures = lockTaskFeatures or DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD
         }
 
-        devicePolicyManager.setHoerweltLockTaskFeatures(adminComponent, lockTaskFeatures)
+        devicePolicyManager.setHoerweltLockTaskFeatures(adminComponent, lockTaskFeatures, this)
         DebugLog.d("MainActivity", "Lock task features set: blockPowerButton=${!allowPowerButton}, notifications=$allowNotifications, systemInfo=$allowSystemInfo, keyguard=$screenLockCompat (flags=$lockTaskFeatures)")
       }
       

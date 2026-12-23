@@ -788,7 +788,7 @@ class KioskModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaM
                                     lockTaskFeatures = lockTaskFeatures or DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD
                                 }
 
-                                dpm.setHoerweltLockTaskFeatures(adminComponent, lockTaskFeatures)
+                                dpm.setHoerweltLockTaskFeatures(adminComponent, lockTaskFeatures, reactApplicationContext)
                                 android.util.Log.d("KioskModule", "Lock task features set: blockPowerButton=${!allowPowerButton}, notifications=$allowNotifications, systemInfo=$allowSystemInfo, keyguard=$screenLockCompat (flags=$lockTaskFeatures)")
                             }
 

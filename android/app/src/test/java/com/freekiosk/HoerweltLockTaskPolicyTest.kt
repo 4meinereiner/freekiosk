@@ -35,6 +35,18 @@ class HoerweltLockTaskPolicyTest {
     }
 
     @Test
+    fun homeWorksWithoutNotificationsOrOverviewWhenOurLauncherIsResolved() {
+        val configured = DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS or
+            DevicePolicyManager.LOCK_TASK_FEATURE_KEYGUARD
+        val home = DevicePolicyManager.LOCK_TASK_FEATURE_HOME
+        val block = DevicePolicyManager.LOCK_TASK_FEATURE_BLOCK_ACTIVITY_START_IN_TASK
+        assertEquals(configured or home or block, HoerweltLockTaskPolicy.childFeatures(Build.VERSION_CODES.R, configured, true))
+        assertEquals(configured or home, HoerweltLockTaskPolicy.childFeatures(Build.VERSION_CODES.P, configured, true))
+        assertEquals(configured or block, HoerweltLockTaskPolicy.childFeatures(Build.VERSION_CODES.R, configured, false))
+        assertEquals(configured, HoerweltLockTaskPolicy.childFeatures(Build.VERSION_CODES.O, configured, true))
+    }
+
+    @Test
     fun avoidsUnsupportedFlagOnAndroid10() {
         val configured = DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS
         assertEquals(configured, HoerweltLockTaskPolicy.childFeatures(Build.VERSION_CODES.Q, configured))

@@ -1,5 +1,11 @@
 # Hörwelt – Projektstatus und Checkpoint
 
+## Home-Taste im Kinder-Kiosk · Android 84 (Kandidat)
+
+- Home im laufenden Lock Task unabhängig von der Benachrichtigungsfreigabe, wenn Android die Home-Aktion eindeutig zu Hörwelts MainActivity auflöst. Kein zusätzliches App-Paket, keine neue Recents-Freigabe, keine Änderung an PIN, Benachrichtigungseinstellungen, Budgets, MQTT oder HA. Bestehende Standard-Launcher-Einstellung bleibt erhalten; wenn nötig im PIN-Elternmodus aktivieren. Vor Lock-Task-Start wird die vorhandene Launcher-Policy angewandt. Direct Boot bleibt unverändert.
+- Native Policy-Tests für Home ohne Benachrichtigungen/Recents, unveränderte Flags ohne eigene Home-Auflösung und API-Grenzen ergänzt. CI und APK-Nachweis noch offen.
+- Samsung-Geräteabnahme: Standard-Launcher Hörwelt und Lock Task aktiv; Home aus Spiel/Voice sowohl mit erlaubten als auch gesperrten Benachrichtigungen, Hoch-/Querformat und drei Tasten/Gestennavigation prüfen. Home muss zum Kinderlauncher führen, nicht in Elternwelt oder OEM-Launcher; Zurück app-eigen, Recents/Settings und nicht freigegebene Apps weiterhin gesperrt. Budgets, Hintergrund-Audio und Wiederstart kontrollieren. Samsung Game Booster kann Navigationsleiste verstecken oder Berührungen sperren; getrennt prüfen. Lokale Signierung vor Geräteupdate wie bisher.
+
 ## Fensterwechsel und Diagnose · Android 83
 
 - Im laufenden Kiosk 3 s bei unbestätigter App, 1,5 s für mehrere Fenster. Der kürzere Termin bleibt bei wechselnden Gründen erhalten. Startfrist aus 82 bleibt bei 4 s ab Start mit mindestens 750 ms Beobachtung. Eindeutige Sperrgründe ohne zusätzliche Wartezeit. Unbestätigte Zeit wird nicht angerechnet.

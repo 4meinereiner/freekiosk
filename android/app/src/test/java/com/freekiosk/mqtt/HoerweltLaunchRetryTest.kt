@@ -23,13 +23,32 @@ class HoerweltLaunchRetryTest {
         retry.resetLaunch()
         assertNull(retry.blockReason(null, 200))
         assertNull(retry.blockReason(missing, 300))
-        assertEquals(missing, retry.blockReason(missing, 1050))
+        assertNull(retry.blockReason(missing, 3299))
+        assertEquals(missing, retry.blockReason(missing, 3300))
+        assertEquals(3000L, retry.uncertainMillis(3300))
+        retry.blockReason(null, 3400)
+        assertEquals(0L, retry.uncertainMillis(3400))
     }
 
     @Test fun multipleWindowsKeepShortTimeout() {
         retry.beginLaunch("app", 0)
         assertNull(retry.blockReason("multiple_windows", 100))
-        assertEquals("multiple_windows", retry.blockReason("multiple_windows", 850))
+        assertNull(retry.blockReason("multiple_windows", 1599))
+        assertEquals("multiple_windows", retry.blockReason("multiple_windows", 1600))
+    }
+
+    @Test fun changingWindowStateCannotRenewLaunchGrace() {
+        retry.beginLaunch("app", 0)
+        assertNull(retry.blockReason(missing, 100))
+        assertNull(retry.blockReason("multiple_windows", 500))
+        assertEquals(missing, retry.blockReason(missing, 1600))
+    }
+
+    @Test fun lateLaunchUncertaintyKeepsMinimumSamplingWindow() {
+        retry.beginLaunch("app", 0)
+        assertNull(retry.blockReason(missing, 3900))
+        assertNull(retry.blockReason(missing, 4649))
+        assertEquals(missing, retry.blockReason(missing, 4650))
     }
 
     @Test fun explicitBlocksAreImmediate() {

@@ -1,5 +1,11 @@
 # Hörwelt – Projektstatus und Checkpoint
 
+## Fensterwechsel und Diagnose · Android 83
+
+- Im laufenden Kiosk 3 s bei unbestätigter App, 1,5 s für mehrere Fenster. Der kürzere Termin bleibt bei wechselnden Gründen erhalten. Startfrist aus 82 bleibt bei 4 s ab Start mit mindestens 750 ms Beobachtung. Eindeutige Sperrgründe ohne zusätzliche Wartezeit. Unbestätigte Zeit wird nicht angerechnet.
+- Elternmodus → Diagnose zeigt bis zu 20 lokale Rückholversuche inklusive Uhrzeit, letzter bestätigter App, Grund, Quelle und ggf. Dauer der Unsicherheit. Die letzte App kann von der gerade startenden abweichen. Keine Änderung an PIN oder HA-Vertrag.
+- CI ausstehend. Samsung-Abnahme offen. Zuerst ein Gerät prüfen, auch bei Kaltstart, Laden, Displaywechsel, Budgetende und Rückkehr in den Kiosk. Ursache der sporadischen Rückkehr noch unbestätigt.
+
 ## App-Start · Android 82 (Kandidat)
 
 - Nach erfolgreichem Start über AppLauncherModule oder HA für freigegebene Apps im Kiosk bis 4 Sekunden ab Start bei unbestätigtem Vordergrund. Bestehende 750 ms Mindestfrist ab unklarem Fenster bleibt bestehen. Bestätigtes externes Paket beendet die Startfrist. Keine verlängerte Frist für Mehrfenster, fehlenden Dienst, Teams-Start oder eindeutige Sperrgründe.

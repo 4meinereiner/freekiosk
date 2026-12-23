@@ -19,8 +19,8 @@ class HoerweltForegroundRetryTest {
         val check = HoerweltForegroundRetry()
         assertNull(check.blockReason("foreground_unconfirmed", 1_000L))
         assertNull(check.blockReason("multiple_windows", 1_749L))
-        assertEquals("foreground_unconfirmed", check.blockReason("foreground_unconfirmed", 1_750L))
-        assertEquals("multiple_windows", check.blockReason("multiple_windows", 1_900L))
+        assertEquals("foreground_unconfirmed", check.blockReason("foreground_unconfirmed", 2_500L))
+        assertEquals("multiple_windows", check.blockReason("multiple_windows", 2_600L))
     }
 
     @Test fun confirmedSecurityAndBudgetBlocksAreImmediate() {

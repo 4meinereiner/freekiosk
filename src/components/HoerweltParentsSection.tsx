@@ -10,6 +10,7 @@ type Scope = TimeScope & {package: string; app: string; limit_minutes: number; u
 type Snapshot = {device: Scope & {limits_enabled: boolean}; screen: Scope; apps: Scope[];
   foreground: {package: string | null; source: string; reliable: boolean; interactive: boolean; locked: boolean;
     accessibility: boolean; usage_access: boolean; last_confirmed_app: string | null;
+    return_history?: {at: number; app: string | null; reason: string; source: string; duration: number}[];
     last_exit_reason: string | null; last_exit_source?: string | null;
     last_start_block_reason?: string | null; fallback_failed: string[]};
   day: string; permission: boolean; monitor_running: boolean; mqtt_connected: boolean; mqtt_topic: string;
@@ -102,6 +103,13 @@ export default function HoerweltParentsSection({view, isAuthorized, initialPacka
     <Text style={styles.text}>Display {data.foreground.interactive ? 'an' : 'aus'} · {data.foreground.locked ? 'gesperrt' : 'entsperrt'} · Accessibility {data.foreground.accessibility ? 'aktiv' : 'fehlt'} · Nutzungszugriff {data.foreground.usage_access ? 'aktiv' : 'fehlt'}</Text>
     <Text style={styles.text}>Letzte bestätigte App {data.foreground.last_confirmed_app ?? '–'} · Letzte Rückkehr {data.foreground.last_exit_reason ?? '–'}{data.foreground.last_exit_source ? ' (' + data.foreground.last_exit_source + ')' : ''}</Text>
     <Text style={styles.text}>Letzte Startablehnung {data.foreground.last_start_block_reason ?? '–'}</Text>
+    {!!data.foreground.return_history?.length && <Text style={[styles.text, {fontWeight: '700'}]}>Letzte Rückholversuche · zuletzt bestätigte App</Text>}
+    {data.foreground.return_history?.map((item, index) => (
+      <View key={String(item.at) + '-' + index} style={{paddingVertical: 6}}>
+        <Text style={styles.text}>{new Date(item.at).toLocaleString('de-DE')} · {item.app ?? 'unbekannt'}</Text>
+        <Text style={styles.text}>{item.reason === 'foreground_unconfirmed' ? 'App nicht erkannt' : item.reason === 'multiple_windows' ? 'Mehrere Fenster' : item.reason} · {item.source}{item.duration > 0 ? ' · ' + (item.duration / 1000).toFixed(1) + ' s' : ''}</Text>
+      </View>
+    ))}
     {data.foreground.fallback_failed.length > 0 && <Text style={styles.text}>Android-Sperre fehlgeschlagen für {data.foreground.fallback_failed.join(', ')}</Text>}
     <Text style={styles.text}>MQTT {data.mqtt_connected ? 'verbunden' : 'offline'} · {data.mqtt_topic || '–'} · Letzter Befehl {data.last_command || '–'}</Text>
     <Text style={styles.text}>Unbestätigte Wiedergabe heute {data.gap_seconds} s</Text>

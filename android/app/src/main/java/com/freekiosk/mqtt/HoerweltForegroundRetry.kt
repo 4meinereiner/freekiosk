@@ -4,6 +4,11 @@ package com.freekiosk.mqtt
 internal class HoerweltForegroundRetry {
     private var firstUncertainAt: Long? = null
 
+    private var deadline = Long.MAX_VALUE
+
+    fun uncertainMillis(now: Long): Long =
+        firstUncertainAt?.let { (now - it).coerceAtLeast(0L) } ?: 0L
+
     private var target: String? = null
     private var startedAt = 0L
 
@@ -26,10 +31,16 @@ internal class HoerweltForegroundRetry {
         if (reason != null && reason != "foreground_unconfirmed") resetLaunch()
         if (reason != "foreground_unconfirmed" && reason != "multiple_windows") {
             firstUncertainAt = null
+            deadline = Long.MAX_VALUE
             return reason
         }
         val since = firstUncertainAt ?: now.also { firstUncertainAt = it }
-        if (launching && reason == "foreground_unconfirmed") return null
-        return reason.takeIf { now - since >= 750L }
+        // A change in the type of uncertainty must never postpone an existing deadline.
+        if (reason == "multiple_windows") {
+            deadline = minOf(deadline, since + 1_500L)
+        } else if (deadline == Long.MAX_VALUE) {
+            deadline = if (launching) maxOf(startedAt + 4_000L, since + 750L) else since + 3_000L
+        }
+        return reason.takeIf { now >= deadline }
     }
 }

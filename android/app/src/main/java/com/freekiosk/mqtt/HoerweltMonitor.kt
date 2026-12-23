@@ -306,6 +306,26 @@ internal class HoerweltMonitor(
         "data:image/jpeg;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
     }.getOrNull()
 
+    private fun returnHistory(): JSONArray = runCatching {
+        JSONArray(prefs.getString("local_return_history", "[]") ?: "[]")
+    }.getOrElse { JSONArray() }
+
+    // Local parent diagnostics only. A logging failure must never interrupt enforcement.
+    private fun recordReturn(reason: String, source: String, now: Long) {
+        runCatching {
+            val previous = returnHistory()
+            val entry = JSONObject().put("at", System.currentTimeMillis())
+                .put("app", lastConfirmedPackage ?: JSONObject.NULL)
+                .put("reason", reason).put("source", source)
+                .put("duration", foregroundRetry.uncertainMillis(now))
+            val recent = JSONArray().put(entry)
+            for (i in 0 until minOf(previous.length(), 19)) {
+                previous.optJSONObject(i)?.let { recent.put(it) }
+            }
+            prefs.edit().putString("local_return_history", recent.toString()).apply()
+        }.onFailure { android.util.Log.w("HoerweltMonitor", "Return history unavailable") }
+    }
+
     fun localSnapshot(): JSONObject {
         val today = day()
         val active = foreground.read(includeUsageHint = true)
@@ -318,6 +338,7 @@ internal class HoerweltMonitor(
                 .put("accessibility", active.accessibility).put("usage_access", active.usageAccess)
                 .put("fallback_failed", JSONArray(observationGuard.failures.sorted()))
                 .put("last_confirmed_app", lastConfirmedPackage ?: JSONObject.NULL)
+                .put("return_history", returnHistory())
                 .put("last_exit_reason", lastExitReason ?: JSONObject.NULL)
                 .put("last_exit_source", lastExitSource ?: JSONObject.NULL)
                 .put("last_start_block_reason", lastStartBlockReason ?: JSONObject.NULL)
@@ -572,6 +593,7 @@ internal class HoerweltMonitor(
         lastExit = now
         lastExitReason = reason
         lastExitSource = active.source
+        recordReturn(reason, active.source, now)
         android.util.Log.w("HoerweltMonitor",
             "Returning to Hörwelt: reason=$reason source=${active.source} package=$pkg accessibility=${active.accessibility}")
         val shown = hoerweltBlockMessage(reason)

@@ -3,7 +3,7 @@
 ## App-Start · Android 82 (Kandidat)
 
 - Nach erfolgreichem Start über AppLauncherModule oder HA für freigegebene Apps im Kiosk bis 4 Sekunden ab Start bei unbestätigtem Vordergrund. Bestehende 750 ms Mindestfrist ab unklarem Fenster bleibt bestehen. Bestätigtes externes Paket beendet die Startfrist. Keine verlängerte Frist für Mehrfenster, fehlenden Dienst, Teams-Start oder eindeutige Sperrgründe.
-- Ursache am Samsung noch unbestätigt. Unbestätigte Zeit wird weiterhin nicht als bestätigte Bildschirmzeit gezählt. Testfälle für Frist, Wiederholung, Rückkehr zur Normalfrist und Sperren ergänzt. CI und Geräteabnahme offen. PIN, MQTT-Vertrag und HA unverändert.
+- Ursache am Samsung noch unbestätigt. Unbestätigte Zeit wird weiterhin nicht als bestätigte Bildschirmzeit gezählt. Testfälle für Frist, Wiederholung, Rückkehr zur Normalfrist und Sperren ergänzt. [CI erfolgreich](https://github.com/4meinereiner/freekiosk/actions/runs/51363097054) einschließlich Android-, JS-, MQTT-, HA-, Paket- und Sicherheitsprüfungen. [ARM64-ZIP](https://github.com/4meinereiner/freekiosk/actions/runs/51363097054/artifacts/17677400472), Build `9220db3bf2f42f666916ddf32198e6cf2891d208`, SHA-256 app-unsigned.apk `ca07b96737c55b24e8efa5dfd4b23941b421439835875e289590f2cde71dbd17`. Lokale Signierung und Samsung-Test mit Kaltstart, Wiederholung, App-Wechsel und aktiver Sperre offen. PIN, MQTT-Vertrag und HA unverändert.
 
 ## Android-PIN beim Neustart · Android 81 (Kandidat)
 

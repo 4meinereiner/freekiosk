@@ -4,7 +4,7 @@
 
 - Im laufenden Kiosk 3 s bei unbestätigter App, 1,5 s für mehrere Fenster. Der kürzere Termin bleibt bei wechselnden Gründen erhalten. Startfrist aus 82 bleibt bei 4 s ab Start mit mindestens 750 ms Beobachtung. Eindeutige Sperrgründe ohne zusätzliche Wartezeit. Unbestätigte Zeit wird nicht angerechnet.
 - Elternmodus → Diagnose zeigt bis zu 20 lokale Rückholversuche inklusive Uhrzeit, letzter bestätigter App, Grund, Quelle und ggf. Dauer der Unsicherheit. Die letzte App kann von der gerade startenden abweichen. Keine Änderung an PIN oder HA-Vertrag.
-- CI ausstehend. Samsung-Abnahme offen. Zuerst ein Gerät prüfen, auch bei Kaltstart, Laden, Displaywechsel, Budgetende und Rückkehr in den Kiosk. Ursache der sporadischen Rückkehr noch unbestätigt.
+- [CI erfolgreich](https://github.com/4meinereiner/freekiosk/actions/runs/51366730312) einschließlich Android-, JS-, MQTT-, HA-, Paket- und Sicherheitsprüfungen. [ARM64-ZIP](https://github.com/4meinereiner/freekiosk/actions/runs/51366730312/artifacts/17676124297), Build `4d753a9490e84926a985957e8c9663a99d4f1144`, SHA-256 app-unsigned.apk `5ff63c8ecf46a77b718b6715e7d0bf0e35cf1a8a8c68fd9a09316778f611b456`. Lokale Signierung offen. Samsung-Abnahme offen. Zuerst ein Gerät prüfen, auch bei Kaltstart, Laden, Displaywechsel, Budgetende und Rückkehr in den Kiosk. Ursache der sporadischen Rückkehr noch unbestätigt.
 
 ## App-Start · Android 82 (Kandidat)
 

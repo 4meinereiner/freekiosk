@@ -4,7 +4,8 @@
 
 - VersionCode 85, `2.0.0-hoerwelt.32-child-close`, Paket und vorhandene Daten unverändert. Kinderlauncher: Apps einzeln/alle schließen (Android Lock Task-Tasks, gezielte Medienpause/-stop, keine autorisierten Fremd-Prozess-Force-Stops). Home allein bleibt reine Navigation. Kind darf nicht in Android-Übersicht oder Einstellungen gelangen.
 - Aktive App anhand aktueller Fensterdaten; vollständig abgedeckte niedrigere inaktive Fenster lösen keinen falschen Mehrfensteralarm aus. Übrige Sicherheits-/Zeitregeln und Fristen aus 83 unverändert. Lokale Diagnose ergänzt um Startablehnungen und Fenster-Metadaten. Keine HA-/MQTT-Vertragsänderung.
-- Neue native Policy-Tests und JS-Kinderbedienungstest hinzugefügt. CI-Build und Testergebnis zum Commit-Zeitpunkt noch offen; lokale Umgebung ohne Android-SDK/Kotlin/Projektabhängigkeiten. Lokale Signierung und reale Samsung-Abnahme weiterhin ausstehend. [Befund und Prüfplan](docs/hoerwelt-kinderbedienung-85.md).
+- [Geschützter Push-Build erfolgreich](https://github.com/4meinereiner/freekiosk/actions/runs/51664086411) für `d6bf9103f0d20ff680c88f8ca3ae9e47e369abc1`. 124 JS-Tests in 17 Suiten, native Android-Release-Unit-Tests, 12 MQTT-Vertragstests, 4 Signaturworkflow-Tests, Paket-, Abhängigkeits- und isolierte HA-Konfigurationsprüfungen erfolgreich. [Unsigniertes ARM64-Paket](https://github.com/4meinereiner/freekiosk/actions/runs/51664086411/artifacts/17800381746) (bis 31.12.2026, 21:55 MEZ). SHA-256 `app-unsigned.apk`: `376b853b3874bc62a644df57018b2f9ece329b6e0d0de36008e824b8f8f06aeb`.
+- Lokale Signierung und reale Samsung-Abnahme weiterhin ausstehend; nach Rückholversuchen die neuen Fenster-Metadaten aus der Eltern-Diagnose sichern. [Befund und Prüfplan](docs/hoerwelt-kinderbedienung-85.md).
 
 ## Home-Taste im Kinder-Kiosk · Android 84 (Kandidat)
 

@@ -394,6 +394,7 @@ class AppLauncherModule(reactContext: ReactApplicationContext) : ReactContextBas
                 val pm = reactApplicationContext.packageManager
                 var launchedCount = 0
                 for (packageName in apps) {
+                    if (HoerweltChildClose.isHeld(packageName)) continue
                     if (com.freekiosk.mqtt.HoerweltMonitor.get(reactApplicationContext).launchError(packageName) != null) continue
                     try {
                         pm.getPackageInfo(packageName, 0)

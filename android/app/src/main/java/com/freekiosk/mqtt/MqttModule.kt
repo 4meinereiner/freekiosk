@@ -570,6 +570,15 @@ class MqttModule(private val reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
+    fun hoerweltCloseApps(pkg: String, promise: Promise) {
+        Handler(Looper.getMainLooper()).post {
+            try {
+                promise.resolve(mediaMonitor.closeChildApps(pkg, reactContext.currentActivity as? MainActivity).toString())
+            } catch (e: Exception) { promise.reject("CHILD_CLOSE_APPS", e) }
+        }
+    }
+
+    @ReactMethod
     fun hoerweltTeamsPilot(enable: Boolean, promise: Promise) {
         Handler(Looper.getMainLooper()).post {
             try {

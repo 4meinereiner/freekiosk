@@ -1,6 +1,6 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Alert, Animated, AppState, DeviceEventEmitter, Image, NativeModules, PanResponder, Pressable, ScrollView,
-  StyleSheet, Text, View, useWindowDimensions} from 'react-native';
+  StyleSheet, Text, ToastAndroid, View, useWindowDimensions} from 'react-native';
 import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import Icon from './Icon';
 import HoerweltArc from './HoerweltArc';
@@ -143,8 +143,30 @@ type Data = ReturnType<typeof useLauncherData>;
 export default function HoerweltLauncher({apps, focused = true, onLaunch, onParents}: Props) {
   const data = useLauncherData(apps, focused, true);
   const [quick, setQuick] = useState(false);
+  const [closeMenu, setCloseMenu] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const closingRef = useRef(false);
   const [sending, setSending] = useState(false);
-  useEffect(() => {if (!focused || !data.screenAwake) setQuick(false);}, [focused, data.screenAwake]);
+  useEffect(() => {
+    if (!focused || !data.screenAwake) {setQuick(false); setCloseMenu(false);}
+  }, [focused, data.screenAwake]);
+  const closeApps = async (pkg: string) => {
+    if (closingRef.current || !focused || !data.screenAwake) return;
+    closingRef.current = true;
+    setClosing(true);
+    try {
+      const result = JSON.parse(await NativeModules.MqttModule.hoerweltCloseApps(pkg));
+      if (result.executed) {
+        setCloseMenu(false);
+        ToastAndroid.show(pkg ? 'App wird geschlossen' : 'Apps werden geschlossen', ToastAndroid.SHORT);
+      } else {
+        Alert.alert('Apps schließen', result.error === 'media_stop_unconfirmed'
+          ? 'Android konnte die Wiedergabe nicht sicher anhalten. Falls du noch etwas hörst, sag deinen Eltern Bescheid.'
+          : 'Nicht alle Apps konnten geschlossen werden. Bitte versuche es noch einmal.');
+      }
+    } catch {Alert.alert('Apps schließen', 'Das Schließen ist gerade nicht verfügbar.');}
+    finally {closingRef.current = false; setClosing(false);}
+  };
   const launch = (pkg: string) => {
     const scope = data.state?.apps.find(app => app.package === pkg);
     const status = timeStatus(scope);
@@ -167,12 +189,41 @@ export default function HoerweltLauncher({apps, focused = true, onLaunch, onPare
   return <SafeAreaProvider style={styles.root}>
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.root} importantForAccessibility={quick ? 'no-hide-descendants' : 'auto'}>
-        <LauncherView data={data} design={data.design} onLaunch={launch} onParents={onParents} onQuick={() => setQuick(true)}
-          onTransport={transport} sending={sending}/>
+        {closeMenu ? <CloseAppsView data={data} busy={closing} onBack={() => setCloseMenu(false)} onClose={closeApps}/>
+          : <LauncherView data={data} design={data.design} onLaunch={launch} onParents={onParents} onQuick={() => setQuick(true)}
+              onTransport={transport} sending={sending} onCloseApps={() => setCloseMenu(true)}/>}
+
       </View>
       {quick && focused && data.screenAwake && <HoerweltQuickMenu colors={resolveDesign(data.design).colors} wifiChange={data.setWifi} battery={data.info?.battery?.level} onClose={() => setQuick(false)}/>}
     </SafeAreaView>
   </SafeAreaProvider>;
+}
+
+function CloseAppsView({data, busy, onBack, onClose}: {
+  data: Data; busy: boolean; onBack: () => void; onClose: (pkg: string) => void;
+}) {
+  const {colors} = resolveDesign(data.design);
+  const labels = new Map(data.state?.apps.map(app => [app.package, app.app]));
+  return <View style={[styles.root, styles.closePanel, {backgroundColor: colors.background}]}>
+    <Pressable onPress={onBack} disabled={busy} style={styles.closeRow} accessibilityRole="button" accessibilityLabel="Zurück">
+      <Text style={{color: colors.text, fontSize: 16}}>‹ Zurück</Text>
+    </Pressable>
+    <Pressable onPress={() => onClose('')} disabled={busy} accessibilityRole="button"
+      accessibilityLabel="Alle Apps schließen" style={[styles.closeRow, {backgroundColor: colors.accent}]}>
+      <Text style={{color: colors.background, fontSize: 17, fontWeight: '700'}}>{busy ? 'Bitte warten …' : 'Alle Apps schließen'}</Text>
+    </Pressable>
+    <ScrollView style={styles.root}>
+      {data.visible.map(app => {
+        const label = app.packageName === TEAMS_PACKAGE ? 'Telefon' : labels.get(app.packageName) || app.displayName || app.packageName;
+        return <Pressable key={app.packageName} onPress={() => onClose(app.packageName)} disabled={busy}
+          accessibilityRole="button" accessibilityLabel={label + ' schließen'}
+          style={[styles.closeRow, {backgroundColor: colors.card, flexDirection: 'row', justifyContent: 'space-between'}]}>
+          <Text style={{color: colors.text, flex: 1, fontSize: 16}}>{label}</Text>
+          <Text style={{color: colors.text, fontSize: 14}}>Schließen</Text>
+        </Pressable>;
+      })}
+    </ScrollView>
+  </View>;
 }
 
 function AppPicture({uri, label, size, colors, muted}: {uri?: string | null; label: string; size: number; colors: Palette; muted?: boolean}) {
@@ -225,9 +276,9 @@ export function BudgetRing({scope, label, ink, colors, size}: {scope?: TimeScope
   </View>;
 }
 
-export function LauncherView({data, design, onLaunch, onParents, onQuick, onTransport, sending = false}: {
+export function LauncherView({data, design, onLaunch, onParents, onQuick, onTransport, sending = false, onCloseApps}: {
   data: Data; design: LauncherSettings; onLaunch?: Actions['onLaunch']; onParents?: () => void;
-  onQuick?: () => void; onTransport?: (player: Player) => void; sending?: boolean;
+  onQuick?: () => void; onTransport?: (player: Player) => void; sending?: boolean; onCloseApps?: () => void;
 }) {
   const window = useWindowDimensions();
   const [dimensions, setDimensions] = useState({width: 0, height: 0});
@@ -249,7 +300,7 @@ export function LauncherView({data, design, onLaunch, onParents, onQuick, onTran
   const playing = new Set(state?.playing_packages);
   const compact = width < 325 || window.fontScale >= 1.25;
   const metrics = gridMetrics(width, height, window.fontScale, design.layout.columns,
-    (headerHeight || (player ? 204 : 106)) + 116 + Math.max(0, appearance.icon - 52) * 3);
+    (headerHeight || (player ? 204 : 106)) + 116 + (onCloseApps ? 48 : 0) + Math.max(0, appearance.icon - 52) * 3);
   const pages = appPages(visible, design.layout, metrics.capacity);
   const selected = Math.min(page, pages.length - 1);
   const current = pages[selected];
@@ -400,6 +451,10 @@ export function LauncherView({data, design, onLaunch, onParents, onQuick, onTran
       <Pressable style={styles.navArrow} onPress={() => setPage(selected + 1)} disabled={selected + 1 >= pages.length}
         accessibilityRole="button" accessibilityLabel="Nächste Seite"><Text style={{color: colors.muted}}>›</Text></Pressable>
     </View>}
+    {onCloseApps && <Pressable onPress={onCloseApps} accessibilityRole="button" accessibilityLabel="Apps schließen"
+      style={styles.closeShortcut}>
+      <Text style={{color: colors.text, fontSize: 14, fontWeight: '700'}}>Apps schließen</Text>
+    </Pressable>}
   </View>;
 }
 
@@ -407,6 +462,9 @@ const textShadow = {textShadowColor: '#031321', textShadowOffset: {width: 0, hei
 const styles = StyleSheet.create({
   root: {flex: 1},
   safeArea: {flex: 1, backgroundColor: '#102C41'},
+  closeShortcut: {minHeight: 48, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: 20},
+  closePanel: {padding: 16, gap: 8},
+  closeRow: {minHeight: 52, borderRadius: 12, justifyContent: 'center', padding: 12, marginBottom: 8, alignItems: 'center', gap: 8},
   chrome: {marginHorizontal: 10, paddingVertical: 2, minHeight: 55, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'},
   compactChrome: {flexWrap: 'wrap'},
   shortcut: {minHeight: 48, minWidth: 48, justifyContent: 'center', alignItems: 'center', flexDirection: 'row', gap: 3},

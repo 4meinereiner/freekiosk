@@ -9,6 +9,7 @@ import android.content.Context
 import android.os.Build
 import android.os.PowerManager
 import android.os.Process
+import android.graphics.Rect
 import android.view.accessibility.AccessibilityWindowInfo
 import com.freekiosk.FreeKioskAccessibilityService
 
@@ -17,7 +18,8 @@ internal class HoerweltForeground(private val context: Context) {
     data class Observation(
         val interactive: Boolean, val locked: Boolean, val kiosk: Boolean,
         val packageName: String?, val source: String, val reliable: Boolean,
-        val accessibility: Boolean, val usageAccess: Boolean
+        val accessibility: Boolean, val usageAccess: Boolean,
+        val candidatePackage: String? = null, val windowDetails: List<String> = emptyList()
     )
 
     fun read(includeUsageHint: Boolean = false): Observation {
@@ -29,30 +31,45 @@ internal class HoerweltForeground(private val context: Context) {
         @Suppress("DEPRECATION")
         val usage = ops?.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(),
             context.packageName) == AppOpsManager.MODE_ALLOWED
-        fun result(pkg: String?, source: String, confirmed: Boolean = false) =
-            Observation(interactive, locked, kiosk, pkg, source, confirmed, service != null, usage)
+        fun result(pkg: String?, source: String, confirmed: Boolean = false,
+                   candidate: String? = pkg, details: List<String> = emptyList()) =
+            Observation(interactive, locked, kiosk, pkg, source, confirmed, service != null, usage, candidate, details)
         if (!interactive || locked) return result(null, if (locked) "locked" else "screen_off")
         if (!kiosk) return result(null, "parent_or_unlocked_kiosk")
         if (service == null) return result(null, "accessibility_unavailable")
         val windows = runCatching { service.windows }.getOrNull()
         if (!windows.isNullOrEmpty()) {
             val active = windows.firstOrNull { it.isActive } ?: windows.firstOrNull { it.isFocused }
+            val live = runCatching { service.rootInActiveWindow?.let { root ->
+                root.windowId to root.packageName?.toString()?.takeIf { it.isNotBlank() }
+            } }.getOrNull()
+            val liveId = live?.first
+            val livePackage = live?.second
+            val primary = active ?: windows.singleOrNull { it.id == liveId }
+            val apps = windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.map { window ->
+                val fromWindow = runCatching { window.root?.packageName?.toString() }.getOrNull()
+                    ?.takeIf { it.isNotBlank() }
+                val fromLive = livePackage.takeIf { liveId == window.id }
+                val pkg = if (fromWindow != null && fromLive != null && fromWindow != fromLive) null
+                    else fromWindow ?: fromLive
+                val bounds = Rect().also { window.getBoundsInScreen(it) }
+                HoerweltWindowPolicy.Window(window.id, window.layer, pkg, window.isActive, window.isFocused,
+                    HoerweltWindowPolicy.Bounds(bounds.left, bounds.top, bounds.right, bounds.bottom))
+            }
+            val candidate = apps.singleOrNull { it.id == primary?.id }?.pkg
+            // No titles, view texts, URLs or content; local metadata only.
+            val details = windows.take(12).map { window ->
+                val app = apps.firstOrNull { it.id == window.id }
+                "${app?.pkg ?: "?"} id=${window.id} type=${window.type} layer=${window.layer}" +
+                    " active=${window.isActive} focus=${window.isFocused} bounds=${app?.bounds ?: "-"}"
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
                 windows.any { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isInPictureInPictureMode })
-                return result(null, "picture_in_picture")
+                return result(null, "picture_in_picture", candidate = candidate, details = details)
             if (active != null && active.type != AccessibilityWindowInfo.TYPE_APPLICATION)
-                return result(null, "system_window", true)
-            val packages = windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.mapNotNull { window ->
-                runCatching { window.root?.packageName?.toString() }.getOrNull()
-                    ?.takeIf { it.isNotBlank() }?.let { window.id to it }
-            }.toMap()
-            val pkg = active?.let { window ->
-                packages[window.id] ?: runCatching {
-                    service.rootInActiveWindow?.takeIf { it.windowId == window.id }?.packageName?.toString()
-                }.getOrNull()?.takeIf { it.isNotBlank() }
-            }
-            if ((packages.values + listOfNotNull(pkg)).toSet().size > 1) return result(null, "multiple_windows")
-            if (pkg != null) return result(pkg, "accessibility_window", true)
+                return result(null, "system_window", true, candidate, details)
+            val checked = HoerweltWindowPolicy.classify(apps, primary?.id)
+            return result(checked.pkg, checked.source, checked.reliable, candidate, details)
         }
         val hint = if (usage && includeUsageHint) usageHint() else null
         val source = when {

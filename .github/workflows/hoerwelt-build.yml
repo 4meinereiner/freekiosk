@@ -142,7 +142,7 @@ jobs:
           cp "$RUNNER_TEMP/android-evidence/maven-osv.json" candidate/maven-osv.json
           bt="$ANDROID_HOME/build-tools/36.0.0"
           "$bt/aapt2" dump badging candidate/app-unsigned.apk > candidate/badging.txt
-          grep -F "package: name='com.freekiosk.hoerwelt.v03' versionCode='84' versionName='2.0.0-hoerwelt.31-home'" candidate/badging.txt
+          grep -F "package: name='com.freekiosk.hoerwelt.v03' versionCode='85' versionName='2.0.0-hoerwelt.32-child-close'" candidate/badging.txt
           apkanalyzer manifest print candidate/app-unsigned.apk > candidate/manifest.xml
           for component in MainActivity DeviceAdminReceiver BootReceiver ProvisioningModeActivity PolicyComplianceActivity FreeKioskAccessibilityService HoerweltMediaListener; do
             grep -F "com.freekiosk.$component" candidate/manifest.xml >/dev/null

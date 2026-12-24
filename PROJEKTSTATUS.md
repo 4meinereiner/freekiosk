@@ -1,5 +1,11 @@
 # Hörwelt – Projektstatus und Checkpoint
 
+## Apps schließen und Fenstererkennung · Android 85 (Kandidat)
+
+- VersionCode 85, `2.0.0-hoerwelt.32-child-close`, Paket und vorhandene Daten unverändert. Kinderlauncher: Apps einzeln/alle schließen (Android Lock Task-Tasks, gezielte Medienpause/-stop, keine autorisierten Fremd-Prozess-Force-Stops). Home allein bleibt reine Navigation. Kind darf nicht in Android-Übersicht oder Einstellungen gelangen.
+- Aktive App anhand aktueller Fensterdaten; vollständig abgedeckte niedrigere inaktive Fenster lösen keinen falschen Mehrfensteralarm aus. Übrige Sicherheits-/Zeitregeln und Fristen aus 83 unverändert. Lokale Diagnose ergänzt um Startablehnungen und Fenster-Metadaten. Keine HA-/MQTT-Vertragsänderung.
+- Neue native Policy-Tests und JS-Kinderbedienungstest hinzugefügt. CI-Build und Testergebnis zum Commit-Zeitpunkt noch offen; lokale Umgebung ohne Android-SDK/Kotlin/Projektabhängigkeiten. Lokale Signierung und reale Samsung-Abnahme weiterhin ausstehend. [Befund und Prüfplan](docs/hoerwelt-kinderbedienung-85.md).
+
 ## Home-Taste im Kinder-Kiosk · Android 84 (Kandidat)
 
 - Home im laufenden Lock Task unabhängig von der Benachrichtigungsfreigabe, wenn Android die Home-Aktion eindeutig zu Hörwelts MainActivity auflöst. Kein zusätzliches App-Paket, keine neue Recents-Freigabe, keine Änderung an PIN, Benachrichtigungseinstellungen, Budgets, MQTT oder HA. Bestehende Standard-Launcher-Einstellung bleibt erhalten; wenn nötig im PIN-Elternmodus aktivieren. Vor Lock-Task-Start wird die vorhandene Launcher-Policy angewandt. Direct Boot bleibt unverändert.

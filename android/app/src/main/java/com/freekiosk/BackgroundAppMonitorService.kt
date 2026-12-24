@@ -114,6 +114,7 @@ class BackgroundAppMonitorService : Service() {
 
         val now = System.currentTimeMillis()
         for (packageName in keepAlivePackages) {
+            if (HoerweltChildClose.isHeld(packageName)) continue
             if (!isAppProcessRunning(packageName)) {
                 // Check cooldown to avoid relaunch storms
                 val lastRelaunch = relaunchTimestamps[packageName] ?: 0L
@@ -223,6 +224,7 @@ class BackgroundAppMonitorService : Service() {
      * short (300ms) to reduce the visible flash.
      */
     private fun relaunchApp(packageName: String) {
+        if (HoerweltChildClose.isHeld(packageName)) return
         if (com.freekiosk.mqtt.HoerweltMonitor.get(this).launchError(packageName) != null) return
         try {
             val pm = packageManager

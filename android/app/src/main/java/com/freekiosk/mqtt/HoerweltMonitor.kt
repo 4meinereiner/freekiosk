@@ -15,6 +15,8 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import com.freekiosk.HoerweltMediaControl
+import com.freekiosk.HoerweltChildClose
+import com.freekiosk.HoerweltLockTaskPolicy
 import com.freekiosk.HoerweltTeams
 import com.freekiosk.HoerweltMediaListener
 import com.freekiosk.MainActivity
@@ -65,6 +67,7 @@ internal class HoerweltMonitor(
     private var lastExitSource: String? = null
     private var lastStartBlockReason: String? = null
     private var lastConfirmedPackage: String? = null
+    private var lastRequestedPackage: String? = null
     private var lastPublished = -5_000L
     private var observation = foreground.read()
     private var permissionAvailable = false
@@ -162,7 +165,7 @@ internal class HoerweltMonitor(
         return rules.decision(HoerweltAudio.NETWORK_SCOPE, day()).reasons.firstOrNull()
     }
 
-    fun mayResume(pkg: String): Boolean = launchError(pkg) == null && pkg in remoteApps.allowedPackages()
+    fun mayResume(pkg: String): Boolean = !HoerweltChildClose.isHeld(pkg) && launchError(pkg) == null && pkg in remoteApps.allowedPackages()
 
     private fun decision(pkg: String, today: String, mediaAccess: Boolean = permissionAvailable): TimeDecision {
         val base = rules.decision(pkg, today)
@@ -211,8 +214,10 @@ internal class HoerweltMonitor(
     }
 
     fun recordApprovedLaunch(pkg: String) {
+        HoerweltChildClose.opened(pkg)
         val started = SystemClock.elapsedRealtime()
         handler.post {
+            lastRequestedPackage = pkg
             foregroundRetry.resetLaunch()
             if (running && pkg != HoerweltTeams.PACKAGE && isRestrictedKiosk(context) &&
                 pkg in remoteApps.allowedPackages() && launchError(pkg) == null) {
@@ -225,6 +230,9 @@ internal class HoerweltMonitor(
     fun recordStartBlock(pkg: String, reason: String) {
         lastStartBlockReason = reason
         android.util.Log.w("HoerweltMonitor", "Start denied: package=$pkg reason=$reason")
+        runCatching {
+            recordReturn(reason, foreground.read(), SystemClock.elapsedRealtime(), "start_block", pkg)
+        }
     }
 
     private fun scopeState(scope: String?, today: String, installed: Boolean = true,
@@ -311,13 +319,17 @@ internal class HoerweltMonitor(
     }.getOrElse { JSONArray() }
 
     // Local parent diagnostics only. A logging failure must never interrupt enforcement.
-    private fun recordReturn(reason: String, source: String, now: Long) {
+    private fun recordReturn(reason: String, active: HoerweltForeground.Observation, now: Long,
+                             kind: String = "return", requested: String? = lastRequestedPackage) {
         runCatching {
             val previous = returnHistory()
             val entry = JSONObject().put("at", System.currentTimeMillis())
                 .put("app", lastConfirmedPackage ?: JSONObject.NULL)
-                .put("reason", reason).put("source", source)
-                .put("duration", foregroundRetry.uncertainMillis(now))
+                .put("reason", reason).put("source", active.source).put("kind", kind)
+                .put("observed_app", active.candidatePackage ?: JSONObject.NULL)
+                .put("requested_app", requested ?: JSONObject.NULL)
+                .put("windows", JSONArray(active.windowDetails))
+                .put("duration", if (kind == "return") foregroundRetry.uncertainMillis(now) else 0L)
             val recent = JSONArray().put(entry)
             for (i in 0 until minOf(previous.length(), 19)) {
                 previous.optJSONObject(i)?.let { recent.put(it) }
@@ -338,6 +350,9 @@ internal class HoerweltMonitor(
                 .put("accessibility", active.accessibility).put("usage_access", active.usageAccess)
                 .put("fallback_failed", JSONArray(observationGuard.failures.sorted()))
                 .put("last_confirmed_app", lastConfirmedPackage ?: JSONObject.NULL)
+                .put("observed_app", active.candidatePackage ?: JSONObject.NULL)
+                .put("requested_app", lastRequestedPackage ?: JSONObject.NULL)
+                .put("windows", JSONArray(active.windowDetails))
                 .put("return_history", returnHistory())
                 .put("last_exit_reason", lastExitReason ?: JSONObject.NULL)
                 .put("last_exit_source", lastExitSource ?: JSONObject.NULL)
@@ -383,8 +398,61 @@ internal class HoerweltMonitor(
             launchError(pkg)?.let { return commandError(params, "playback_blocked", pkg).put("reason", it) }
         }
         // Scope validation and dispatch both use the same normalized package and session.
-        return HoerweltMediaControl.targeted(context, params, session)
+        return HoerweltMediaControl.targeted(context, params, session).also {
+            if (action == "play" && it.optBoolean("executed")) HoerweltChildClose.opened(pkg)
+        }
     }
+
+    /** Local child action only: no MQTT command or parent policy mutation. */
+    fun closeChildApps(requested: String, activity: MainActivity?): JSONObject {
+        fun failed(reason: String) = JSONObject().put("executed", false).put("error", reason)
+        if (activity?.hasWindowFocus() != true || !MainActivity.kioskScreenActive ||
+            !isRestrictedKiosk(context) ||
+            context.getSystemService(android.os.PowerManager::class.java)?.isInteractive != true ||
+            context.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked != false)
+            return failed("child_launcher_required")
+        val owner = context.getSystemService(android.app.admin.DevicePolicyManager::class.java)
+            ?: return failed("device_owner_required")
+        if (!owner.isDeviceOwnerApp(context.packageName) || !owner.isLockTaskPermitted(context.packageName))
+            return failed("device_owner_required")
+        val allowed = remoteApps.readAllowedPackages() ?: return failed("app_list_unavailable")
+        val protectedPackages = HoerweltLockTaskPolicy.systemSettingsPackages(context) + context.packageName + "android"
+        val targets = HoerweltChildClose.targets(allowed.filter(remoteApps::installed).toSet(), requested, protectedPackages)
+            .filterTo(mutableSetOf()) { pkg ->
+                // Never remove a package sharing Hörwelt's own UID.
+                runCatching { context.packageManager.getApplicationInfo(pkg, 0).uid != context.applicationInfo.uid }
+                    .getOrDefault(false)
+            }
+        if (requested.isNotEmpty() && requested !in targets) return failed("app_not_allowed")
+        if (targets.isEmpty()) return JSONObject().put("executed", true).put("confirmed", false)
+        val mediaTargets = targets - HoerweltTeams.PACKAGE
+        HoerweltChildClose.hold(mediaTargets)
+        val sessions = runCatching { HoerweltMediaControl.sessions(context) }.getOrNull()
+        var mediaOk = sessions != null || mediaTargets.isEmpty()
+        for (controller in sessions.orEmpty().filter { it.packageName in mediaTargets }) {
+            if (!stopForChild(controller)) mediaOk = false
+        }
+        // Teams is separately supervised: closing it must revoke, never restore its pilot grant.
+        val teamsOk = HoerweltTeams.PACKAGE !in targets || HoerweltTeams.closeWindow(context)
+        val tasksOk = runCatching { HoerweltChildClose.finishTasks(context, owner, mediaTargets) }.getOrDefault(false)
+        requestRefresh()
+        return JSONObject().put("executed", tasksOk && teamsOk && mediaOk).put("confirmed", false)
+            .put("error", if (!tasksOk || !teamsOk) "task_close_failed"
+                else if (!mediaOk) "media_stop_unconfirmed" else JSONObject.NULL)
+    }
+
+    // Pause first to preserve listening position; stop is the fallback. No global media key.
+    private fun stopForChild(controller: MediaController): Boolean = runCatching {
+        val state = controller.playbackState ?: return@runCatching false
+        if (state.state in setOf(PlaybackState.STATE_PAUSED, PlaybackState.STATE_STOPPED, PlaybackState.STATE_NONE))
+            return@runCatching true
+        when {
+            state.actions and PlaybackState.ACTION_PAUSE != 0L -> controller.transportControls.pause()
+            state.actions and PlaybackState.ACTION_STOP != 0L -> controller.transportControls.stop()
+            else -> return@runCatching false
+        }
+        true
+    }.getOrDefault(false)
 
     private fun selectGlobal(sessions: List<MediaController>): MediaController? {
         val playing = sessions.indices.filter { sessions[it].playbackState?.state == PlaybackState.STATE_PLAYING }
@@ -593,7 +661,7 @@ internal class HoerweltMonitor(
         lastExit = now
         lastExitReason = reason
         lastExitSource = active.source
-        recordReturn(reason, active.source, now)
+        recordReturn(reason, active, now)
         android.util.Log.w("HoerweltMonitor",
             "Returning to Hörwelt: reason=$reason source=${active.source} package=$pkg accessibility=${active.accessibility}")
         val shown = hoerweltBlockMessage(reason)
@@ -734,6 +802,13 @@ internal class HoerweltMonitor(
             val matching = byApp[pkg].orEmpty()
             val active = matching.filter { it.playbackState?.state == PlaybackState.STATE_PLAYING }
             val result = decision(pkg, today)
+            // Closed apps may keep an Android service alive; do not let their media restart
+            // until a deliberate local/HA launch or Play. This does not change any time rule.
+            if (observation.kiosk && HoerweltChildClose.isHeld(pkg) && active.isNotEmpty() &&
+                time.elapsed - (lastPause[pkg] ?: -5_000L) >= 2_000L) {
+                lastPause[pkg] = time.elapsed
+                for (controller in active) stopForChild(controller)
+            }
             if (pkg in hearing) {
                 if (result.blocked) blockedHearing = true else {
                     allowedHearing = true

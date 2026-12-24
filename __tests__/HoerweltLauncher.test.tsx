@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactTestRenderer, {act} from 'react-test-renderer';
-import {Alert, NativeModules} from 'react-native';
+import {Alert, NativeModules, ToastAndroid} from 'react-native';
 import HoerweltLauncher, {LauncherView} from '../src/components/HoerweltLauncher';
 import {DEFAULT_DESIGN} from '../src/hoerwelt/launcherModel';
 import {createManagedApp} from '../src/types/managedApps';
@@ -118,4 +118,36 @@ test('Teams appears as a phone tile and cannot launch without parent supervision
     expect(launch).not.toHaveBeenCalled();
     expect(notice).toHaveBeenCalledWith('Diese App ist gerade nicht verfügbar', 'Telefon nur mit Elternfreigabe');
   } finally { if (view) await act(async () => view.unmount()); notice.mockRestore(); }
+});
+
+test('child can close one app or all from the launcher without opening parents', async () => {
+  const pkg = 'de.ph1b.audiobook';
+  const parents = jest.fn();
+  const launch = jest.fn();
+  const close = jest.fn().mockResolvedValue(JSON.stringify({executed: true, confirmed: false}));
+  const toast = jest.spyOn(ToastAndroid, 'show').mockImplementation(() => {});
+  NativeModules.MqttModule = {
+    hoerweltLauncherState: jest.fn().mockResolvedValue(JSON.stringify({
+      apps: [{package: pkg, app: 'Voice', combined_remaining_seconds: 300}],
+    })),
+    hoerweltCloseApps: close,
+  };
+  let view!: ReactTestRenderer.ReactTestRenderer;
+  try {
+    await act(async () => {view = ReactTestRenderer.create(<HoerweltLauncher
+      apps={[createManagedApp(pkg, 'Voice')]} onLaunch={launch} onParents={parents}/>);});
+    const press = async (label: string) => {
+      const node = view.root.findAllByProps({accessibilityLabel: label}).find(n => typeof n.props.onPress === 'function');
+      expect(node).toBeDefined();
+      await act(async () => node?.props.onPress());
+    };
+    await press('Apps schließen');
+    await press('Voice schließen');
+    expect(close).toHaveBeenLastCalledWith(pkg);
+    await press('Apps schließen');
+    await press('Alle Apps schließen');
+    expect(close).toHaveBeenLastCalledWith('');
+    expect(parents).not.toHaveBeenCalled();
+    expect(launch).not.toHaveBeenCalled();
+  } finally {if (view) await act(async () => view.unmount()); toast.mockRestore();}
 });

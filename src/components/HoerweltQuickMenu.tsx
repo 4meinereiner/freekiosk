@@ -10,8 +10,8 @@ type Level = 'brightness' | 'volume';
 type Values = Record<Level, number | null>;
 const empty: Values = {brightness: null, volume: null};
 
-export default function HoerweltQuickMenu({onClose, colors, wifiChange, battery}: {
-  onClose: () => void; colors: Palette; wifiChange: (value: WifiInfo | null) => void; battery?: number;
+export default function HoerweltQuickMenu({onClose, colors, wifiChange, battery, onBluetooth}: {
+  onClose: () => void; colors: Palette; wifiChange: (value: WifiInfo | null) => void; battery?: number; onBluetooth?: () => void;
 }) {
   const [values, setValues] = useState(empty);
   const [draft, setDraft] = useState<Partial<Record<Level, number>>>({});
@@ -88,6 +88,13 @@ export default function HoerweltQuickMenu({onClose, colors, wifiChange, battery}
           <Switch accessibilityLabel="WLAN ein oder aus" value={wifi?.isEnabled === true}
             disabled={switching || typeof wifi?.isEnabled !== 'boolean'} onValueChange={setWifiEnabled}/>
         </View>
+        {!!onBluetooth && <Pressable onPress={onBluetooth} accessibilityRole="button" accessibilityLabel="Bluetooth Kopfhörer" style={styles.row}>
+          <View style={styles.readout}>
+            <Icon name="headphones" size={23} color={colors.text}/>
+            <Text style={[styles.controlLabel, {color: colors.text}]}>Kopfhörer & Lautsprecher</Text>
+          </View>
+          <Icon name="chevron-right" size={22} color={colors.accent}/>
+        </Pressable>}
         {([['brightness', 'Helligkeit', 'brightness-6'], ['volume', 'Medienlautstärke', 'volume-high']] as const).map(([key, label, icon]) => {
           const value = draft[key] ?? values[key];
           return <View key={key}>
@@ -126,3 +133,4 @@ const styles = StyleSheet.create({
   heading: {fontWeight: '700', fontSize: 20},
   close: {minHeight: 48, justifyContent: 'center', alignSelf: 'flex-end', paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 8},
 });
+

@@ -6,6 +6,7 @@ import Icon from './Icon';
 import HoerweltArc from './HoerweltArc';
 import HoerweltWifiStatus from './HoerweltWifiStatus';
 import HoerweltQuickMenu from './HoerweltQuickMenu';
+import HoerweltBluetoothAudio from './HoerweltBluetoothAudio';
 import AppLauncherModule from '../utils/AppLauncherModule';
 import {TEAMS_PACKAGE, type ManagedApp} from '../types/managedApps';
 import {appPages, budgetDial, DEFAULT_DESIGN, elapsedLabel, gridMetrics, mediaProgress, opacity,
@@ -142,7 +143,7 @@ export function useLauncherData(apps: ManagedApp[], focused: boolean, readDesign
 type Data = ReturnType<typeof useLauncherData>;
 export default function HoerweltLauncher({apps, focused = true, onLaunch, onParents}: Props) {
   const data = useLauncherData(apps, focused, true);
-  const [quick, setQuick] = useState(false);
+  const [quick, setQuick] = useState<false | 'quick' | 'bluetooth'>(false);
   const [closeMenu, setCloseMenu] = useState(false);
   const [closing, setClosing] = useState(false);
   const closingRef = useRef(false);
@@ -190,11 +191,12 @@ export default function HoerweltLauncher({apps, focused = true, onLaunch, onPare
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.root} importantForAccessibility={quick ? 'no-hide-descendants' : 'auto'}>
         {closeMenu ? <CloseAppsView data={data} busy={closing} onBack={() => setCloseMenu(false)} onClose={closeApps}/>
-          : <LauncherView data={data} design={data.design} onLaunch={launch} onParents={onParents} onQuick={() => setQuick(true)}
+          : <LauncherView data={data} design={data.design} onLaunch={launch} onParents={onParents} onQuick={() => setQuick('quick')} onBluetooth={() => setQuick('bluetooth')}
               onTransport={transport} sending={sending} onCloseApps={() => setCloseMenu(true)}/>}
 
       </View>
-      {quick && focused && data.screenAwake && <HoerweltQuickMenu colors={resolveDesign(data.design).colors} wifiChange={data.setWifi} battery={data.info?.battery?.level} onClose={() => setQuick(false)}/>}
+      {quick === 'quick' && focused && data.screenAwake && <HoerweltQuickMenu colors={resolveDesign(data.design).colors} wifiChange={data.setWifi} battery={data.info?.battery?.level} onBluetooth={() => setQuick('bluetooth')} onClose={() => setQuick(false)}/>}
+      {quick === 'bluetooth' && focused && data.screenAwake && <HoerweltBluetoothAudio colors={resolveDesign(data.design).colors} onClose={() => setQuick(false)}/>}
     </SafeAreaView>
   </SafeAreaProvider>;
 }
@@ -276,9 +278,9 @@ export function BudgetRing({scope, label, ink, colors, size}: {scope?: TimeScope
   </View>;
 }
 
-export function LauncherView({data, design, onLaunch, onParents, onQuick, onTransport, sending = false, onCloseApps}: {
+export function LauncherView({data, design, onLaunch, onParents, onQuick, onBluetooth, onTransport, sending = false, onCloseApps}: {
   data: Data; design: LauncherSettings; onLaunch?: Actions['onLaunch']; onParents?: () => void;
-  onQuick?: () => void; onTransport?: (player: Player) => void; sending?: boolean; onCloseApps?: () => void;
+  onQuick?: () => void; onBluetooth?: () => void; onTransport?: (player: Player) => void; sending?: boolean; onCloseApps?: () => void;
 }) {
   const window = useWindowDimensions();
   const [dimensions, setDimensions] = useState({width: 0, height: 0});
@@ -341,6 +343,9 @@ export function LauncherView({data, design, onLaunch, onParents, onQuick, onTran
         <Text style={[styles.date, {color: colors.muted}]}>{dateFormat.format(time)}</Text>
       </View>}
       <View style={styles.chromeRight}>
+        {!!onBluetooth && <Pressable onPress={onBluetooth} accessibilityRole="button" accessibilityLabel="Bluetooth Kopfhörer" style={styles.shortcut}>
+          <Icon name="headphones" size={22} color={colors.text}/>
+        </Pressable>}
         <Pressable onPress={onQuick} accessibilityRole="button" accessibilityLabel="WLAN"
           accessibilityHint={wireless.label + ' · öffnet Schnelleinstellungen'}
           style={styles.shortcut}>
@@ -511,3 +516,4 @@ const styles = StyleSheet.create({
   dot: {borderRadius: 4, width: 7, height: 7},
   navArrow: {width: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center'},
 });
+

@@ -137,6 +137,12 @@ internal class HoerweltAudio private constructor(private val context: Context) {
         runCatching { Uri.parse(value).let { it.scheme in setOf("http", "https") && !it.host.isNullOrBlank() && it.userInfo == null } }
             .getOrDefault(false)
 
+    /** Do not resume a session held by a parent announcement after an audio route loss. */
+    fun audioRouteLost() {
+        paused = null
+        if (current?.kind == Kind.NETWORK) finish("cancelled", "audio_route_lost", false)
+    }
+
     fun stopLegacy(source: String) = handler.post {
         if (current?.kind == Kind.NETWORK && current?.source == source) finish("cancelled", "stopped", false)
     }

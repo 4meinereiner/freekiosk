@@ -29,12 +29,20 @@ import java.util.concurrent.atomic.AtomicInteger
 class BluetoothControlModule(private val reactContext: ReactApplicationContext) :
     ReactContextBaseJavaModule(reactContext) {
 
+    private val childAudio = HoerweltBluetoothAudio(reactContext)
+
+    @ReactMethod fun hoerweltBluetoothOpen(id: Int, promise: Promise) = childAudio.open(id, promise)
+    @ReactMethod fun hoerweltBluetoothSnapshot(id: Int, promise: Promise) = childAudio.snapshot(id, promise)
+    @ReactMethod fun hoerweltBluetoothCommand(id: Int, action: String, address: String, promise: Promise) = childAudio.command(id, action, address, promise)
+    @ReactMethod fun hoerweltBluetoothClose(id: Int) = childAudio.close(id)
+
     private var discoveryReceiver: BroadcastReceiver? = null
     private var bluetoothPairingOriginalLockTaskPackages: Array<String>? = null
 
     override fun getName(): String = "BluetoothControlModule"
 
     override fun onCatalystInstanceDestroy() {
+        childAudio.destroy()
         unregisterDiscoveryReceiver()
     }
 
@@ -149,6 +157,10 @@ class BluetoothControlModule(private val reactContext: ReactApplicationContext) 
 
     @ReactMethod
     fun startDiscovery(promise: Promise) {
+        if (BuildConfig.HOERWELT_MANAGED_BUILD && com.freekiosk.mqtt.isRestrictedKiosk(reactContext)) {
+            promise.reject("CHILD_AUDIO_ONLY", "Use Hörwelt audio settings")
+            return
+        }
         try {
             val adapter = getAdapter()
             if (adapter == null || !adapter.isEnabled) {
@@ -225,6 +237,10 @@ class BluetoothControlModule(private val reactContext: ReactApplicationContext) 
 
     @ReactMethod
     fun pairDevice(address: String, promise: Promise) {
+        if (BuildConfig.HOERWELT_MANAGED_BUILD && com.freekiosk.mqtt.isRestrictedKiosk(reactContext)) {
+            promise.reject("CHILD_AUDIO_ONLY", "Use Hörwelt audio settings")
+            return
+        }
         try {
             val adapter = getAdapter() ?: run {
                 promise.reject("BT_NOT_SUPPORTED", "Bluetooth not supported")
@@ -301,6 +317,10 @@ class BluetoothControlModule(private val reactContext: ReactApplicationContext) 
 
     @ReactMethod
     fun unpairDevice(address: String, promise: Promise) {
+        if (BuildConfig.HOERWELT_MANAGED_BUILD && com.freekiosk.mqtt.isRestrictedKiosk(reactContext)) {
+            promise.reject("CHILD_AUDIO_ONLY", "Use Hörwelt audio settings")
+            return
+        }
         try {
             val adapter = getAdapter() ?: run {
                 promise.reject("BT_NOT_SUPPORTED", "Bluetooth not supported")
@@ -321,11 +341,19 @@ class BluetoothControlModule(private val reactContext: ReactApplicationContext) 
 
     @ReactMethod
     fun disconnectDevice(address: String, promise: Promise) {
+        if (BuildConfig.HOERWELT_MANAGED_BUILD && com.freekiosk.mqtt.isRestrictedKiosk(reactContext)) {
+            promise.reject("CHILD_AUDIO_ONLY", "Use Hörwelt audio settings")
+            return
+        }
         changeProfileConnection(address, "disconnect", promise)
     }
 
     @ReactMethod
     fun connectDevice(address: String, promise: Promise) {
+        if (BuildConfig.HOERWELT_MANAGED_BUILD && com.freekiosk.mqtt.isRestrictedKiosk(reactContext)) {
+            promise.reject("CHILD_AUDIO_ONLY", "Use Hörwelt audio settings")
+            return
+        }
         changeProfileConnection(address, "connect", promise)
     }
 
@@ -468,6 +496,7 @@ class BluetoothControlModule(private val reactContext: ReactApplicationContext) 
     }
 
     private fun allowBluetoothPairingDialogsInLockTask() {
+        if (BuildConfig.HOERWELT_MANAGED_BUILD) return
         try {
             val dpm = reactContext.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
             val admin = ComponentName(reactContext, DeviceAdminReceiver::class.java)
@@ -523,3 +552,4 @@ class BluetoothControlModule(private val reactContext: ReactApplicationContext) 
     @ReactMethod fun addListener(eventName: String) {}
     @ReactMethod fun removeListeners(count: Int) {}
 }
+

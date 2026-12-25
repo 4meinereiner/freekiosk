@@ -1,5 +1,10 @@
 package com.freekiosk.mqtt
 
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
+import android.media.AudioManager
+import androidx.core.content.ContextCompat
+import com.freekiosk.BuildConfig
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -93,6 +98,21 @@ internal class HoerweltMonitor(
             "de.ard.audiothek", "com.amazon.mp3", "com.spotify.music")
         rules.migrate(known + remoteApps.allowedPackages().intersect(established))
     }
+    private var noisyRegistered = false
+    private val noisyReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, intent: Intent) {
+            if (intent.action != AudioManager.ACTION_AUDIO_BECOMING_NOISY || !running ||
+                !BuildConfig.HOERWELT_MANAGED_BUILD || !isRestrictedKiosk(context)) return
+            // A route loss must never start playback. Limit the pause to authorized, currently
+            // playing local media sessions; calls and parent warnings are not targeted.
+            HoerweltAudio.get(context).audioRouteLost()
+            val allowed = remoteApps.readAllowedPackages().orEmpty()
+            val sessions = runCatching { HoerweltMediaControl.sessions(context) }.getOrNull().orEmpty()
+            for (controller in sessions.filter { it.packageName in allowed &&
+                it.playbackState?.state == PlaybackState.STATE_PLAYING }) stopForChild(controller)
+            requestRefresh()
+        }
+    }
     private val activeListener = MediaSessionManager.OnActiveSessionsChangedListener { requestRefresh() }
     private val tick = object : Runnable {
         override fun run() {
@@ -119,11 +139,18 @@ internal class HoerweltMonitor(
         if (!running) {
             HoerweltTeams.closeWindow(context)
             running = true
+            if (BuildConfig.HOERWELT_MANAGED_BUILD && !noisyRegistered) runCatching {
+                ContextCompat.registerReceiver(context, noisyReceiver,
+                    IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED)
+                noisyRegistered = true
+            }
             handler.post(tick)
         }
     }
     fun stop() = handler.post {
         running = false
+        if (noisyRegistered) runCatching { context.unregisterReceiver(noisyReceiver) }
+        noisyRegistered = false
         HoerweltTeams.closeWindow(context)
         handler.removeCallbacks(tick)
         handler.removeCallbacks(eventTick)

@@ -1,5 +1,11 @@
 # Hörwelt – Projektstatus und Checkpoint
 
+## Bluetooth-Audio · Android 86 (Kandidat)
+
+- VersionCode 86, `2.0.0-hoerwelt.33-bluetooth-audio`; Basis: Build 85, Checkpoint `b546df8bb71b0fac64816d264de04f70d3ad1fba`. Kinderlauncher und Schnellmenü: eigener Bluetooth-Audiodialog, Suche, Kopplung, beobachteter Profilstatus, Verbindungs-/Trennversuch. Keine Android-Einstellungen oder Erweiterung der Lock-Task-Allowlist; keine Änderung am Produktivpaket, PIN, Budgets, MQTT oder HA.
+- Android-Kopplungsdialog, OEM-Verhalten, nicht öffentliche Verbindungs-/Trennoperationen und automatische System-Wiederverbindung sind ausdrücklich praktisch zu prüfen. Keine Erfolgsannahme bei abgelehnter Operation. Bei Routenverlust best-effort MediaSession-Pause, keine automatische Wiedergabefortsetzung. Kein garantierter Zubehör-Akkustand.
+- Neue native Policy- und JS-Tests vorgesehen; geschützter CI-Nachweis und APK noch ausstehend. Lokale Android-Toolchain fehlt. Beide Samsung-Abnahmen und lokale Signierung offen. [Umfang, technische Grenzen und Geräteprüfplan](docs/hoerwelt-bluetooth-86.md).
+
 ## Apps schließen und Fenstererkennung · Android 85 (Kandidat)
 
 - VersionCode 85, `2.0.0-hoerwelt.32-child-close`, Paket und vorhandene Daten unverändert. Kinderlauncher: Apps einzeln/alle schließen (Android Lock Task-Tasks, gezielte Medienpause/-stop, keine autorisierten Fremd-Prozess-Force-Stops). Home allein bleibt reine Navigation. Kind darf nicht in Android-Übersicht oder Einstellungen gelangen.

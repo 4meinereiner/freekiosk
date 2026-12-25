@@ -1,0 +1,23 @@
+# Hörwelt 86 – Bluetooth-Audio (Testkandidat)
+
+Basis: dokumentierter Build 85, Checkpoint b546df8bb71b0fac64816d264de04f70d3ad1fba,
+APK-Build d6bf9103f0d20ff680c88f8ca3ae9e47e369abc1. Kein Rebuild oder Überschreiben des Altartefakts.
+
+## Umfang und technische Grenzen
+- Kopfhörer-Symbol auf dem Kinderlauncher und in Schnelleinstellungen. Eigene Ansicht mit Bluetooth-Schalter, Suche nach erkennbaren Audio-Geräten, Koppeln, Status, Verbindungs-/Trennversuch. Keine Android-Einstellungen im Kinderpfad. Gerät muss eingeschaltet, entsperrt und im Device-Owner-Lock-Task mit Hörwelt im Vordergrund sein. Bestehende Bluetooth-Berechtigungen werden vom bisherigen Owner-Pfad vergeben; keine neuen Manifestrechte.
+- Android-Klasse/SDP-Audio-UUIDs filtern Geräte, bekannte Tastaturen/PCs/Telefone ausdrücklich ausgeschlossen. Diese Angaben sind keine kryptografische Geräteauthentifizierung. Manche Audio-Geräte melden während der Suche keine geeignete Klasse/UUID und werden nicht gezeigt. Klassische Bluetooth-Suche, kein vollständiger BLE-only Scanner.
+- createBond verwendet reguläre Android-Kopplung; Android muss erforderliche Bestätigungen selbst anzeigen. Kein systemweites Paket zur Lock-Task-Allowlist hinzufügen, keine PIN/Bestätigung simulieren. Einige OEM-Bestätigungen können im Lock Task fehlen; dann Elternmodus für Erstkopplung, keine Schutzabsenkung. Der generische FreeKiosk-Dialog kann im verwalteten Lock Task nicht mehr direkt koppeln bzw. Profile ändern.
+- Für A2DP/LE-Audio wird der echte öffentliche Profilstatus abgefragt. Koppeln ist nicht dasselbe wie Verbinden. Bei Verbindung/Trennung wird nur nachweisbarer Profilstatus bestätigt. Älteres Android bietet keine öffentliche allgemeine A2DP-Verbindungs-/Trenn-API für normale Apps. Der bisherige Profilaufruf wird best-effort versucht, ohne Hidden-API-Sperren zu umgehen. Falls abgelehnt: Kopfhörer aus-/einschalten bzw. Bluetooth ausschalten. Wiederverbindung ist Android-/Gerätefunktion, kein erzwungenes Autoplay. Kein verlässlicher öffentlicher allgemeiner Zubehör-Akkustand in diesem SDK; nicht angezeigt.
+- Bei Androids AUDIO_BECOMING_NOISY (auch Kabelausgabe) pausiert oder stoppt der laufende lokale Monitor best-effort aktive freigegebene Mediensessions. Keine globalen Play/Toggle-Keys, kein automatisches Wiederanlaufen; ein gehaltenes Medium wird nach einer Elternansage nicht automatisch wieder gestartet. Lokale Netzwerk-Medien werden abgebrochen, Eltern-Durchsagen bleiben erlaubt. Fremdapps ohne korrekt steuerbare MediaSession und OEM-Routen, die das Ereignis nicht senden, können weiterlaufen.
+- Keine Änderung am App-Paket, PIN, Budgets, Kioskfreigaben, MQTT/HA-Vertrag oder Android-Signaturweg. Keine Änderungen an produktiven Geräten.
+
+## Automatisierte Nachweise
+Android-Unit-Tests für Audiogerätefilter und Profilzustand; JS-Komponententests für Suche, Kopplung, Anzeige, Berechtigungsfehler und Connect-Ablehnung. Der bestehende geschützte CI-Lauf muss zusätzlich Paket-/Sicherheits-, Zeitregeln, JS-Suiten, native Unit-Tests, HA-Vertrag und ARM64-Build ausführen. Realer Gerätestatus wird nicht durch diese Tests belegt.
+
+## Praktische Abnahme – beide Galaxy A15, zunächst ein Gerät
+1. Unsigned APK mit vorhandenem Zertifikat nach bestehendem Signaturverfahren signieren. Update ohne Reset; Owner, PIN, Apps, Zähler, Limits, MQTT und HA prüfen. Build 85 vorher auf Regression testen.
+2. Kopfhörer/Lautsprecher einschalten, Menü direkt und über Schnellmenü öffnen; Bluetooth aus/an, erneute Suche, Suchabschluss/Schließen/Display aus. Kein Settings-Zugang, kein Recents, keine unzulässigen Apps.
+3. Je einen neuen Just-Works-Kopfhörer und einen mit Systembestätigung testen, Name und Status prüfen. Kopplung abbrechen, Timeout, fehlende Berechtigung und ausgeschaltetes Gerät prüfen. Tastatur/Maus nicht angeboten; kein unzulässiger Systemdialog, Zahnrad oder Fremd-App-Zugang.
+4. Gekoppelte Geräte ein-/ausschalten, Wiederverbindung und gezielte Connect-/Disconnect-Versuche prüfen; bei nicht unterstützter API korrekten Hinweis erwarten. Keine falsche Erfolgsmeldung.
+5. Voice und weitere freigegebene Medien-Apps bei Display an/aus abspielen, Kopfhörer ausschalten bzw. außer Reichweite bringen, Trennung oder Bluetooth-Aus testen. Zeitpunkt/Status und Pause ohne ungewollte Lautsprecherwiedergabe prüfen. Wiedergabe nicht automatisch bei Wiederverbindung starten lassen; Budget/HA, Eltern-Durchsage und Teams separat prüfen.
+6. Home/Back, App schließen einzeln/alle, Werbung/Fensterwechsel, Eltern-PIN, Zeitablauf und Neustart kontrollieren; beide Geräte unabhängig. Jede OEM-Abweichung protokollieren. Kein produktiver Freigabestatus vor Abnahme.

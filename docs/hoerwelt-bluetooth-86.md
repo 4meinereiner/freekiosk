@@ -12,7 +12,7 @@ APK-Build d6bf9103f0d20ff680c88f8ca3ae9e47e369abc1. Kein Rebuild oder Überschre
 - Keine Änderung am App-Paket, PIN, Budgets, Kioskfreigaben, MQTT/HA-Vertrag oder Android-Signaturweg. Keine Änderungen an produktiven Geräten.
 
 ## Automatisierte Nachweise
-Android-Unit-Tests für Audiogerätefilter und Profilzustand; JS-Komponententests für Suche, Kopplung, Anzeige, Berechtigungsfehler und Connect-Ablehnung. Der bestehende geschützte CI-Lauf muss zusätzlich Paket-/Sicherheits-, Zeitregeln, JS-Suiten, native Unit-Tests, HA-Vertrag und ARM64-Build ausführen. Realer Gerätestatus wird nicht durch diese Tests belegt.
+Android-Unit-Tests für Audiogerätefilter und Profilzustand; JS-Komponententests für Suche, Kopplung, Anzeige, Berechtigungsfehler und Connect-Ablehnung. [Geschützter Push-Build erfolgreich](https://github.com/4meinereiner/freekiosk/actions/runs/51797334428) für `0953f39113c59548de3febf0e7b65f70a691ceab`: 127 JS-Tests in 18 Suiten, native Android-Release-Unit-Tests, 12 MQTT-Vertragstests, 4 Signaturworkflow-Tests, Abhängigkeits-, Paket- und isolierte HA-Konfigurationsprüfungen erfolgreich. [Unsigniertes ARM64-Paket](https://github.com/4meinereiner/freekiosk/actions/runs/51797334428/artifacts/17853728346) bis 01.01.2027, 15:21 MEZ. SHA-256 `app-unsigned.apk`: `e55e81ca5ee1e6af3954101d7b67b5097b92056202164ae96661c0e2d0664586`. Realer Gerätestatus wird nicht durch diese Tests belegt.
 
 ## Praktische Abnahme – beide Galaxy A15, zunächst ein Gerät
 1. Unsigned APK mit vorhandenem Zertifikat nach bestehendem Signaturverfahren signieren. Update ohne Reset; Owner, PIN, Apps, Zähler, Limits, MQTT und HA prüfen. Build 85 vorher auf Regression testen.

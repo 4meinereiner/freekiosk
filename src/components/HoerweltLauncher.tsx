@@ -148,9 +148,10 @@ export default function HoerweltLauncher({apps, focused = true, onLaunch, onPare
   const [closing, setClosing] = useState(false);
   const closingRef = useRef(false);
   const [sending, setSending] = useState(false);
+  const locked = data.state?.device.device_locked === true;
   useEffect(() => {
-    if (!focused || !data.screenAwake) {setQuick(false); setCloseMenu(false);}
-  }, [focused, data.screenAwake]);
+    if (!focused || !data.screenAwake || locked) {setQuick(false); setCloseMenu(false);}
+  }, [focused, data.screenAwake, locked]);
   const closeApps = async (pkg: string) => {
     if (closingRef.current || !focused || !data.screenAwake) return;
     closingRef.current = true;
@@ -187,6 +188,19 @@ export default function HoerweltLauncher({apps, focused = true, onLaunch, onPare
     } catch {Alert.alert('Wiedergabe', 'Die Medien-App antwortet gerade nicht.');}
     finally {setSending(false);}
   };
+  if (locked) {
+    const colors = resolveDesign(data.design).colors;
+    return <SafeAreaProvider style={styles.root}><SafeAreaView style={[styles.root, {backgroundColor: colors.background}]}>
+      <View style={{flex: 1, alignItems: 'center', justifyContent: 'center', gap: 18, padding: 24}}>
+        <Icon name="lock" size={72} color={colors.text}/>
+        <Text style={{fontSize: 24, fontWeight: '700', color: colors.text, textAlign: 'center'}}>Hörwelt ist gerade gesperrt</Text>
+        <Text style={{color: colors.muted, textAlign: 'center'}}>Deine Eltern können das Handy wieder freigeben.</Text>
+        <Pressable onPress={onParents} accessibilityRole="button" accessibilityLabel="Hörwelt Elternmodus" style={styles.shortcut}>
+          <Text style={{color: colors.accent, fontWeight: '700'}}>Elternbereich</Text>
+        </Pressable>
+      </View>
+    </SafeAreaView></SafeAreaProvider>;
+  }
   return <SafeAreaProvider style={styles.root}>
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.root} importantForAccessibility={quick ? 'no-hide-descendants' : 'auto'}>

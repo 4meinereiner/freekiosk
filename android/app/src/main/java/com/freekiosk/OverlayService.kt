@@ -1042,6 +1042,11 @@ class OverlayService : Service() {
 
         // #190 — Reset the native inactivity countdown on any tap (External App mode).
         armInactivityTimer()
+        if (returnMode == "disabled") {
+            tapCount = 0
+            tapHandler.removeCallbacksAndMessages(null)
+            return
+        }
 
         val now = System.currentTimeMillis()
 

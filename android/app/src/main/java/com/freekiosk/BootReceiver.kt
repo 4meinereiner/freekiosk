@@ -108,7 +108,10 @@ class BootReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action in setOf(Intent.ACTION_LOCKED_BOOT_COMPLETED, Intent.ACTION_BOOT_COMPLETED,
-                Intent.ACTION_MY_PACKAGE_REPLACED)) HoerweltTeams.closeWindow(context)
+                Intent.ACTION_MY_PACKAGE_REPLACED)) {
+            HoerweltPairingWindow.revoke(context)
+            HoerweltTeams.closeWindow(context)
+        }
 
         // Guard all boot entry paths (including OEM quickboot), not just LOCKED_BOOT.
         // On a secure managed device BOOT_COMPLETED will run after the first unlock.

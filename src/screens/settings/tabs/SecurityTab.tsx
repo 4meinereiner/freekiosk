@@ -415,6 +415,9 @@ const SecurityTab: React.FC<SecurityTabProps> = ({
               icon: 'square-outline',
               hint: t('security.returnToSettings.fixedButtonHint'),
             },
+            ...(managedBuild && displayMode === 'external_app' ? [{value: 'disabled',
+              label: 'Mehrfachtipp aus', icon: 'gesture-tap',
+              hint: 'Elternbereich über das Elternsymbol in Hörwelt öffnen. Lautstärketasten separat einstellbar.'}] : []),
           ]}
           value={returnMode}
           onValueChange={onReturnModeChange}
@@ -495,7 +498,7 @@ const SecurityTab: React.FC<SecurityTabProps> = ({
 
         <SettingsInfoBox variant="info">
           <Text style={styles.infoText}>
-            {returnMode === 'button' && displayMode === 'external_app'
+            {returnMode === 'disabled' ? 'Mehrfachtipp aus. Elternsymbol bleibt aktiv.' : returnMode === 'button' && displayMode === 'external_app'
               ? t('security.returnToSettings.infoButtonMode', { position: returnButtonPosition, count: returnTapCount || '5' })
               : t('security.returnToSettings.infoAnywhereMode', { count: returnTapCount || '5', timeout: returnTapTimeout ? `${(parseInt(returnTapTimeout, 10) / 1000).toFixed(1)}s` : '1.5s' })}
             {kioskEnabled && t('security.returnToSettings.pinRequired')}

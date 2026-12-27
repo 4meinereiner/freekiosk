@@ -708,6 +708,7 @@ class FreeKioskAccessibilityService : AccessibilityService() {
         }
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString()
+        HoerweltPairingWindow.windowChanged(this, pkg, event.className?.toString(), event.windowId)
         if (pkg.isNullOrBlank()) return
         try {
             BlockingOverlayManager.getInstance(this).setForegroundPackage(pkg)
@@ -717,12 +718,14 @@ class FreeKioskAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
+        HoerweltPairingWindow.revoke(this)
         Log.w(TAG, "FreeKiosk Accessibility Service interrupted")
     }
 
     override fun onDestroy() {
         super.onDestroy()
         if (instance === this) instance = null
+        HoerweltPairingWindow.revoke(this)
         Log.i(TAG, "FreeKiosk Accessibility Service disconnected")
         com.freekiosk.mqtt.HoerweltMonitor.get(this).requestRefresh()
     }

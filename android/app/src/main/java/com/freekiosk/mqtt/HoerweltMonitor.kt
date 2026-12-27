@@ -22,6 +22,7 @@ import android.os.SystemClock
 import com.freekiosk.HoerweltMediaControl
 import com.freekiosk.HoerweltChildClose
 import com.freekiosk.HoerweltLockTaskPolicy
+import com.freekiosk.HoerweltPairingWindow
 import com.freekiosk.HoerweltTeams
 import com.freekiosk.HoerweltMediaListener
 import com.freekiosk.MainActivity
@@ -121,6 +122,7 @@ internal class HoerweltMonitor(
                 android.util.Log.w("HoerweltMonitor", "Refresh failed", e)
                 sample = null
                 HoerweltTeams.closeWindow(context)
+                HoerweltPairingWindow.revoke(context)
             } finally {
                 if (running) handler.postDelayed(this, 1000L)
             }
@@ -137,6 +139,7 @@ internal class HoerweltMonitor(
     }
     fun start() = handler.post {
         if (!running) {
+            HoerweltPairingWindow.revoke(context)
             HoerweltTeams.closeWindow(context)
             running = true
             if (BuildConfig.HOERWELT_MANAGED_BUILD && !noisyRegistered) runCatching {
@@ -149,6 +152,7 @@ internal class HoerweltMonitor(
     }
     fun stop() = handler.post {
         running = false
+        HoerweltPairingWindow.revoke(context)
         if (noisyRegistered) runCatching { context.unregisterReceiver(noisyReceiver) }
         noisyRegistered = false
         HoerweltTeams.closeWindow(context)
@@ -233,6 +237,7 @@ internal class HoerweltMonitor(
             if (pkg !in allowed || !HoerweltTeams.active()) return "teams_supervision_required"
             return HoerweltTeams.installBlock(context) ?: teamsPolicyError(day())
         }
+        if (pkg != context.packageName && rules.deviceLocked()) return "device_lock"
         if (pkg !in allowed) return if (isRestrictedKiosk(context)) "app_not_allowed" else null
         val today = day()
         val permission = if (rules.category(pkg) == TimeCategory.HEARING && rules.needsObservation(pkg, today))
@@ -283,6 +288,12 @@ internal class HoerweltMonitor(
                 .put("playback_seconds", result.remaining ?: JSONObject.NULL)
                 .put("combined_block_reasons", JSONArray(blocked))
         }
+        if (scope == null) state.put("device_lock_status", when {
+            !rules.deviceLocked() -> "off"
+            !observation.kiosk -> "parent_mode"
+            observationGuard.failures.isNotEmpty() -> "android_block_failed"
+            else -> "active"
+        })
         return rules.fields(state, scope, today, rules.used(scope, today))
     }
 
@@ -554,9 +565,10 @@ internal class HoerweltMonitor(
         val id = params?.optString("request_id").orEmpty().take(64)
         if (checked) result.put("request_id", id).put("protocol", "h1")
         val error = when {
+            source == "local" && action in setOf("device_lock", "bonus_subtract") && isRestrictedKiosk(context) -> "parent_mode_required"
             checked && (!HoerweltWeek.validRequest(id) || params == null || params.optInt("v") != 1 ||
                 params.optString("scope") !in setOf("device", "screen", "app") || params.optLong("revision", -1) < 0 ||
-                action !in setOf("limit_minutes", "bonus_add", "bonus_minutes", "blocked", "limits_enabled", "schedule", "week_profile", "travel_until", "category")) ->
+                action !in setOf("device_lock", "bonus_subtract", "limit_minutes", "bonus_add", "bonus_minutes", "blocked", "limits_enabled", "schedule", "week_profile", "travel_until", "category")) ->
                 "invalid_h1_request"
             checked && !HoerweltWeek.fresh(params?.optLong("issued_ms", -1) ?: -1, System.currentTimeMillis()) -> "expired_request"
             scope != null && scope != SCREEN_SCOPE && scope !in remoteApps.allowedPackages() -> "unknown_app"
@@ -567,7 +579,7 @@ internal class HoerweltMonitor(
             else -> {
                 if (running) refresh()
                 val accountingDay = day()
-                if (checked && action in setOf("bonus_add", "bonus_minutes") && params?.optString("day") != accountingDay) {
+                if (checked && action in setOf("bonus_add", "bonus_subtract", "bonus_minutes") && params?.optString("day") != accountingDay) {
                     return result.put("executed", false).put("confirmed", false).put("error", "day_conflict")
                 }
                 val changed = rules.change(scope, action, value, accountingDay, source,
@@ -583,8 +595,12 @@ internal class HoerweltMonitor(
         }
         if (error != null) return result.put("executed", false).put("confirmed", false).put("error", error)
         lastPublished = -5_000L
+        if (action == "device_lock" && running) runCatching { refresh() }.onFailure {
+            android.util.Log.w("HoerweltMonitor", "Immediate lock reconciliation failed", it)
+        }
         requestRefresh()
-        val blocked = if (scope == null || scope == SCREEN_SCOPE) rules.reasons(scope, day(), rules.used(scope, day())).isNotEmpty()
+        val blocked = if (rules.deviceLocked()) true
+            else if (scope == null || scope == SCREEN_SCOPE) rules.reasons(scope, day(), rules.used(scope, day())).isNotEmpty()
             else decision(scope, day()).blocked
         if (checked) result.put("applied", scopeState(scope, day()))
         return result.put("executed", true).put("confirmed", true).put("revision", rules.revision(scope)).put("blocked", blocked)
@@ -664,6 +680,7 @@ internal class HoerweltMonitor(
         val candidate = when {
             !active.kiosk || !active.interactive || active.locked -> null
             pkg == context.packageName -> null
+            active.source == "bluetooth_pairing_dialog" && !rules.deviceLocked() -> null
             pkg == HoerweltTeams.PACKAGE -> launchError(pkg)
             active.source == "picture_in_picture" -> "picture_in_picture"
             active.source == "multiple_windows" -> "multiple_windows"
@@ -729,6 +746,7 @@ internal class HoerweltMonitor(
         val verifiedMedia = byApp.filterValues { group -> group.any { it.playbackState != null } }.keys
         if (known.addAll(verifiedMedia)) prefs.edit().putStringSet("packages", known.toSet()).apply()
         observation = foreground.read()
+        HoerweltPairingWindow.reconcile(context, observation.source, observation.packageName, rules.deviceLocked())
         observation.packageName?.takeIf { observation.reliable && it in allowed }?.let { lastConfirmedPackage = it }
         val time = clock()
         val today = HoerweltBudget.accountingDay(time.date, prefs.getString("latest_time_day", "").orEmpty())
@@ -783,7 +801,8 @@ internal class HoerweltMonitor(
                     ineffectiveTransport.add(pkg)
             }
             if (configured != null || lastAllowed.isNotEmpty())
-                observationGuard.reconcile(fallbackPackages + ineffectiveTransport)
+                observationGuard.reconcile(fallbackPackages + ineffectiveTransport +
+                    if (observation.kiosk && rules.deviceLocked()) allowed - context.packageName else emptySet())
         }
 
         // Keep the 5 s MQTT cadence, even though foreground enforcement samples more often.
@@ -1063,6 +1082,7 @@ internal class HoerweltMonitor(
 }
 
 internal fun hoerweltBlockMessage(reason: String): String = when {
+    reason == "device_lock" -> "Hörwelt ist von deinen Eltern gesperrt."
     reason == "teams_supervision_required" -> "Telefon nur mit Elternfreigabe."
     reason.endsWith("_manual") || reason == "app_not_allowed" -> "Diese App ist gesperrt."
     reason.endsWith("_schedule") -> "Diese App ist gerade nicht dran."

@@ -215,12 +215,14 @@ export type TimeScope = {
   remaining_seconds?: number | null; combined_remaining_seconds?: number | null;
   block_reasons?: string[]; combined_block_reasons?: string[];
   daily_remaining_seconds?: number | null;
+  device_locked?: boolean;
   effective_budget_seconds?: number | null; limits_enabled?: boolean;
   used_seconds?: number; limit_minutes?: number; version_stamp?: string;
 };
 export function timeStatus(scope: TimeScope | undefined, app = true) {
   const reasons = (app ? scope?.combined_block_reasons : scope?.block_reasons) ?? [];
   const remaining = app ? scope?.combined_remaining_seconds : scope?.remaining_seconds;
+  if (scope?.device_locked === true || reasons.includes('device_lock')) return {label: 'Handy gesperrt', blocked: true};
   if (reasons.includes('teams_supervision_required')) return {label: 'Telefon nur mit Elternfreigabe', blocked: true};
   if (reasons.some(reason => reason.endsWith('manual'))) return {label: 'Manuell gesperrt', blocked: true};
   if (reasons.some(reason => reason.endsWith('schedule'))) return {label: 'Außerhalb der Nutzungszeit', blocked: true};

@@ -246,6 +246,7 @@ class MainActivity : ReactActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(null)
+    HoerweltPairingWindow.revoke(this)
     HoerweltLocalService.ensureStarted(this)
     hasStarted = true  // #222: tells BootLockActivity the hand-off really happened
 

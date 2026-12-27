@@ -121,6 +121,10 @@ internal class HoerweltRules(private val prefs: SharedPreferences) {
     fun plan(scope: String?) = prefs.getString("plan:${key(scope)}", "off") ?: "off"
     fun travel(scope: String?) = prefs.getString("travel:${key(scope)}", "off") ?: "off"
     private fun travelling(scope: String?, today: String) = travel(scope) != "off" && travel(scope) >= today
+    fun deviceLocked() = prefs.getBoolean("child_device_locked", false)
+    fun deduction(scope: String?, today: String): Long =
+        if (prefs.getString("deduction_day:${key(scope)}", "") == today)
+            prefs.getLong("deduction_ms:${key(scope)}", 0L) else 0L
     fun limitsEnabled() = prefs.getBoolean("limits_enabled", true)
     fun effective(scope: String?, today: String) =
         if (!limitsEnabled()) 0 else HoerweltSchedule.effective(activeBase(scope, today), bonus(scope, today), travelling(scope, today))
@@ -133,7 +137,8 @@ internal class HoerweltRules(private val prefs: SharedPreferences) {
     private fun threshold(scope: String?, today: String, grant: Long = grantEnd(scope, today)): Long {
         val k = key(scope)
         val anchor = if (bonus(scope, today) > 0) prefs.getLong("bonus_anchor:$k", 0L) else 0L
-        return HoerweltBudget.cutoff(activeBase(scope, today), bonus(scope, today), anchor, grant)
+        return (HoerweltBudget.cutoff(activeBase(scope, today), bonus(scope, today), anchor, grant) -
+            deduction(scope, today)).coerceAtLeast(0L)
     }
 
     private fun budget(scope: String?, today: String, count: Long = used(scope, today)) =
@@ -143,7 +148,7 @@ internal class HoerweltRules(private val prefs: SharedPreferences) {
     fun dailyRemaining(scope: String?, today: String): Long? = budget(scope, today)
 
     fun needsObservation(pkg: String, today: String): Boolean =
-        scopes(pkg).any { scope -> effective(scope, today) > 0 || manual(scope) ||
+        deviceLocked() || scopes(pkg).any { scope -> effective(scope, today) > 0 || manual(scope) ||
             (!travelling(scope, today) && plan(scope) != "off") }
 
     private fun scopes(pkg: String): List<String?> = when (category(pkg)) {
@@ -153,6 +158,7 @@ internal class HoerweltRules(private val prefs: SharedPreferences) {
     }
 
     fun decision(pkg: String, today: String, calendar: Calendar = Calendar.getInstance()): TimeDecision {
+        if (deviceLocked()) return TimeDecision(0, listOf("device_lock"))
         var remaining: Long? = null
         val reasons = mutableListOf<String>()
         for (scope in scopes(pkg)) {
@@ -182,7 +188,9 @@ internal class HoerweltRules(private val prefs: SharedPreferences) {
         val own = evaluate(scope, today, count, Calendar.getInstance())
         val grant = ((grantEnd(scope, today) - count).coerceAtLeast(0) + 999) / 1000
         return data.put("schedule", plan(scope)).put("travel_until", travel(scope)).put("bonus_minutes", bonus(scope, today))
-            .put("grant_seconds", grant).put("limits_enabled", limitsEnabled())
+            .put("grant_seconds", grant.coerceAtMost(budget(scope, today, count) ?: grant))
+            .put("deducted_seconds", deduction(scope, today) / 1000)
+            .put("device_locked", deviceLocked()).put("limits_enabled", limitsEnabled())
             .put("weekly_limits", weeklyLimits(scope)).put("active_base_minutes", activeBase(scope, today))
             .put("total_used_seconds", prefs.getLong("h1_total:${key(scope)}", 0) / 1000)
             .put("total_bonus_minutes", prefs.getLong("h1_bonus_total:${key(scope)}", 0))
@@ -208,6 +216,10 @@ internal class HoerweltRules(private val prefs: SharedPreferences) {
                 if (scope != null || value !in setOf("ON", "OFF")) return "invalid_value"
                 edit.putBoolean("limits_enabled", value == "ON")
             }
+            "device_lock" -> {
+                if (scope != null || source !in setOf("local", "ha_h1") || value !in setOf("ON", "OFF")) return "invalid_value"
+                edit.putBoolean("child_device_locked", value == "ON")
+            }
             "blocked" -> {
                 if (value !in setOf("ON", "OFF")) return "invalid_value"
                 edit.putBoolean(if (scope == null) "device_blocked" else "blocked:$scope", value == "ON")
@@ -225,9 +237,17 @@ internal class HoerweltRules(private val prefs: SharedPreferences) {
                 if (source !in setOf("local", "ha_h1")) return "absolute_bonus_required"
                 if (source == "ha_h1" && budget(scope, today) == null) return "unlimited_scope"
                 val minutes = HoerweltTime.parseLimit(value)?.takeIf { it > 0 } ?: return "invalid_bonus"
-                val end = maxOf(used(scope, today), threshold(scope, today)) + minutes * 60_000L
+                val end = maxOf(used(scope, today), threshold(scope, today)) + deduction(scope, today) + minutes * 60_000L
                 edit.putString("grant_day:$k", today).putLong("grant_end:$k", end)
                 edit.putLong("h1_bonus_total:$k", prefs.getLong("h1_bonus_total:$k", 0) + minutes)
+            }
+            "bonus_subtract" -> {
+                if (source !in setOf("local", "ha_h1")) return "checked_request_required"
+                if (budget(scope, today) == null) return "unlimited_scope"
+                val minutes = HoerweltTime.parseLimit(value)?.takeIf { it > 0 } ?: return "invalid_bonus"
+                val available = (threshold(scope, today) - used(scope, today)).coerceAtLeast(0L)
+                val removed = minOf(available, minutes * 60_000L)
+                edit.putString("deduction_day:$k", today).putLong("deduction_ms:$k", deduction(scope, today) + removed)
             }
             "bonus_minutes" -> {
                 val minutes = HoerweltTime.parseLimit(value) ?: return "invalid_bonus"

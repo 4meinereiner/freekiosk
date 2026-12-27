@@ -56,7 +56,7 @@ internal object HoerweltBluetoothPolicy {
 
 /**
  * Local dialog lease; all Bluetooth access is serialized on the main looper.
- * No lock-task policy changes, Settings intents, automatic pairing confirmation,
+ * Only a bounded pairing-window policy exception; no Settings intents or automatic pairing confirmation,
  * remotely accessible commands, or cached successful connection claims.
  */
 internal class HoerweltBluetoothAudio(private val context: ReactApplicationContext) {
@@ -164,6 +164,7 @@ internal class HoerweltBluetoothAudio(private val context: ReactApplicationConte
                         val device = intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE) ?: return
                         if (pairing?.address == device.address && hasConnect()) {
                             val state = runCatching { device.bondState }.getOrNull()
+                            if (state == BluetoothDevice.BOND_BONDED || state == BluetoothDevice.BOND_NONE) HoerweltPairingWindow.revoke(context)
                             if (state == BluetoothDevice.BOND_NONE &&
                                 intent.getIntExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, -1) == BluetoothDevice.BOND_BONDING) {
                                 pairing = null
@@ -206,7 +207,10 @@ internal class HoerweltBluetoothAudio(private val context: ReactApplicationConte
         if (scanning && !permitted()) stopScan()
         val now = SystemClock.elapsedRealtime()
         pairing?.let { job ->
-            if (bonded.any { it.address == job.address } || now >= job.until) pairing = null
+            if (bonded.any { it.address == job.address } || now >= job.until) {
+                pairing = null
+                HoerweltPairingWindow.revoke(context)
+            }
         }
         pending?.let { job ->
             val device = bonded.firstOrNull { it.address == job.address }
@@ -271,7 +275,13 @@ internal class HoerweltBluetoothAudio(private val context: ReactApplicationConte
                 val device = found[address]?.takeIf(::audio) ?: error("Not a discovered audio device")
                 check(device.bondState == BluetoothDevice.BOND_NONE)
                 stopScan()
-                val accepted = device.createBond()
+                // Android shows the Samsung/AOSP pairing activity from Settings.
+                // The system is still responsible for consent; no simulated taps or PINs.
+                if (!HoerweltPairingWindow.begin(context, device)) return@onMain false
+                val accepted = try { device.createBond() } catch (e: Exception) {
+                    HoerweltPairingWindow.revoke(context); throw e
+                }
+                if (!accepted) HoerweltPairingWindow.revoke(context)
                 if (accepted) {
                     pending = Pending(action, address, SystemClock.elapsedRealtime() + 45_000)
                     pairing = pending
@@ -321,6 +331,7 @@ internal class HoerweltBluetoothAudio(private val context: ReactApplicationConte
     }
 
     private fun release() {
+        HoerweltPairingWindow.revoke(context)
         lease = null
         stopScan()
         receiver?.let { runCatching { context.unregisterReceiver(it) } }

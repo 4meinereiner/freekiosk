@@ -12,6 +12,7 @@ import android.os.Process
 import android.graphics.Rect
 import android.view.accessibility.AccessibilityWindowInfo
 import com.freekiosk.FreeKioskAccessibilityService
+import com.freekiosk.HoerweltPairingWindow
 
 /** Window metadata only. Usage events are a diagnostic hint, never a billing sample. */
 internal class HoerweltForeground(private val context: Context) {
@@ -68,6 +69,11 @@ internal class HoerweltForeground(private val context: Context) {
                 return result(null, "picture_in_picture", candidate = candidate, details = details)
             if (active != null && active.type != AccessibilityWindowInfo.TYPE_APPLICATION)
                 return result(null, "system_window", true, candidate, details)
+            val dialog = apps.singleOrNull { it.id == primary?.id }
+            if (dialog != null && HoerweltPairingWindow.allowsDialog(context, dialog.id, dialog.pkg) &&
+                apps.all { it.id == dialog.id || (it.pkg == context.packageName &&
+                    it.layer < dialog.layer && !it.active && !it.focused) })
+                return result(dialog.pkg, "bluetooth_pairing_dialog", true, details = details)
             val checked = HoerweltWindowPolicy.classify(apps, primary?.id)
             return result(checked.pkg, checked.source, checked.reliable, candidate, details)
         }

@@ -6,7 +6,7 @@ import {timeStatus, type TimeScope} from '../hoerwelt/launcherModel';
 export type ParentsView = 'today' | 'limits' | 'bonus' | 'schedule' | 'feedback' | 'diagnosis';
 const categories = {hearing: 'Hörzeit', screen: 'Bildschirmzeit', exempt: 'Ausgenommen'} as const;
 type Scope = TimeScope & {package: string; app: string; limit_minutes: number; used_seconds: number;
-  weekly_limits?: string; bonus_minutes: number; grant_seconds: number; blocked: boolean; schedule: string; travel_until: string; revision: number};
+  weekly_limits?: string; bonus_minutes: number; grant_seconds: number; blocked: boolean; device_locked?: boolean; deducted_seconds?: number; schedule: string; travel_until: string; revision: number};
 type Snapshot = {device: Scope & {limits_enabled: boolean}; screen: Scope; apps: Scope[];
   foreground: {package: string | null; source: string; reliable: boolean; interactive: boolean; locked: boolean;
     accessibility: boolean; usage_access: boolean; last_confirmed_app: string | null;
@@ -62,9 +62,10 @@ export default function HoerweltParentsSection({view, isAuthorized, initialPacka
     if (isAuthorized()) setData(next);
   };
   const change = async (action: string, value: string) => {
-    const target = action === 'limits_enabled' ? data?.device : scope;
+    const whole = action === 'limits_enabled' || action === 'device_lock';
+    const target = whole ? data?.device : scope;
     if (!active || !target || busy) return;
-    const targetId = action === 'limits_enabled' ? '' : selected;
+    const targetId = whole ? '' : selected;
     setBusy(true);
     try {
       const result = JSON.parse(await native.hoerweltLocalPolicy(JSON.stringify({
@@ -147,6 +148,9 @@ export default function HoerweltParentsSection({view, isAuthorized, initialPacka
       <Text style={styles.text}>Tageslimits aktiv</Text>
       <Switch disabled={busy} value={data.device.limits_enabled} onValueChange={v => change('limits_enabled', v ? 'ON' : 'OFF')}/>
     </View>}
+    {view === 'bonus' && typeof data.device.device_locked === 'boolean' &&
+      <Button title={data.device.device_locked ? 'Handy freigeben' : 'Handy komplett sperren'} disabled={busy}
+        onPress={() => change('device_lock', data.device.device_locked ? 'OFF' : 'ON')}/>}
     {scope && <>
       <Text style={styles.title}>{scope.app}</Text>
       <Text style={styles.text}>{timeStatus(scope, !!scope.category).label}</Text>
@@ -160,6 +164,8 @@ export default function HoerweltParentsSection({view, isAuthorized, initialPacka
       {view === 'bonus' && <>
         <Text style={styles.text}>Zusatz heute {scope.bonus_minutes} Min. · Schnellfreigabe {Math.ceil(scope.grant_seconds / 60)} Min.</Text>
         <View style={styles.buttons}>{[15,30,60,120].map(n => <Button key={n} title={'+' + n + ' Min.'} onPress={() => change('bonus_add', String(n))} disabled={busy}/>)}</View>
+        <Text style={styles.text}>Zeitabzug heute: {Math.round((scope.deducted_seconds ?? 0) / 60 * 10) / 10} Min.</Text>
+        <View style={styles.buttons}>{[5,15,30].map(n => <Button key={n} title={'−' + n + ' Min.'} onPress={() => change('bonus_subtract', String(n))} disabled={busy}/>)}</View>
         <Button title="Zusatzzeit zurücksetzen" onPress={() => change('bonus_minutes', '0')} disabled={busy}/>
         {selected !== '@screen' && <Button title={scope.blocked ? 'Manuelle Sperre aufheben' : 'Manuell sperren'}
           onPress={() => change('blocked', scope.blocked ? 'OFF' : 'ON')} disabled={busy}/>}

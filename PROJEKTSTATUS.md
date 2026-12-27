@@ -4,7 +4,7 @@
 
 - VersionCode 87, `2.0.0-hoerwelt.34-parent-controls`; Basis: Build 86 / Checkpoint `7d19569c05c7a2f00b9d55681048aebbb29320a1`. Build 85/86 nicht überschrieben.
 - Zeitabzug heute je Budget/App, eigene persistente Komplettsperre einschließlich ausgenommener Kinder-Apps, Elternseite und Sperrseite; Mehrfachtipp optional aus. Bluetooth-Kopplungsdialog: befristete Settings-Paketfreigabe mit enger Fensterbeobachtung und Rücknahme; kein atomarer Android-Component-Schutz. Reale Samsung-Sicherheitsabnahme zwingend.
-- Lokal vier Signaturworkflow-Tests erfolgreich, Quelltextprüfungen; zusätzliche native/JS-Tests geschrieben. Geschützter Push-Build und vollständige CI noch nicht bestätigt; Android-Gerätetests, lokale Signierung und HA-Integrationstest offen. [Umfang, Limits und Abnahme](docs/hoerwelt-build-87.md).
+- Lokal vier Signaturworkflow-Tests erfolgreich, Quelltextprüfungen; zusätzliche native/JS-Tests geschrieben. Erster Push-Build 52172381961: HA-Validierung grün, JS-Regression (vier Fixtures ohne Gerätefeld) fehlgeschlagen; defensiver Zugriff korrigiert, Sperrseite-Regression ergänzt. Neuer Push-Build und vollständige CI noch nicht bestätigt; Android-Gerätetests, lokale Signierung und HA-Integrationstest offen. [Umfang, Limits und Abnahme](docs/hoerwelt-build-87.md).
 
 ## Bluetooth-Audio · Android 86 (Kandidat)
 

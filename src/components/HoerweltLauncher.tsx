@@ -148,7 +148,7 @@ export default function HoerweltLauncher({apps, focused = true, onLaunch, onPare
   const [closing, setClosing] = useState(false);
   const closingRef = useRef(false);
   const [sending, setSending] = useState(false);
-  const locked = data.state?.device.device_locked === true;
+  const locked = data.state?.device?.device_locked === true;
   useEffect(() => {
     if (!focused || !data.screenAwake || locked) {setQuick(false); setCloseMenu(false);}
   }, [focused, data.screenAwake, locked]);

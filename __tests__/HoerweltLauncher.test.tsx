@@ -155,3 +155,27 @@ test('child can close one app or all from the launcher without opening parents',
     expect(launch).not.toHaveBeenCalled();
   } finally {if (view) await act(async () => view.unmount()); toast.mockRestore();}
 });
+
+test('full lock replaces child controls but keeps the parent entry', async () => {
+  const pkg = 'org.hoerwelt.game';
+  const launch = jest.fn();
+  const parents = jest.fn();
+  NativeModules.MqttModule = {hoerweltLauncherState: jest.fn().mockResolvedValue(JSON.stringify({
+    device: {device_locked: true}, screen: {},
+    apps: [{package: pkg, app: 'Spiel', category: 'exempt', combined_remaining_seconds: 0}],
+  }))};
+  let view!: ReactTestRenderer.ReactTestRenderer;
+  try {
+    await act(async () => { view = ReactTestRenderer.create(<HoerweltLauncher
+      apps={[createManagedApp(pkg, 'Spiel')]} onLaunch={launch} onParents={parents}/>); });
+    expect(view.root.findAllByProps({accessibilityLabel: 'Spiel öffnen'})).toHaveLength(0);
+    expect(view.root.findAllByProps({accessibilityLabel: 'WLAN'})).toHaveLength(0);
+    expect(view.root.findAllByProps({accessibilityLabel: 'Bluetooth Kopfhörer'})).toHaveLength(0);
+    const parentButton = view.root.findAllByProps({accessibilityLabel: 'Hörwelt Elternmodus'})
+      .find(node => typeof node.props.onPress === 'function');
+    expect(parentButton).toBeDefined();
+    await act(async () => parentButton?.props.onPress());
+    expect(parents).toHaveBeenCalledTimes(1);
+    expect(launch).not.toHaveBeenCalled();
+  } finally { if (view) await act(async () => view.unmount()); }
+});

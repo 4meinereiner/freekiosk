@@ -1,5 +1,11 @@
 # Hörwelt – Projektstatus und Checkpoint
 
+## Elternzentrale und Bluetooth-Korrektur · Android 87 (Kandidat)
+
+- VersionCode 87, `2.0.0-hoerwelt.34-parent-controls`; Basis: Build 86 / Checkpoint `7d19569c05c7a2f00b9d55681048aebbb29320a1`. Build 85/86 nicht überschrieben.
+- Zeitabzug heute je Budget/App, eigene persistente Komplettsperre einschließlich ausgenommener Kinder-Apps, Elternseite und Sperrseite; Mehrfachtipp optional aus. Bluetooth-Kopplungsdialog: befristete Settings-Paketfreigabe mit enger Fensterbeobachtung und Rücknahme; kein atomarer Android-Component-Schutz. Reale Samsung-Sicherheitsabnahme zwingend.
+- Lokal vier Signaturworkflow-Tests erfolgreich, Quelltextprüfungen; zusätzliche native/JS-Tests geschrieben. Geschützter Push-Build und vollständige CI noch nicht bestätigt; Android-Gerätetests, lokale Signierung und HA-Integrationstest offen. [Umfang, Limits und Abnahme](docs/hoerwelt-build-87.md).
+
 ## Bluetooth-Audio · Android 86 (Kandidat)
 
 - VersionCode 86, `2.0.0-hoerwelt.33-bluetooth-audio`; Basis: Build 85, Checkpoint `b546df8bb71b0fac64816d264de04f70d3ad1fba`. Kinderlauncher und Schnellmenü: eigener Bluetooth-Audiodialog, Suche, Kopplung, beobachteter Profilstatus, Verbindungs-/Trennversuch. Keine Android-Einstellungen oder Erweiterung der Lock-Task-Allowlist; keine Änderung am Produktivpaket, PIN, Budgets, MQTT oder HA.

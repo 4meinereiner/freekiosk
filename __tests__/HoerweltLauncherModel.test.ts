@@ -57,3 +57,7 @@ test('uses local update-stable storage and falls back from damaged config or ext
   await AsyncStorage.setItem(DESIGN_KEY, '[broken');
   expect(await readLauncherDesign()).toEqual(DEFAULT_DESIGN);
 });
+
+test('Komplettsperre blockiert auch ausgenommene Apps', () => {
+  expect(timeStatus({category: 'exempt', device_locked: true, combined_remaining_seconds: null})).toEqual({label: 'Handy gesperrt', blocked: true});
+});

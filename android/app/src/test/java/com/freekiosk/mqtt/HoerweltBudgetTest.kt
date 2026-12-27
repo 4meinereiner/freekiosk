@@ -120,6 +120,45 @@ class HoerweltBudgetTest {
             mapOf("voice" to 100L, "pocket" to 200L), mapOf("voice" to 100L, "pocket" to 300L), 200))
     }
 
+    @Test fun subtractionIsDayScopedAndDoesNotChangeUsageOrBase() {
+        rules.migrate(setOf(app))
+        change(null, "limit_minutes", "30")
+        change(app, "limit_minutes", "20")
+        add(null, 600_000L)
+        add(app, 300_000L)
+        change(null, "bonus_subtract", "5", source = "ha_h1")
+        assertEquals(900L, rules.dailyRemaining(null, today))
+        change(app, "bonus_subtract", "99")
+        assertEquals(0L, rules.dailyRemaining(app, today))
+        assertEquals(300_000L, rules.used(app, today))
+        assertEquals(20, rules.base(app))
+        assertEquals(900_000L, rules.deduction(app, today))
+        change(app, "bonus_add", "5")
+        assertEquals(300L, rules.decision(app, today).remaining)
+        assertEquals(1200L, rules.dailyRemaining(app, "2026-12-10"))
+        assertEquals(0L, rules.deduction(app, "2026-12-10"))
+        assertEquals("unlimited_scope", rules.change(SCREEN_SCOPE, "bonus_subtract", "5", today, "ha_h1", null))
+        assertEquals("revision_conflict", rules.change(app, "bonus_subtract", "5", today, "ha_h1", 0))
+        assertEquals("checked_request_required", rules.change(app, "bonus_subtract", "5", today, "ha", null))
+    }
+
+    @Test fun fullLockIncludesExemptAppsAndDoesNotClearOtherRules() {
+        rules.migrate(setOf(app))
+        change(app, "category", "exempt")
+        change(null, "limits_enabled", "OFF")
+        assertFalse(rules.decision(app, today).blocked)
+        change(null, "device_lock", "ON", source = "ha_h1")
+        assertEquals(listOf("device_lock"), rules.decision(app, today).reasons)
+        assertEquals(listOf("device_lock"), HoerweltRules(prefs).decision(app, "2026-12-10").reasons)
+        assertTrue(rules.needsObservation(app, today))
+        change(app, "blocked", "ON")
+        change(null, "device_lock", "OFF")
+        assertEquals(listOf("app_manual"), rules.decision(app, today).reasons)
+        assertFalse(rules.limitsEnabled())
+        assertEquals("invalid_value", rules.change(app, "device_lock", "ON", today, "ha_h1", null))
+        assertEquals("invalid_value", rules.change(null, "device_lock", "ON", today, "ha", null))
+    }
+
     private fun memoryPrefs(): SharedPreferences {
         val saved = mutableMapOf<String, Any>()
         return Proxy.newProxyInstance(javaClass.classLoader, arrayOf(SharedPreferences::class.java)) { _, method, args ->

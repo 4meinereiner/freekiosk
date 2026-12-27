@@ -74,5 +74,14 @@ internal fun DevicePolicyManager.setHoerweltLockTaskPackages(
     packages: Array<String>,
 ) {
     val allowed = HoerweltLockTaskPolicy.childPackages(packages, HoerweltLockTaskPolicy.systemSettingsPackages(context))
-    setLockTaskPackages(admin, HoerweltTeams.visiblePackages(allowed, HoerweltTeams.active()))
+    val desired = HoerweltTeams.visiblePackages(allowed, HoerweltTeams.active())
+    // Do not tear down the pairing Activity on a redundant, unchanged whitelist refresh.
+    // A real policy change still removes Settings, and the monitor closes the lease.
+    val current = getLockTaskPackages(admin)
+    val retainPairing = HoerweltPairingWindow.keepForUnchangedPolicy(context, current, desired)
+    if (retainPairing) return // no DPM write is needed; current is already the desired list plus Settings
+    if (HoerweltPairingWindow.PACKAGE in current) {
+        android.util.Log.i("HoerweltPairing", "Normal policy update removes temporary Settings allowance")
+    }
+    setLockTaskPackages(admin, desired)
 }

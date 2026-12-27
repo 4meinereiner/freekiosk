@@ -674,13 +674,13 @@ internal class HoerweltMonitor(
         sample = current
     }
 
-    private fun enforceForeground(allowed: Set<String>, today: String, now: Long) {
+    private fun enforceForeground(allowed: Set<String>, today: String, now: Long, pairingAllowed: Boolean) {
         val active = observation
         val pkg = active.packageName
         val candidate = when {
             !active.kiosk || !active.interactive || active.locked -> null
             pkg == context.packageName -> null
-            active.source == "bluetooth_pairing_dialog" && !rules.deviceLocked() -> null
+            pairingAllowed && !rules.deviceLocked() -> null
             pkg == HoerweltTeams.PACKAGE -> launchError(pkg)
             active.source == "picture_in_picture" -> "picture_in_picture"
             active.source == "multiple_windows" -> "multiple_windows"
@@ -746,7 +746,8 @@ internal class HoerweltMonitor(
         val verifiedMedia = byApp.filterValues { group -> group.any { it.playbackState != null } }.keys
         if (known.addAll(verifiedMedia)) prefs.edit().putStringSet("packages", known.toSet()).apply()
         observation = foreground.read()
-        HoerweltPairingWindow.reconcile(context, observation.source, observation.packageName, rules.deviceLocked())
+        val pairingAllowed = HoerweltPairingWindow.reconcile(context, observation.source, observation.packageName, rules.deviceLocked())
+        if (pairingAllowed && observation.source == "bluetooth_pairing_transition") requestRefresh()
         observation.packageName?.takeIf { observation.reliable && it in allowed }?.let { lastConfirmedPackage = it }
         val time = clock()
         val today = HoerweltBudget.accountingDay(time.date, prefs.getString("latest_time_day", "").orEmpty())
@@ -768,7 +769,7 @@ internal class HoerweltMonitor(
                     !observation.kiosk || HoerweltTeams.installBlock(context) != null)) {
                 HoerweltTeams.closeWindow(context)
             }
-            enforceForeground(allowed, today, time.elapsed)
+            enforceForeground(allowed, today, time.elapsed, pairingAllowed)
             val restricted = allowed.filter { rules.needsObservation(it, today) }
             val unknownMedia = restricted.filterTo(mutableSetOf()) { pkg ->
                 rules.category(pkg) == TimeCategory.HEARING &&

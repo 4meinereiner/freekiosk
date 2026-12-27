@@ -67,16 +67,28 @@ internal class HoerweltForeground(private val context: Context) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
                 windows.any { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isInPictureInPictureMode })
                 return result(null, "picture_in_picture", candidate = candidate, details = details)
-            if (active != null && active.type != AccessibilityWindowInfo.TYPE_APPLICATION)
+            if (active != null && active.type != AccessibilityWindowInfo.TYPE_APPLICATION) {
+                // In the Samsung transition the accessibility overlay itself may briefly be active.
+                // This is not a confirmed dialog, and ordinary system windows (shade, power,
+                // keyboard) never qualify for this exception.
+                if (active.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY &&
+                    HoerweltPairingWindow.sourceFor(context, apps, null) == "bluetooth_pairing_transition")
+                    return result(null, "bluetooth_pairing_transition", candidate = candidate, details = details)
                 return result(null, "system_window", true, candidate, details)
-            val dialog = apps.singleOrNull { it.id == primary?.id }
-            if (dialog != null && HoerweltPairingWindow.allowsDialog(context, dialog.id, dialog.pkg) &&
-                apps.all { it.id == dialog.id || (it.pkg == context.packageName &&
-                    it.layer < dialog.layer && !it.active && !it.focused) })
-                return result(dialog.pkg, "bluetooth_pairing_dialog", true, details = details)
+            }
+            val pairing = HoerweltPairingWindow.sourceFor(context, apps, primary?.id)
+            if (pairing != null) {
+                val verified = pairing == "bluetooth_pairing_dialog"
+                return result(if (verified) HoerweltPairingWindow.PACKAGE else null, pairing,
+                    verified, candidate, details)
+            }
             val checked = HoerweltWindowPolicy.classify(apps, primary?.id)
             return result(checked.pkg, checked.source, checked.reliable, candidate, details)
         }
+        // Empty Accessibility snapshots are common during Activity/Fragment transitions.
+        // Only a live, intentionally initiated bond can receive the short grace.
+        val pairingTransition = HoerweltPairingWindow.sourceFor(context, emptyList(), null)
+        if (pairingTransition != null) return result(null, pairingTransition)
         val hint = if (usage && includeUsageHint) usageHint() else null
         val source = when {
             hint != null -> "usage_events_hint"

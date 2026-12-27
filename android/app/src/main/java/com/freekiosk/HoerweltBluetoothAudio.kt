@@ -164,7 +164,7 @@ internal class HoerweltBluetoothAudio(private val context: ReactApplicationConte
                         val device = intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE) ?: return
                         if (pairing?.address == device.address && hasConnect()) {
                             val state = runCatching { device.bondState }.getOrNull()
-                            if (state == BluetoothDevice.BOND_BONDED || state == BluetoothDevice.BOND_NONE) HoerweltPairingWindow.revoke(context)
+                            if (state == BluetoothDevice.BOND_BONDED || state == BluetoothDevice.BOND_NONE) HoerweltPairingWindow.revoke(context, "bond_terminal:$state")
                             if (state == BluetoothDevice.BOND_NONE &&
                                 intent.getIntExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, -1) == BluetoothDevice.BOND_BONDING) {
                                 pairing = null
@@ -209,7 +209,7 @@ internal class HoerweltBluetoothAudio(private val context: ReactApplicationConte
         pairing?.let { job ->
             if (bonded.any { it.address == job.address } || now >= job.until) {
                 pairing = null
-                HoerweltPairingWindow.revoke(context)
+                HoerweltPairingWindow.revoke(context, "bond_snapshot_terminal")
             }
         }
         pending?.let { job ->
@@ -279,9 +279,9 @@ internal class HoerweltBluetoothAudio(private val context: ReactApplicationConte
                 // The system is still responsible for consent; no simulated taps or PINs.
                 if (!HoerweltPairingWindow.begin(context, device)) return@onMain false
                 val accepted = try { device.createBond() } catch (e: Exception) {
-                    HoerweltPairingWindow.revoke(context); throw e
+                    HoerweltPairingWindow.revoke(context, "create_bond_exception"); throw e
                 }
-                if (!accepted) HoerweltPairingWindow.revoke(context)
+                if (!accepted) HoerweltPairingWindow.revoke(context, "create_bond_rejected")
                 if (accepted) {
                     pending = Pending(action, address, SystemClock.elapsedRealtime() + 45_000)
                     pairing = pending
@@ -331,7 +331,7 @@ internal class HoerweltBluetoothAudio(private val context: ReactApplicationConte
     }
 
     private fun release() {
-        HoerweltPairingWindow.revoke(context)
+        HoerweltPairingWindow.revoke(context, "audio_menu_closed")
         lease = null
         stopScan()
         receiver?.let { runCatching { context.unregisterReceiver(it) } }

@@ -1,5 +1,11 @@
 # Hörwelt – Projektstatus und Checkpoint
 
+## Samsung-Bluetooth-Dialog · Android 88 (Kandidat)
+
+- VersionCode 88, `2.0.0-hoerwelt.35-bluetooth-dialog`; Basis: Build 87 / Checkpoint `428b609cda0b099226c2381a23cebd89b0668612`. Build 85–87, HA, Produktivpaket, Signatur, Device Owner und übrige Funktionen unverändert.
+- Log Build 87 belegt zweimal erfolgreich geöffneten Samsung-Kopplungsdialog und vorzeitiges Schließen durch LockTask-Listenänderung nach 386/359 ms. Die konkrete aufrufende Routine ist nicht bewiesen. Build 88: kurze begrenzte Fensterübergangsfrist (1,5 s, keine Erneuerung ohne Bestätigung), Samsung-Zweifenster-Stack, optionale Activity-Klassen-Bestätigung, idempotenter Lock-Task-Whitelist-Refresh und gezielte Entzugsdiagnose; absolute 45 s, keine permanente Settings-Freigabe. Weitere im [Prüfplan](docs/hoerwelt-build-88.md) beschriebene Sicherheitsgrenzen bleiben bestehen.
+- Neue native Policy-Regressionstests geschrieben; vier lokale Signaturworkflow-Tests bestanden. Android/JS-Toolchain lokal nicht verfügbar, geschützter Push-Build und beide Samsung-Geräteabnahmen stehen aus. Keine lokale Signierung, keine produktiven Änderungen.
+
 ## Elternzentrale und Bluetooth-Korrektur · Android 87 (Kandidat)
 
 - VersionCode 87, `2.0.0-hoerwelt.34-parent-controls`; Basis: Build 86 / Checkpoint `7d19569c05c7a2f00b9d55681048aebbb29320a1`. Build 85/86 nicht überschrieben.
